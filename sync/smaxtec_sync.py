@@ -75,10 +75,16 @@ class Smaxtec:
             r = self.s.post(API + "/users/credentials", timeout=40, **kw)
             last = r.status_code
             if r.status_code < 400:
-                self.login_json = r.json()
+                try:
+                    self.login_json = r.json()
+                except ValueError:
+                    self.login_json = {"_text": r.text[:0], "_content_type": r.headers.get("content-type", "")}
+                self.login_shape = shape(self.login_json)
                 self.token = find_token(self.login_json)
                 if not self.token:
-                    raise RuntimeError("smaXtec 로그인 응답에서 토큰을 찾지 못했습니다")
+                    self.token = r.headers.get("X-Session-Token") or r.headers.get("Authorization") or ""
+                    if not looks_token(self.token):
+                        raise RuntimeError("smaXtec 로그인 응답에서 토큰을 찾지 못했습니다")
                 return
         raise RuntimeError(f"smaXtec 로그인 실패 (HTTP {last}). 이메일·비밀번호를 확인하세요")
 
@@ -100,13 +106,35 @@ def path_shape(p):
     return re.sub(r"[0-9a-f]{24}", ":id", p)
 
 
+def shape(o, depth=0):
+    """응답의 모양만 (키 이름과 값 종류) — 값 자체는 남기지 않습니다."""
+    if depth > 3:
+        return "…"
+    if isinstance(o, dict):
+        return {k: shape(v, depth + 1) for k, v in list(o.items())[:30]}
+    if isinstance(o, list):
+        return {"_list": len(o), "_item": shape(o[0], depth + 1) if o else None}  # Firestore는 배열 안 배열을 못 받음
+    if isinstance(o, str):
+        return f"str({len(o)}{',jwt' if o.count('.') == 2 and len(o) > 40 else ''})"
+    return type(o).__name__
+
+
+def looks_token(v):
+    return isinstance(v, str) and len(v) > 20 and " " not in v
+
+
 def find_token(o, depth=0):
     if depth > 4:
         return None
+    if depth == 0 and looks_token(o):
+        return o
     if isinstance(o, dict):
-        for k in ("token", "access_token", "accessToken", "session_token", "jwt", "id_token"):
+        for k in ("token", "access_token", "accessToken", "session_token", "sessionToken", "jwt", "id_token", "idToken", "auth_token", "api_token", "key"):
             v = o.get(k)
-            if isinstance(v, str) and len(v) > 20:
+            if looks_token(v):
+                return v
+        for k, v in o.items():  # 이름이 달라도 JWT 모양(점 2개)이면 토큰으로 봅니다
+            if looks_token(v) and v.count(".") == 2 and len(v) > 40:
                 return v
         for v in o.values():
             t = find_token(v, depth + 1)
@@ -291,7 +319,10 @@ def main():
         if not user or not pw:
             raise RuntimeError("SMAXTEC_USER / SMAXTEC_PASSWORD 비밀값이 없습니다")
         sx = Smaxtec(requests)
-        sx.login(user, pw)
+        try:
+            sx.login(user, pw)
+        finally:
+            status["diag"]["login_shape"] = getattr(sx, "login_shape", None)
         log("smaXtec 로그인 성공")
         status["diag"]["login_keys"] = sorted(sx.login_json.keys()) if isinstance(sx.login_json, dict) else str(type(sx.login_json))
 
