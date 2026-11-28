@@ -166,6 +166,25 @@ def find_orgs(o, depth=0, out=None):
     return out
 
 
+def find_org_ids(o, depth=0, out=None):
+    """'organisation'이 들어간 키에 있는 24글자 ID를 모읍니다."""
+    out = set() if out is None else out
+    if depth > 6:
+        return out
+    if isinstance(o, dict):
+        for k, v in o.items():
+            if "organi" in k.lower():
+                if isinstance(v, str) and re.fullmatch(r"[0-9a-f]{24}", v):
+                    out.add(v)
+                elif isinstance(v, list):
+                    out |= {x for x in v if isinstance(x, str) and re.fullmatch(r"[0-9a-f]{24}", x)}
+            find_org_ids(v, depth + 1, out)
+    elif isinstance(o, list):
+        for v in o:
+            find_org_ids(v, depth + 1, out)
+    return out
+
+
 def parse_org_name(name):
     """'693.대성우목장(김포)' → ('693', '대성우목장', '김포')"""
     m = re.match(r"\s*(\d+)\s*[.\-_ ]\s*(.+?)\s*(?:\((.+)\))?\s*$", name or "")
@@ -327,6 +346,29 @@ def main():
         status["diag"]["login_keys"] = sorted(sx.login_json.keys()) if isinstance(sx.login_json, dict) else str(type(sx.login_json))
 
         orgs = find_orgs(sx.login_json)
+        uid = sx.login_json.get("user_id") if isinstance(sx.login_json, dict) else None
+        if not orgs and uid:
+            # 로그인 응답에 목장 목록이 없으면 사용자 정보·계정·공유 목록에서 찾습니다
+            cand_ids = set()
+            for path in (f"/users/{uid}", f"/users/{uid}/account", f"/users/{uid}/shares"):
+                key = path_shape(path).replace(":id", "u")
+                try:
+                    j = sx.get(path)
+                except Exception as e:  # noqa: BLE001
+                    status["diag"][key] = str(e)
+                    continue
+                status["diag"][key] = shape(j)
+                orgs.update(find_orgs(j))
+                cand_ids |= find_org_ids(j)
+            orgs.pop(uid, None)  # 사용자 자신의 정보는 목장이 아님
+            cand_ids.discard(uid)
+            for oid in sorted(cand_ids - set(orgs))[:60]:
+                try:
+                    o = sx.get(f"/organisations/{oid}")
+                    if isinstance(o, dict) and isinstance(o.get("name"), str):
+                        orgs[oid] = o["name"]
+                except Exception:  # noqa: BLE001
+                    pass
         ids = [x.strip() for x in os.environ.get("SMAXTEC_ORG_IDS", "").split(",") if x.strip()]
         for oid in ids:
             if oid not in orgs:
