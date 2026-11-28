@@ -33,9 +33,13 @@ EMPTY = {
 
 # 할 일(todo) 종류 이름 → 앱 칸. 위에서부터 먼저 맞는 것 하나에만 넣습니다.
 TODO_RULES = [
-    (("todo", "health_plus"), r"health.?plus|health_check|sick|treatment"),
-    (("todo", "calv_abn"), r"calving.*(abnormal|issue|problem|complication)|after.?calving|post.?partum"),
-    (("todo", "relapse"), r"(heat|cycle).*(after|post).*(preg|insem)|re.?heat|abortion|relapse"),
+    # smaXtec 실제 data_type (2026-11 확인): health, dry_off, pregnancy_check, insemination, watchlist,
+    # calving_detection_confirmation, calving_confirmation_2, conspicuous_activity_pattern
+    (("todo", "health_plus"), r"^health$|health.?plus|health_check|sick|treatment"),
+    (("todo", "calv_soon"), r"calving_detection"),
+    (("todo", "upcoming"), r"calving_confirmation"),
+    (("todo", "relapse"), r"conspicuous_activity|(heat|cycle).*(after|post).*(preg|insem)|re.?heat|abortion|relapse"),
+    (("todo", "calv_abn"), r"calving.*(abnormal|issue|problem|complication)|after.?calving|post.?partum|fresh_cow"),
     (("todo", "preg_check"), r"preg(nancy)?.?(check|test|confirm|diag)"),
     (("todo", "insem"), r"insem|heat|estrus|oestrus|breeding"),
     (("todo", "dry_off"), r"dry.?off|drying"),
@@ -218,6 +222,24 @@ def todo_type(t):
     return str(t.get("todo_type") or "unknown")
 
 
+def todo_active(t):
+    """지금 유효한 할 일만 (현황판처럼). 앞으로 할 예정인 것과 기한이 지난 것은 뺍니다."""
+    if not isinstance(t, dict) or t.get("done"):
+        return False
+    now = datetime.datetime.now(datetime.timezone.utc)
+
+    def when(v):
+        if not isinstance(v, str) or not v:
+            return None
+        try:
+            d = datetime.datetime.fromisoformat(v.replace("Z", "+00:00"))
+            return d if d.tzinfo else d.replace(tzinfo=datetime.timezone.utc)
+        except ValueError:
+            return None
+    vf, vt = when(t.get("valid_from")), when(t.get("valid_to"))
+    return (vf is None or vf <= now) and (vt is None or vt >= now)
+
+
 def todo_sub_counts(todos):
     """data 안의 짧은 글자 값들을 값별로 셉니다 (세부 종류가 어느 칸에 있는지 찾기용)."""
     c = collections.defaultdict(collections.Counter)
@@ -313,7 +335,7 @@ def from_animals(rows, snap):
             lact = str(a.get("lactation_status") or "").lower()
             if st == "pregnant":
                 preg += 1
-            elif lact.startswith("lactating"):
+            else:  # 현황판 공태우는 임신이 아닌 소 전체(육성 포함)와 가장 가깝습니다
                 opn += 1
             cd = lc.get("last_calving_detection") or lc.get("last_calving_date")
             if isinstance(cd, str) and lact.startswith("lactating"):
@@ -346,9 +368,10 @@ def from_animals(rows, snap):
 
 def from_herd_dev(j, snap):
     rows = as_list(j) if not isinstance(j, dict) or as_list(j) else [j]
-    if not rows:
+    rows = [r for r in rows if isinstance(r, dict) and sum(v for v in r.values() if isinstance(v, (int, float)) and not isinstance(v, bool)) > 0]
+    if not rows:  # 이번 달이 아직 0이면 쓰지 않고 동물 목록 숫자를 그대로 둡니다
         return None
-    last = rows[-1] if isinstance(rows[-1], dict) else {}
+    last = rows[-1]
     # 현황판의 우군 숫자(착유/건유/육성)는 herd_development 마지막 달과 같은 기준이라 이 값을 우선합니다
     nums = {k: v for k, v in last.items() if isinstance(v, (int, float))}
     h = snap["herd"]
@@ -455,7 +478,7 @@ def main():
                 except Exception as e:  # noqa: BLE001
                     diag["herd_dev_error"] = str(e)
                 try:
-                    todos = as_list(sx.get(f"/organisations/{oid}/todos", done="false"))
+                    todos = [t for t in as_list(sx.get(f"/organisations/{oid}/todos", done="false")) if todo_active(t)]
                     tc = collections.Counter(todo_type(t) for t in todos)
                     diag["todo_types"] = dict(tc)
                     if first_diag and todos:
