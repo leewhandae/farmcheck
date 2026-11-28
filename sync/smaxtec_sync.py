@@ -388,6 +388,134 @@ def from_herd_dev(j, snap):
     return sorted(nums.keys())
 
 
+# ---------------------------------------------------------------- 개체 목록 (건강 플러스·수정)
+# smaXtec 이벤트 종류 번호 → 이름. 실제 값은 진단(events_types)으로 확인해 채웁니다.
+EVENT_LABELS = {}
+HEALTH_RULES = [  # 이벤트 이름/분류 글자 → 건강 알림 칸
+    ("temp_hi", r"temp.*(inc|rise|high|up)|fever"),
+    ("temp_lo", r"temp.*(dec|drop|low|down)"),
+    ("rum_floor", r"rumin.*(limit|thresh|floor|min|lower)"),
+    ("rum_lo", r"rumin.*(dec|drop|low|down)"),
+    ("act_lo", r"activ.*(dec|drop|low|down)"),
+    ("drink", r"drink|water"),
+]
+COND_KO = {"temp_hi": "체온 상승", "temp_lo": "체온 저하", "rum_lo": "반추 감소",
+           "rum_floor": "반추 하한선", "act_lo": "활동량 감소", "drink": "음수 이상"}
+
+
+def animal_info(a):
+    """번호·산차·착유일·우군 (현황판 표와 같은 칸)"""
+    lc = a.get("lifecycle") if isinstance(a.get("lifecycle"), dict) else {}
+    no = a.get("display_name") or a.get("name") or a.get("mark") or a.get("official_id") or ""
+    lacts = a.get("lactations") if isinstance(a.get("lactations"), list) else []
+    lact = lc.get("lactation_number")
+    if not isinstance(lact, int):
+        lact = len(lacts)
+    dim = ""
+    cd = lc.get("last_calving_detection") or lc.get("last_calving_date")
+    if isinstance(cd, str) and str(a.get("lactation_status", "")).lower().startswith("lactating"):
+        try:
+            dim = str((datetime.datetime.now(KST).date() - datetime.date.fromisoformat(cd[:10])).days)
+        except ValueError:
+            pass
+    return {"no": str(no)[:20], "lact": str(lact), "dim": dim, "group": str(a.get("location") or "")[:20]}
+
+
+def event_label(ev):
+    """이벤트 하나 → (건강 칸 이름 또는 None, 표시 글자)"""
+    if not isinstance(ev, dict):
+        return None, ""
+    texts = []
+    et = ev.get("event_type")
+    if et in EVENT_LABELS:
+        texts.append(EVENT_LABELS[et])
+    for k in ("categories",):
+        v = ev.get(k)
+        if isinstance(v, list):
+            texts += [str(x) for x in v]
+    md = ev.get("metadata") if isinstance(ev.get("metadata"), dict) else {}
+    for k in ("event_type", "type", "name", "alarm_type", "category", "event_name"):
+        if isinstance(md.get(k), str):
+            texts.append(md[k])
+    low = " ".join(texts).lower()
+    for key, pat in HEALTH_RULES:
+        if re.search(pat, low):
+            return key, COND_KO[key]
+    return None, (texts[0] if texts else f"알림 {et}")
+
+
+def ts_text(ts):
+    if isinstance(ts, (int, float)) and ts > 0:
+        if ts > 1e12:
+            ts /= 1000
+        return datetime.datetime.fromtimestamp(ts, KST).strftime("%m/%d %H:%M")
+    return ""
+
+
+def cow_lists(sx, animals, todos, want_diag):
+    by_id = {a.get("_id"): a for a in animals if isinstance(a, dict)}
+    hp, ins, diag = [], [], {}
+    ev_samples = []
+    for t in todos:
+        d = t.get("data") if isinstance(t.get("data"), dict) else {}
+        kind = d.get("data_type")
+        if kind not in ("health", "insemination"):
+            continue
+        a = by_id.get(d.get("animal_id"), {})
+        row = animal_info(a) if a else {"no": "", "lact": "", "dim": "", "group": ""}
+        ev = None
+        if d.get("event_id"):
+            try:
+                ev = sx.get("/events/by_id", event_id=d["event_id"])
+                if isinstance(ev, dict) and isinstance(ev.get("data"), dict):
+                    ev = ev["data"]
+            except Exception:  # noqa: BLE001
+                ev = None
+        if ev and want_diag and len(ev_samples) < 3:
+            ev_samples.append({"kind": kind, "shape": shape(ev), "event_type": ev.get("event_type"),
+                               "categories": ev.get("categories"),
+                               "metadata": {k: v for k, v in (ev.get("metadata") or {}).items()
+                                            if isinstance(v, (str, int, float, bool)) and not re.fullmatch(r"[0-9a-f]{24}", str(v))}})
+        at = ts_text(ev.get("timestamp")) if isinstance(ev, dict) else ""
+        if kind == "health":
+            _, label = event_label(ev)
+            hp.append({**row, "cond": label, "at": at})
+        else:
+            heat = ev.get("heat") if isinstance(ev, dict) and isinstance(ev.get("heat"), dict) else {}
+            lc = a.get("lifecycle") if isinstance(a.get("lifecycle"), dict) else {}
+            n_ins = lc.get("insemination_count") or lc.get("inseminations") or ""
+            if isinstance(n_ins, list):
+                n_ins = len(n_ins)
+            win = heat.get("optimal_insemination_time") or heat.get("insemination_window_start") or ""
+            ins.append({**row, "at": ts_text(win) if isinstance(win, (int, float)) else at, "n": str(n_ins)})
+            if want_diag and "heat_shape" not in diag:
+                diag["heat_shape"] = shape(heat)
+                diag["lifecycle_shape"] = shape(lc)
+    hp.sort(key=lambda r: r["no"])
+    ins.sort(key=lambda r: r["no"])
+    if ev_samples:
+        diag["event_samples"] = ev_samples
+    return {"hp": hp[:60], "ins": ins[:60]}, diag
+
+
+def health_events(sx, oid, snap, want_diag):
+    """최근 48시간 건강 알림 수 (현황판 '건강 알림' 칸)"""
+    now = int(time.time())
+    j = sx.get("/events", organisation_id=oid, from_date=now - 48 * 3600, to_date=now, limit=500)
+    evs = as_list(j)
+    counts = collections.Counter()
+    types = collections.Counter()
+    for ev in evs:
+        key, label = event_label(ev)
+        types[f"{ev.get('event_type')}|{','.join(map(str, ev.get('categories') or []))}|{label}"] += 1
+        if key:
+            counts[key] += 1
+    if counts:  # 건강 알림 종류를 하나라도 알아봤을 때만 칸을 채웁니다 (못 알아본 걸 0으로 적지 않게)
+        for k in snap["health"]:
+            snap["health"][k] = str(counts.get(k, 0))
+    return {"events_48h": len(evs), "events_types": dict(types.most_common(25))} if want_diag or evs else {}
+
+
 # ---------------------------------------------------------------- main
 def main():
     import requests
@@ -464,6 +592,7 @@ def main():
             code, farm, region = parsed
             snap = json.loads(json.dumps(EMPTY))
             diag = {}
+            animals, todos = [], []
             try:
                 try:
                     animals = as_list(sx.get(f"/organisations/{oid}/animals", archived="false"))
@@ -491,8 +620,21 @@ def main():
                 except Exception as e:  # noqa: BLE001
                     diag["todos_error"] = str(e)
 
+                # 건강 플러스·수정 대상 개체 목록과 최근 48시간 건강 알림
+                lists = {}
+                try:
+                    lists, ldiag = cow_lists(sx, animals, todos, first_diag)
+                    diag.update(ldiag)
+                except Exception as e:  # noqa: BLE001
+                    diag["lists_error"] = str(e)
+                try:
+                    ediag = health_events(sx, oid, snap, first_diag)
+                    diag.update(ediag)
+                except Exception as e:  # noqa: BLE001
+                    diag["events_error"] = str(e)
+
                 doc = {"farm": farm, "date": today, "code": code, "region": region,
-                       **snap, "source": "api", "updatedAt": now_ms()}
+                       **snap, **lists, "source": "api", "updatedAt": now_ms()}
                 db.collection("sx").document(f"sx{code}_{today.replace('-', '')}").set(doc)
                 status["farms"] += 1
             except Exception as e:  # noqa: BLE001
