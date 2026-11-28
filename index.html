@@ -674,7 +674,7 @@ function reportText(data,id){
   return L.join("\n");
 }
 /* ---------- 새 버전 알림: 고칠 때마다 APP_VER를 올리면, 열려 있는 앱에 '새로고침' 안내가 뜹니다 ---------- */
-const APP_VER="2026-11-28.6";
+const APP_VER="2026-11-28.7";
 async function checkVersion(){try{const t=await fetch(location.pathname+"?vc="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=t.match(/const APP_VER="([^"]+)"/);if(m&&m[1]!==APP_VER)$("#verBanner").hidden=false}catch(e){}}
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")checkVersion()});setInterval(checkVersion,30*60*1000);
 
@@ -874,8 +874,17 @@ function mymd(v){if(v==null||String(v).trim()==="")return null;
   const p=String(v).trim().split(/[\/.\-]/);if(p.length!==3)return null;let[y,m,d]=p.map(x=>parseInt(x,10));if([y,m,d].some(isNaN))return null;if(y<100)y+=2000;return`${y}-${p2(m)}-${p2(d)}`}
 const dnum=s=>s?Date.UTC(+s.slice(0,4),+s.slice(5,7)-1,+s.slice(8,10))/864e5:null;
 
+/* 인트라넷(DairyCloud) MilCo 엑셀은 실제로는 HTML 표 여러 개입니다: [TMR·검정월 표] + [개체 표(이표…)] + [요약 표].
+   개체 표의 열 순서는 MILCO 「개체분석(예정일)」 엑셀과 같으므로, 두 표를 이어 붙여 한 시트로 만든 뒤 같은 방법으로 읽습니다. */
+function intranetWorkbook(u){const head=new TextDecoder("utf-8").decode(u.slice(0,600)).toLowerCase();
+  if(!/<(table|style|div|html)/.test(head))return null;
+  const d=new DOMParser().parseFromString(new TextDecoder("utf-8").decode(u),"text/html");const T=[...d.querySelectorAll("table")];
+  const main=T.find(t=>[...t.querySelectorAll("td,th")].some(c=>c.textContent.trim()==="이표"));if(!main)return null;
+  const meta=T.find(t=>t!==main&&/TMR|검정월/.test(t.textContent));const out=d.createElement("table");
+  if(meta)[...meta.rows].forEach(r=>out.appendChild(r.cloneNode(true)));[...main.rows].forEach(r=>out.appendChild(r.cloneNode(true)));
+  return XLSX.utils.table_to_book(out,{raw:true})}
 function parseMilco(buf,fname){
-  const wb=XLSX.read(buf,{type:"array"});
+  const wb=intranetWorkbook(buf)||XLSX.read(buf,{type:"array"});
   const rowsOf=n=>XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,defval:null,blankrows:true});
   const rows=rowsOf(wb.SheetNames[0]);
   const hdr=rows.findIndex(r=>r&&mtxt(r[0])==="이표");
@@ -1508,7 +1517,7 @@ async function renderCapiSync(){const B=$("#capiSync");if(!B)return;let s=null;
   bindReq("capi",renderCapiSync);if($("#capiPw"))$("#capiPw").onclick=()=>promptSxPassword(false,"capi")}
 /* 인트라넷에서 받은 MILCO 엑셀(milcoraw)을 앱의 MILCO 읽기로 검정 기록(milco)으로 바꿉니다. 편집 권한이 있는 사람이 앱을 열면 자동으로 */
 let rawBusy=false,rawDocs={},milcoLoaded=false;
-function watchMilcoRaw(colf){colf("milcoraw").onSnapshot(s=>{const m={},todo=[];s.docs.forEach(d=>{const x=d.data();m[d.id]={farm:x.farm,testDate:x.testDate,done:!!x.done,error:x.error||""};if(!x.done&&x.b64)todo.push({id:d.id,data:x})});rawDocs=m;
+function watchMilcoRaw(colf){colf("milcoraw").onSnapshot(s=>{const m={},todo=[];s.docs.forEach(d=>{const x=d.data();m[d.id]={farm:x.farm,testDate:x.testDate,done:!!x.done&&!x.error,error:x.error||""};if(x.b64&&(!x.done||(x.error&&x.ver!==APP_VER)))todo.push({id:d.id,data:x})});rawDocs=m;
   if(todo.length){const go=()=>milcoLoaded?processMilcoRaw(todo):setTimeout(go,500);go()}},e=>{})}
 /* 첫 화면 알림: 이 기기에서 마지막으로 본 뒤 새로 들어온 자동 업데이트 */
 function showUpdates(){const B=$("#updBanner");if(!B)return;let seen=0;try{seen=+localStorage.getItem("farmcheck-seen")||0}catch(e){}
@@ -1521,16 +1530,17 @@ function showUpdates(){const B=$("#updBanner");if(!B)return;let seen=0;try{seen=
   B.innerHTML=`<div style="display:flex;gap:10px;align-items:flex-start"><div style="flex:1">🔔 <b>새로 들어온 자료</b><br>${items.join("<br>")}</div><button class="btn sm" type="button" id="updOk">확인</button></div>`;B.hidden=false;
   $("#updOk").onclick=()=>{try{localStorage.setItem("farmcheck-seen",String(Date.now()))}catch(e){}B.hidden=true}}
 async function processMilcoRaw(docs){if(rawBusy||readOnly||demo||typeof XLSX==="undefined")return;rawBusy=true;let n=0;const added=[];
-  try{for(const {id,data:x} of docs){if(x.done||!x.b64)continue;
+  try{for(const {id,data:x} of docs){if(!x.b64||(x.done&&!(x.error&&x.ver!==APP_VER)))continue;
       try{const bin=atob(x.b64),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
         const p=parseMilco(u,x.fname||("MILCO_"+x.farm+".xlsx"));if(!p.cows.length)throw new Error("개체 없음");
         const farm=x.farm,testDate=x.testDate||p.meta.testDate||p.printDate;
-        const body={farm,testDate,baseDate:p.printDate||testDate,printDate:p.printDate,source:"인트라넷 자동 · "+(x.fname||""),hasTech:p.hasTech,meta:p.meta,cows:p.cows,uploadedAt:Date.now(),auto:true};
+        // 지난 검정은 내려받은 날이 아니라 검정일을 기준일로 써야 공태일·수정 후 일수가 맞습니다
+        const body={farm,testDate,baseDate:testDate,printDate:p.printDate,source:"인트라넷 자동 · "+(x.fname||""),hasTech:p.hasTech,meta:p.meta,cows:p.cows,uploadedAt:Date.now(),auto:true};
         if(JSON.stringify(body).length>250000)throw new Error("자료가 너무 큼");
         const ex=Object.entries(milcoDocs).find(([,d])=>d.farm===farm&&d.testDate===testDate);
         await mcolM.doc(ex?ex[0]:mcolM.doc().id).set(body);
         await db.colf("milcoraw").doc(id).set({...x,b64:"",done:true,doneAt:Date.now(),cows:p.cows.length});n++;added.push(farm+" "+testDate.slice(5).replace("-","/"))}
-      catch(e){try{await db.colf("milcoraw").doc(id).set({...x,done:true,b64:"",error:String(e.message||e).slice(0,120)})}catch(_){}}}}
+      catch(e){try{await db.colf("milcoraw").doc(id).set({...x,done:true,error:String(e.message||e).slice(0,120),ver:APP_VER})}catch(_){}}}}  // 실패해도 원본(b64)은 남겨 두고, 새 버전에서 다시 읽습니다
   finally{rawBusy=false}
   if(n)toast(`MILCO 검정자료 ${n}건이 새로 들어왔습니다`);}
 function renderMembers(){const L=$("#memList");if(!L)return;const list=Object.entries(members).sort((a,b)=>a[0].localeCompare(b[0]));
