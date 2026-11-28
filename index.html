@@ -263,7 +263,8 @@ table.t td{padding:9px 6px}
 .kc em{font-style:normal;font-size:13.5px;font-weight:700}.kc em i{font-style:normal;font-weight:500;color:var(--muted)}
 ol.key3{margin:0;padding-left:22px;display:flex;flex-direction:column;gap:12px}
 ol.key3 li b{display:block;font-size:17px}ol.key3 li span{display:block;font-size:15px}ol.key3 li em{display:block;font-style:normal;color:var(--accent);font-weight:600;font-size:15px}
-table.cmp td:nth-child(2),table.cmp td:nth-child(3){font-weight:800;font-size:17px}
+table.cmp{min-width:0}table.cmp td:nth-child(2),table.cmp td:nth-child(3){font-weight:800;font-size:18px;width:76px}
+table.cmp td:first-child{white-space:normal;font-family:var(--f-body)}table.cmp td .pill{margin-top:3px}
 @media (max-width:480px){.kgrid{grid-template-columns:repeat(2,minmax(0,1fr))}.kc b{font-size:24px}}
 /* smaXtec 개체 목록 */
 .cl{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:var(--r);overflow:hidden;background:var(--surface)}
@@ -673,7 +674,7 @@ function reportText(data,id){
   return L.join("\n");
 }
 /* ---------- 새 버전 알림: 고칠 때마다 APP_VER를 올리면, 열려 있는 앱에 '새로고침' 안내가 뜹니다 ---------- */
-const APP_VER="2026-11-28.3";
+const APP_VER="2026-11-28.4";
 async function checkVersion(){try{const t=await fetch(location.pathname+"?vc="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=t.match(/const APP_VER="([^"]+)"/);if(m&&m[1]!==APP_VER)$("#verBanner").hidden=false}catch(e){}}
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")checkVersion()});setInterval(checkVersion,30*60*1000);
 
@@ -705,16 +706,16 @@ function consultHtml(farm){const D=consultData(farm);
   // 번식 비교
   const st=F?.status||{},mPreg=st["임신"]??null,mOpen=F?(st["분만"]||0)+(st["수정"]||0):null;
   const sPreg=sx?num(sx.fert?.preg):null,sOpen=sx?num(sx.fert?.open):null;
-  const row=(lab,a,b,note)=>`<tr><td>${lab}</td><td class="num">${a??"–"}</td><td class="num">${b??"–"}</td><td>${note||""}</td></tr>`;
+  const row=(lab,a,b,note)=>`<tr><td>${lab}${note?`<br>${note}`:""}</td><td class="num">${a??"–"}</td><td class="num">${b??"–"}</td></tr>`;
   const gap=(a,b)=>a!=null&&b!=null&&Math.abs(a-b)>=3?`<span class="pill w">차이 ${Math.abs(a-b)}두</span>`:a!=null&&b!=null?`<span class="pill g">일치</span>`:"";
-  if(F||sx){h+=`<h2>번식: MILCO × smaXtec</h2><div class="card"><div class="tblwrap"><table class="t cmp"><thead><tr><th>항목</th><th>MILCO</th><th>smaXtec</th><th>확인</th></tr></thead><tbody>
+  if(F||sx){h+=`<h2>번식: MILCO × smaXtec</h2><div class="card"><table class="t cmp"><thead><tr><th>항목</th><th>MILCO</th><th>smaXtec</th></tr></thead><tbody>
     ${row("임신우",mPreg,sPreg,gap(mPreg,sPreg))}
-    ${row("공태우(미임신)",mOpen,sOpen,gap(mOpen,sOpen))}
+    ${row("공태우 (미임신)",mOpen,sOpen,gap(mOpen,sOpen))}
     ${row("임신감정 대상",F?F.actions["2"].length:null,sx?num(sx.todo?.preg_check):null,"")}
-    ${row("분만 후 60일↑ 미수정",F?i.open60:null,sx?num(sx.fert?.long_open):null,sx?`<span class="muted">smaXtec는 장기공태</span>`:"")}
+    ${row("분만 후 60일↑ 미수정",F?i.open60:null,null,"")}
     ${row("수정 대상 (발정)",null,sx?(D.ins.length||num(sx.todo?.insem)):null,"")}
     ${row("건강 플러스",null,sx?D.hp.length:null,"")}
-    </tbody></table></div>${(mPreg!=null&&sPreg!=null&&Math.abs(mPreg-sPreg)>=3)||(mOpen!=null&&sOpen!=null&&Math.abs(mOpen-sOpen)>=3)?`<div class="notice" style="margin-top:10px">MILCO와 smaXtec의 임신·공태 두수가 3두 이상 다릅니다. 임신감정 결과가 한쪽에만 입력됐는지 확인하세요. MILCO 검정일(${esc(t?.testDate||"")})과 smaXtec 날짜(${esc(sx?.date||"")}) 차이도 감안하세요.</div>`:""}</div>`}
+    </tbody></table>${(mPreg!=null&&sPreg!=null&&Math.abs(mPreg-sPreg)>=3)||(mOpen!=null&&sOpen!=null&&Math.abs(mOpen-sOpen)>=3)?`<div class="notice" style="margin-top:10px">MILCO와 smaXtec의 임신·공태 두수가 3두 이상 다릅니다. 임신감정 결과가 한쪽에만 입력됐는지 확인하세요. MILCO 검정일(${esc(t?.testDate||"")})과 smaXtec 날짜(${esc(sx?.date||"")}) 차이도 감안하세요.</div>`:""}</div>`}
   // 오늘 볼 소: smaXtec 목록 + MILCO 개체 정보
   const cowRow=(r,pill,extra)=>{const m=r.m;const info=m?[m.parity!=null?(m.parity===0?"미경산":m.parity+"산"):"",m.dim!=null?"비유 "+fmt(m.dim,0)+"일":"",m.milk!=null?"유량 "+fmt(m.milk,1)+"kg":"",m.scc!=null&&m.scc>200?`<b style="color:var(--bad)">체세포 ${fmt(m.scc,0)}</b>`:"",m.services?"수정 "+m.services+"회":"",m.open_days!=null&&m.status!=="임신"?"공태 "+m.open_days+"일":"",m.status?"MILCO "+m.status:""].filter(Boolean).join(" · "):`<span class="muted">${cowMeta(r)} · MILCO 검정에 없음</span>`;
     return`<div class="cl-row"><span class="cl-no num">${esc(r.no||"?")}</span><span class="cl-main">${pill}</span><span class="cl-at num">${esc(r.at||"")}</span><span class="cl-meta">${info}${extra?" · "+extra:""}</span></div>`};
