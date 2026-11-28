@@ -674,7 +674,7 @@ function reportText(data,id){
   return L.join("\n");
 }
 /* ---------- 새 버전 알림: 고칠 때마다 APP_VER를 올리면, 열려 있는 앱에 '새로고침' 안내가 뜹니다 ---------- */
-const APP_VER="2026-11-28.7";
+const APP_VER="2026-11-28.8";
 async function checkVersion(){try{const t=await fetch(location.pathname+"?vc="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=t.match(/const APP_VER="([^"]+)"/);if(m&&m[1]!==APP_VER)$("#verBanner").hidden=false}catch(e){}}
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")checkVersion()});setInterval(checkVersion,30*60*1000);
 
@@ -1525,7 +1525,9 @@ function showUpdates(){const B=$("#updBanner");if(!B)return;let seen=0;try{seen=
   const sxAt=Math.max(0,...Object.values(sxDocs).filter(d=>d.source==="api").map(d=>d.updatedAt||0));
   const sxNew=sxAt>seen;const lastDay=Object.values(sxDocs).filter(d=>d.source==="api").map(d=>d.date).sort().pop();const hpCows=Object.values(sxDocs).filter(d=>d.source==="api"&&d.date===lastDay).reduce((a,d)=>a+((d.hp||[]).length),0);
   if(!newM.length&&!sxNew){B.hidden=true;return}
-  const items=[];if(newM.length)items.push(`<b>MILCO 검정자료 ${newM.length}건</b> · ${newM.slice(0,6).map(d=>esc(d.farm)+" "+esc((d.testDate||"").slice(5).replace("-","/"))).join(", ")}${newM.length>6?" 외":""}`);
+  const latest={};newM.forEach(d=>{if(!latest[d.farm]||d.testDate>latest[d.farm])latest[d.farm]=d.testDate});
+  const lf=Object.entries(latest).sort((a,b)=>b[1].localeCompare(a[1]));
+  const items=[];if(newM.length)items.push(`<b>MILCO 검정자료 ${newM.length}건 · ${lf.length}개 목장</b><br>최신: ${lf.slice(0,8).map(([f,t])=>esc(f)+" "+esc(t.slice(5).replace("-","/"))).join(", ")}${lf.length>8?" 외":""}`);
   if(sxNew)items.push(`<b>smaXtec 현황</b> ${new Date(sxAt).toLocaleString("ko-KR",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"})} 갱신${hpCows?` · 건강 플러스 ${hpCows}두`:""}`);
   B.innerHTML=`<div style="display:flex;gap:10px;align-items:flex-start"><div style="flex:1">🔔 <b>새로 들어온 자료</b><br>${items.join("<br>")}</div><button class="btn sm" type="button" id="updOk">확인</button></div>`;B.hidden=false;
   $("#updOk").onclick=()=>{try{localStorage.setItem("farmcheck-seen",String(Date.now()))}catch(e){}B.hidden=true}}
