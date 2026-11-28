@@ -275,6 +275,7 @@ textarea.code{font-family:ui-monospace,Consolas,monospace;font-size:12.5px;min-h
 <div class="gate" id="gate" hidden><div class="gate-in" id="gateIn"></div></div>
 
 <div class="wrap"><main>
+  <div class="notice" id="updBanner" hidden style="background:var(--accent-soft)"></div>
   <div class="notice" id="dbNotice" hidden>체험 모드입니다. 입력한 내용은 이 기기 브라우저에만 저장되고 다른 사람과 공유되지 않습니다.</div>
 
   <!-- 점검표 -->
@@ -1216,11 +1217,12 @@ function startApp(colf){
   mcol.onSnapshot(s=>{const m={};s.docs.forEach(d=>{const x=d.data();m[d.id]={farm:String(x.farm||""),month:String(x.month||""),weeks:normWeeks(x.weeks),updatedAt:x.updatedAt||0}});milkDocs=m;
     if(!mTimer&&!mSaving){const d=cur.farm.trim()?milkFor(cur.farm,selMonth):null;if(d&&JSON.stringify(d.weeks)!==JSON.stringify(mcur)){mcur=clone(d.weeks);paintWeeks()}}
     refreshViews()},e=>{});
-  mcolM.onSnapshot(s=>{const m={};s.docs.forEach(d=>{m[d.id]=d.data()});milcoDocs=m;milcoChanged()},e=>{});
+  mcolM.onSnapshot(s=>{const m={};s.docs.forEach(d=>{m[d.id]=d.data()});milcoDocs=m;milcoLoaded=true;milcoChanged();showUpdates()},e=>{});
+  if(!readOnly&&!demo)watchMilcoRaw(colf);
   colf("farms").onSnapshot(s=>{const m={};s.docs.forEach(d=>{const x=d.data();if(typeof x.name==="string"&&x.name.trim())m[d.id]={name:x.name.trim()}});farmDocs=m;refreshViews()},e=>{});
   sxcol=colf("sx");
   sxcol.onSnapshot(s=>{const m={};s.docs.forEach(d=>{const x=d.data();m[d.id]={farm:String(x.farm||""),date:String(x.date||""),code:String(x.code||""),region:String(x.region||""),...sxNorm(x),hp:sxRows(x.hp),ins:sxRows(x.ins),source:String(x.source||""),updatedAt:x.updatedAt||0}});sxDocs=m;
-    if(!sxTimer&&!sxSaving){const d=cur.farm.trim()?sxDocs[sxIdFor(cur.farm,sxDate)]:null;if(d)sxCur=sxNorm(d)}paintSx();refreshViews()},e=>{});
+    if(!sxTimer&&!sxSaving){const d=cur.farm.trim()?sxDocs[sxIdFor(cur.farm,sxDate)]:null;if(d)sxCur=sxNorm(d)}paintSx();refreshViews();showUpdates()},e=>{});
   pcol.onSnapshot(s=>{const m={};s.docs.forEach(d=>{m[d.id]=d.data()});photoDocs=m;if(!$("#v-milco").hidden)renderPhotos();if(!$("#v-records").hidden)renderRecords()},e=>{});
   if(myRole==="owner"&&!demo)colf("members").onSnapshot(s=>{const m={};s.docs.forEach(d=>{m[d.id]=d.data()});members=m;if($("#memList"))renderMembers()},e=>{});
   if(!$("#v-milco").hidden)renderMilco();
@@ -1287,13 +1289,22 @@ service cloud.firestore {
     }
     // 점검·유성분·검정·사진 기록
     match /{c}/{id} {
-      allow read: if c in ['farms', 'inspections', 'milk', 'milco', 'photos', 'sx'] && canRead();
-      allow write: if c in ['farms', 'inspections', 'milk', 'milco', 'photos', 'sx'] && canWrite();
+      allow read: if c in ['farms', 'inspections', 'milk', 'milco', 'photos', 'sx', 'milcoraw', 'updreq'] && canRead();
+      allow write: if c in ['farms', 'inspections', 'milk', 'milco', 'photos', 'sx', 'milcoraw', 'updreq'] && canWrite();
     }
-    // smaXtec 자동 연동 상태: 앱에서는 보기만, 쓰기는 GitHub 연동 프로그램(서비스 계정)만
+    // 자동 업데이트 상태(smaXtec·MILCO): 앱에서는 보기만, 쓰기는 GitHub 자동 프로그램(서비스 계정)만
     match /sxmeta/{id} {
-      allow read: if isOwner();
+      allow read: if canRead();
       allow write: if false;
+    }
+    match /capimeta/{id} {
+      allow read: if canRead();
+      allow write: if false;
+    }
+    // 인트라넷 비밀번호: 관리자가 앱에서 넣기만 하고, 읽는 건 자동 프로그램만
+    match /capicred/{id} {
+      allow read: if false;
+      allow write: if isOwner();
     }
     // smaXtec 비밀번호: 관리자가 앱에서 넣기만 하고, 읽는 건 연동 프로그램(서비스 계정)만
     match /sxcred/{id} {
@@ -1337,7 +1348,7 @@ function openAdmin(){
     <div class="row"><label class="f">구글 이메일<input id="mEmail" inputmode="email" autocomplete="off" placeholder="name@gmail.com"></label><label class="f" style="flex:0 1 120px">이름·메모<input id="mName" autocomplete="off" placeholder="예: 김수의사"></label>
      <label class="f" style="flex:0 0 110px">권한<select id="mRole"><option value="editor">편집</option><option value="viewer">보기 전용</option></select></label><button class="btn primary" type="button" id="mAdd">추가</button></div>
     <div id="memList"></div></div>`;
-  if(owner&&!demo)h+=`<h2>smaXtec 자동 연동</h2><div class="card stack" id="sxSync"><div class="muted">불러오는 중…</div></div>`;
+  if((owner||myRole==="editor")&&!demo)h+=`<h2>자동 업데이트</h2><div class="card stack" id="capiSync"><div class="muted">불러오는 중…</div></div><div class="card stack" id="sxSync"><div class="muted">불러오는 중…</div></div>`;
   if(owner||myRole==="editor")h+=`<h2>자료 백업</h2><div class="card stack"><div class="muted">모든 점검·유성분·검정·사진 기록을 파일 하나로 내려받습니다. 한 달에 한 번 OneDrive 등에 보관해 두세요.</div>
     <label style="display:flex;gap:8px;align-items:center;font-size:14px"><input type="checkbox" id="bPh"> 사진 파일까지 포함 (파일이 커집니다)</label>
     <div class="rec-act"><button class="btn primary" type="button" id="bOut">백업 내려받기</button>${owner?`<label class="btn filebtn">백업 불러오기<input type="file" id="bIn" accept=".json,application/json" hidden></label>`:""}</div><div id="bMsg" class="muted"></div></div>`;
@@ -1346,35 +1357,90 @@ function openAdmin(){
   if(demo)$("#aDemoOff").onclick=()=>{try{localStorage.removeItem("farmcheck-demo")}catch(e){}location.href=location.pathname};
   else $("#aOut").onclick=async()=>{await flushAll();await fb.auth.signOut();location.reload()};
   $("#aLink").onclick=()=>copyText(`[목장 현장점검] 아래 주소를 크롬(아이폰은 사파리)으로 열고, 등록된 구글 계정으로 로그인하세요.\n${location.origin+location.pathname}\n홈 화면에 추가하면 앱처럼 쓸 수 있습니다.`,"안내 글을 복사했습니다. 카톡으로 보내세요");
-  if(owner&&!demo){renderMembers();$("#mAdd").onclick=addMember;renderSxSync()}
+  if(owner&&!demo){renderMembers();$("#mAdd").onclick=addMember}
+  if((owner||myRole==="editor")&&!demo){renderSxSync();renderCapiSync()}
   if($("#bOut"))$("#bOut").onclick=exportBackup;if($("#bIn"))$("#bIn").onchange=importBackup;
 }
 async function renderSxSync(){const B=$("#sxSync");if(!B)return;
   let s=null;try{const d=await db.colf("sxmeta").doc("status").get();s=d.exists?d.data():null}catch(e){B.innerHTML=`<div class="muted">상태를 읽지 못했습니다. 보안 규칙을 새로 게시했는지 확인하세요.</div>`;return}
   if(!B.isConnected)return;
-  if(!s){B.innerHTML=`<div class="muted">아직 한 번도 실행되지 않았습니다. GitHub 저장소의 <b>Actions › smaXtec 자동 연동 › Run workflow</b>로 처음 실행하세요. 매일 아침 6시에 자동으로 돌아갑니다.</div>`;return}
+  const req=await reqInfo("smaxtec",s);
+  if(!s){B.innerHTML=`<h3>smaXtec 현황 (매일 아침 6시)</h3><div class="muted">아직 한 번도 실행되지 않았습니다.</div>${req}`;bindReq("smaxtec",renderSxSync);return}
   const when=new Date(s.at||0).toLocaleString("ko-KR",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"});
-  B.innerHTML=`<div><span class="pill ${s.ok?"g":s.farms?"w":"b"}">${s.ok?"정상":s.farms?"일부 오류":"실패"}</span> <b>${esc(when)}</b> 실행 · 목장 ${+s.farms||0}곳 저장${(s.skipped||[]).length?` · 건너뜀 ${s.skipped.length}곳`:""}</div>
+  B.innerHTML=`<h3>smaXtec 현황 <span class="muted" style="font-weight:500">매일 아침 6시</span></h3>
+   <div><span class="pill ${s.ok?"g":s.farms?"w":"b"}">${s.ok?"정상":s.farms?"일부 오류":"실패"}</span> <b>${esc(when)}</b> 실행 · 목장 ${+s.farms||0}곳 저장${(s.skipped||[]).length?` · 건너뜀 ${s.skipped.length}곳`:""}</div>${req}
    ${(s.errors||[]).length?`<ul class="issues">${s.errors.slice(0,5).map(e=>`<li><span class="pill b">오류</span><span>${esc(e)}</span></li>`).join("")}</ul>`:""}
    <div class="muted">smaXtec 화면 숫자와 다르면 아래 진단 내용을 복사해 Claude에게 보내 주세요. 목장 이름·비밀번호는 들어 있지 않습니다.</div>
    ${s.need_password?`<div class="notice"><b>smaXtec 로그인이 실패했습니다.</b> 비밀번호가 바뀌었으면 새 비밀번호를 넣어 주세요.</div>`:""}
    <div class="rec-act"><button class="btn sm ${s.need_password?"primary":""}" type="button" id="sxPw">smaXtec 비밀번호 바꾸기</button><button class="btn sm" type="button" id="sxDiag">진단 내용 복사</button></div>`;
-  $("#sxPw").onclick=()=>promptSxPassword(false);
+  $("#sxPw").onclick=()=>promptSxPassword(false);bindReq("smaxtec",renderSxSync);
   $("#sxDiag").onclick=()=>copyText(JSON.stringify({ok:s.ok,farms:s.farms,errors:s.errors,diag:s.diag},null,1),"진단 내용을 복사했습니다")}
-/* smaXtec 비밀번호가 바뀌었을 때: 관리자가 여기서 넣으면 다음 자동 실행부터 씁니다. 앱에서는 다시 읽을 수 없습니다(보안 규칙). */
-function promptSxPassword(auto){
-  openOv(`<h3>smaXtec 비밀번호 ${auto?"확인":"바꾸기"}</h3><div class="card stack">
-   ${auto?`<div class="notice">smaXtec 자동 연동이 <b>로그인에 실패</b>했습니다. smaXtec 비밀번호가 바뀌었으면 새 비밀번호를 넣어 주세요.</div>`:""}
-   <label class="f">새 smaXtec 비밀번호<input id="sxPwIn" type="password" autocomplete="new-password"></label>
-   <label class="f">smaXtec 이메일 (바뀌었을 때만)<input id="sxUserIn" type="email" autocomplete="off" placeholder="그대로면 비워 두세요"></label>
-   <div class="muted">저장한 비밀번호는 자동 연동 프로그램만 읽을 수 있고, 앱이나 다른 사용자는 볼 수 없습니다. 내일 아침 6시 자동 실행부터 쓰입니다. 바로 확인하려면 GitHub › Actions › smaXtec 자동 연동 › Run workflow를 누르세요.</div>
+/* 비밀번호가 바뀌었을 때: 관리자가 여기서 넣으면 다음 자동 실행부터 씁니다. 앱에서는 다시 읽을 수 없습니다(보안 규칙).
+   kind: "sx" = smaXtec, "capi" = 회사 인트라넷(MILCO 검정자료) */
+const PW_KIND={sx:{name:"smaXtec",col:"sxcred",doc:"smaxtec",user:"smaXtec 이메일",req:"smaxtec"},capi:{name:"인트라넷",col:"capicred",doc:"intranet",user:"인트라넷 아이디",req:"capi"}};
+function promptSxPassword(auto,kind="sx"){const K=PW_KIND[kind];
+  openOv(`<h3>${K.name} 비밀번호 ${auto?"확인":"바꾸기"}</h3><div class="card stack">
+   ${auto?`<div class="notice">${K.name} 자동 업데이트가 <b>로그인에 실패</b>했습니다. 비밀번호가 바뀌었으면 새 비밀번호를 넣어 주세요.</div>`:""}
+   <label class="f">새 ${K.name} 비밀번호<input id="sxPwIn" type="password" autocomplete="new-password"></label>
+   <label class="f">${K.user} (바뀌었을 때만)<input id="sxUserIn" autocomplete="off" placeholder="그대로면 비워 두세요"></label>
+   <div class="muted">저장한 비밀번호는 자동 업데이트 프로그램만 읽을 수 있고, 앱이나 다른 사용자는 볼 수 없습니다. 저장하면 바로 다시 시도합니다 (20분 안에).</div>
    <div class="rec-act"><button class="btn primary" type="button" id="sxPwSave">저장</button><button class="btn" type="button" id="sxPwLater">나중에</button></div><div class="muted" id="sxPwMsg"></div></div>`);
-  $("#sxPwLater").onclick=()=>{try{sessionStorage.setItem("sxpw-later","1")}catch(e){}closeOv()};
+  $("#sxPwLater").onclick=()=>{try{sessionStorage.setItem("pw-later-"+kind,"1")}catch(e){}closeOv()};
   $("#sxPwSave").onclick=async()=>{const pw=$("#sxPwIn").value,u=$("#sxUserIn").value.trim();if(!pw){$("#sxPwMsg").textContent="비밀번호를 넣어 주세요";return}
-    try{const body={password:pw,at:Date.now(),by:me?.email||""};if(u)body.user=u;await db.colf("sxcred").doc("smaxtec").set(body);$("#sxPwIn").value="";$("#sxPwMsg").textContent="저장했습니다. 다음 자동 실행부터 새 비밀번호로 로그인합니다.";setTimeout(closeOv,1800)}
-    catch(e){$("#sxPwMsg").textContent="저장하지 못했습니다 ("+(e.code||"오류")+"). 보안 규칙을 새로 게시했는지 확인하세요."}}}
-async function checkSxLogin(){if(demo||myRole!=="owner")return;try{if(sessionStorage.getItem("sxpw-later"))return}catch(e){}
-  try{const d=await db.colf("sxmeta").doc("status").get();if(d.exists&&d.data().need_password)promptSxPassword(true)}catch(e){}}
+    try{const body={password:pw,at:Date.now(),by:me?.email||""};if(u)body.user=u;await db.colf(K.col).doc(K.doc).set(body);
+      await db.colf("updreq").doc(K.req).set({at:Date.now(),by:me?.email||""});
+      $("#sxPwIn").value="";$("#sxPwMsg").textContent="저장했습니다. 20분 안에 새 비밀번호로 다시 시도합니다.";setTimeout(closeOv,1800)}
+    catch(e){$("#sxPwMsg").textContent="저장하지 못했습니다 ("+(e.code||"오류")+")."}}}
+async function checkSxLogin(){if(demo||myRole!=="owner")return;
+  for(const [kind,meta] of [["sx","sxmeta"],["capi","capimeta"]]){try{if(sessionStorage.getItem("pw-later-"+kind))continue}catch(e){}
+    try{const d=await db.colf(meta).doc("status").get();if(d.exists&&d.data().need_password){promptSxPassword(true,kind);return}}catch(e){}}}
+/* '지금 업데이트' 요청: 자동 프로그램이 20분마다 확인해서 처리합니다 */
+async function reqInfo(kind,s){let r=null;try{const d=await db.colf("updreq").doc(kind).get();r=d.exists?d.data():null}catch(e){}
+  const pending=r&&r.at>(s?.at||0);const t=pending?new Date(r.at).toLocaleTimeString("ko-KR",{hour:"2-digit",minute:"2-digit"}):"";
+  return`<div class="rec-act"><button class="btn sm primary" type="button" data-req="${kind}" ${pending||readOnly?"disabled":""}>${pending?"요청됨 · "+esc(t):"지금 업데이트"}</button></div>
+   ${pending?`<div class="muted">요청을 받았습니다. 20분 안에 처리되고, 끝나면 이 화면과 첫 화면 알림에 결과가 나옵니다.</div>`:""}`}
+function bindReq(kind,rerender){document.querySelectorAll(`[data-req="${kind}"]`).forEach(b=>b.onclick=async()=>{b.disabled=true;b.textContent="요청 중…";
+  try{await db.colf("updreq").doc(kind).set({at:Date.now(),by:me?.email||""});toast("업데이트를 요청했습니다. 20분 안에 처리됩니다");rerender()}catch(e){b.disabled=false;b.textContent="지금 업데이트";toast("요청하지 못했습니다 ("+(e.code||"오류")+")")}})}
+async function renderCapiSync(){const B=$("#capiSync");if(!B)return;let s=null;
+  try{const d=await db.colf("capimeta").doc("status").get();s=d.exists?d.data():null}catch(e){B.innerHTML=`<h3>MILCO 검정자료</h3><div class="muted">상태를 읽지 못했습니다.</div>`;return}
+  if(!B.isConnected)return;const req=await reqInfo("capi",s);
+  const raws=Object.values(rawDocs);
+  const when=s?new Date(s.at||0).toLocaleString("ko-KR",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"}):"";
+  B.innerHTML=`<h3>MILCO 검정자료 <span class="muted" style="font-weight:500">매달 2일·16일 · 인트라넷 고정(★) 목장</span></h3>
+   ${s?`<div><span class="pill ${s.ok?"g":(s.new||[]).length?"w":"b"}">${s.ok?"정상":(s.new||[]).length?"일부 오류":"실패"}</span> <b>${esc(when)}</b> 실행 · 고정 목장 ${+s.farms||0}곳 · 새 검정 ${(s.new||[]).length}건${s.same?` · 이미 있음 ${s.same}`:""}</div>
+     ${(s.new||[]).length?`<div class="muted">새로 받은 것: ${s.new.map(esc).join(", ")}</div>`:""}
+     ${(s.errors||[]).length?`<ul class="issues">${s.errors.slice(0,6).map(e=>`<li><span class="pill b">오류</span><span>${esc(e)}</span></li>`).join("")}</ul>`:""}
+     ${s.need_password?`<div class="notice"><b>인트라넷 로그인이 실패했습니다.</b> 비밀번호가 바뀌었으면 새 비밀번호를 넣어 주세요.</div>`:""}`:`<div class="muted">아직 한 번도 실행되지 않았습니다.</div>`}
+   <div class="muted">받은 엑셀 ${raws.length}개 · 앱에서 검정 기록으로 바꾼 것 ${raws.filter(r=>r.done).length}개</div>
+   ${req}${myRole==="owner"?`<div class="rec-act"><button class="btn sm ${s?.need_password?"primary":""}" type="button" id="capiPw">인트라넷 비밀번호 바꾸기</button></div>`:""}`;
+  bindReq("capi",renderCapiSync);if($("#capiPw"))$("#capiPw").onclick=()=>promptSxPassword(false,"capi")}
+/* 인트라넷에서 받은 MILCO 엑셀(milcoraw)을 앱의 MILCO 읽기로 검정 기록(milco)으로 바꿉니다. 편집 권한이 있는 사람이 앱을 열면 자동으로 */
+let rawBusy=false,rawDocs={},milcoLoaded=false;
+function watchMilcoRaw(colf){colf("milcoraw").onSnapshot(s=>{const m={},todo=[];s.docs.forEach(d=>{const x=d.data();m[d.id]={farm:x.farm,testDate:x.testDate,done:!!x.done,error:x.error||""};if(!x.done&&x.b64)todo.push({id:d.id,data:x})});rawDocs=m;
+  if(todo.length){const go=()=>milcoLoaded?processMilcoRaw(todo):setTimeout(go,500);go()}},e=>{})}
+/* 첫 화면 알림: 이 기기에서 마지막으로 본 뒤 새로 들어온 자동 업데이트 */
+function showUpdates(){const B=$("#updBanner");if(!B)return;let seen=0;try{seen=+localStorage.getItem("farmcheck-seen")||0}catch(e){}
+  const newM=Object.values(milcoDocs).filter(d=>d.auto&&(d.uploadedAt||0)>seen);
+  const sxAt=Math.max(0,...Object.values(sxDocs).filter(d=>d.source==="api").map(d=>d.updatedAt||0));
+  const sxNew=sxAt>seen;const lastDay=Object.values(sxDocs).filter(d=>d.source==="api").map(d=>d.date).sort().pop();const hpCows=Object.values(sxDocs).filter(d=>d.source==="api"&&d.date===lastDay).reduce((a,d)=>a+((d.hp||[]).length),0);
+  if(!newM.length&&!sxNew){B.hidden=true;return}
+  const items=[];if(newM.length)items.push(`<b>MILCO 검정자료 ${newM.length}건</b> · ${newM.slice(0,6).map(d=>esc(d.farm)+" "+esc((d.testDate||"").slice(5).replace("-","/"))).join(", ")}${newM.length>6?" 외":""}`);
+  if(sxNew)items.push(`<b>smaXtec 현황</b> ${new Date(sxAt).toLocaleString("ko-KR",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"})} 갱신${hpCows?` · 건강 플러스 ${hpCows}두`:""}`);
+  B.innerHTML=`<div style="display:flex;gap:10px;align-items:flex-start"><div style="flex:1">🔔 <b>새로 들어온 자료</b><br>${items.join("<br>")}</div><button class="btn sm" type="button" id="updOk">확인</button></div>`;B.hidden=false;
+  $("#updOk").onclick=()=>{try{localStorage.setItem("farmcheck-seen",String(Date.now()))}catch(e){}B.hidden=true}}
+async function processMilcoRaw(docs){if(rawBusy||readOnly||demo||typeof XLSX==="undefined")return;rawBusy=true;let n=0;const added=[];
+  try{for(const {id,data:x} of docs){if(x.done||!x.b64)continue;
+      try{const bin=atob(x.b64),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
+        const p=parseMilco(u,x.fname||("MILCO_"+x.farm+".xlsx"));if(!p.cows.length)throw new Error("개체 없음");
+        const farm=x.farm,testDate=x.testDate||p.meta.testDate||p.printDate;
+        const body={farm,testDate,baseDate:p.printDate||testDate,printDate:p.printDate,source:"인트라넷 자동 · "+(x.fname||""),hasTech:p.hasTech,meta:p.meta,cows:p.cows,uploadedAt:Date.now(),auto:true};
+        if(JSON.stringify(body).length>250000)throw new Error("자료가 너무 큼");
+        const ex=Object.entries(milcoDocs).find(([,d])=>d.farm===farm&&d.testDate===testDate);
+        await mcolM.doc(ex?ex[0]:mcolM.doc().id).set(body);
+        await db.colf("milcoraw").doc(id).set({...x,b64:"",done:true,doneAt:Date.now(),cows:p.cows.length});n++;added.push(farm+" "+testDate.slice(5).replace("-","/"))}
+      catch(e){try{await db.colf("milcoraw").doc(id).set({...x,done:true,b64:"",error:String(e.message||e).slice(0,120)})}catch(_){}}}}
+  finally{rawBusy=false}
+  if(n)toast(`MILCO 검정자료 ${n}건이 새로 들어왔습니다`);}
 function renderMembers(){const L=$("#memList");if(!L)return;const list=Object.entries(members).sort((a,b)=>a[0].localeCompare(b[0]));
   L.innerHTML=list.length?list.map(([e,m])=>`<div class="mem" data-mem="${esc(e)}"><div class="e"><b class="num">${esc(e)}</b>${m.name?`<small>${esc(m.name)}</small>`:""}</div>
     <select data-mrole><option value="editor"${m.role==="editor"?" selected":""}>편집</option><option value="viewer"${m.role!=="editor"?" selected":""}>보기 전용</option></select><button class="btn sm danger" type="button" data-mdel>삭제</button></div>`).join(""):`<div class="muted">아직 등록한 사람이 없습니다. 지금은 관리자 본인만 쓸 수 있습니다.</div>`;

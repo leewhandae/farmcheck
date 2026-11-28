@@ -1,0 +1,228 @@
+# CAPI 인트라넷(DairyCloud) → 목장 현장점검: MILCO 「개체분석(예정일)」 엑셀 자동 수집
+#
+# GitHub Actions가 한 달에 두 번 실행합니다 (.github/workflows/capi-milco.yml).
+# 인트라넷 농장 목록에서 '고정(★)'에 체크된 목장만, 가장 최근 검정일의 개체분석(예정일) 엑셀을 받아
+# Firebase의 milcoraw 컬렉션에 원본 그대로 넣습니다. 엑셀을 읽어 검정 기록으로 바꾸는 일은
+# 앱이 열릴 때 앱이 합니다 (앱의 MILCO 파일 읽기와 똑같은 코드를 쓰려고).
+#
+# 필요한 Secrets: CAPI_ID, CAPI_PW, FIREBASE_SERVICE_ACCOUNT
+#   비밀번호가 바뀌면 관리자가 앱에서 새로 넣을 수 있습니다 (capicred/intranet, 앱에서는 읽을 수 없음).
+# 공개 저장소라 실행 기록(로그)에는 목장 이름·숫자를 쓰지 않습니다. 결과는 capimeta/status에만 남깁니다.
+
+import base64
+import datetime
+import json
+import os
+import re
+import sys
+import time
+from urllib.parse import unquote
+
+BASE = "https://intranet.capi.co.kr:449"
+LIST_URL = BASE + "/Intranet/FarmDB/Common/PC/farm_pc_list.aspx?PM=DAIRYCLOUD&DIV=&DST=&DLR=&TSR=&SKD=ALL&SKY=FNAME&SVL=&DEL=N&PN={pn}"
+FARM_URL = BASE + "/Intranet/Ruminant/Pc/ruminant_farmcattle.aspx?FC={fc}&FK={fk}"
+REPORT_URL = BASE + "/Intranet/Ruminant/Pc/ruminant_farmreport.aspx?cp=milco"
+KST = datetime.timezone(datetime.timedelta(hours=9))
+UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+
+
+def log(m):
+    print(m, flush=True)
+
+
+def form_fields(soup, form=None):
+    """ASP.NET 폼의 현재 값들 (hidden, text, 체크된 checkbox, select의 선택값). 버튼은 뺍니다."""
+    form = form or soup.find("form")
+    data = {}
+    for i in form.find_all("input"):
+        name = i.get("name")
+        if not name:
+            continue
+        t = (i.get("type") or "text").lower()
+        if t in ("submit", "image", "button", "reset", "file"):
+            continue
+        if t in ("checkbox", "radio") and not i.has_attr("checked"):
+            continue
+        data[name] = i.get("value", "")
+    for s in form.find_all("select"):
+        name = s.get("name")
+        if not name:
+            continue
+        opt = s.find("option", selected=True) or s.find("option")
+        data[name] = opt.get("value", opt.text) if opt else ""
+    for t in form.find_all("textarea"):
+        if t.get("name"):
+            data[t["name"]] = t.text
+    return data
+
+
+class Intranet:
+    def __init__(self, requests_mod, bs):
+        self.s = requests_mod.Session()
+        self.s.headers["User-Agent"] = UA
+        self.bs = bs
+
+    def soup(self, html):
+        return self.bs(html, "html.parser")
+
+    def login(self, uid, pw):
+        r = self.s.get(BASE + "/Intranet/Login.aspx", timeout=60)
+        sp = self.soup(r.text)
+        data = form_fields(sp)
+        data.update({"txt_ID": uid, "txt_PWD": pw, "btn_Login.x": "20", "btn_Login.y": "10"})
+        r = self.s.post(BASE + "/Intranet/Login.aspx", data=data, timeout=60)
+        # 로그인 확인: 농장 목록이 열리면 성공
+        t = self.s.get(LIST_URL.format(pn=1), timeout=60)
+        if "txt_PWD" in t.text or "Login.aspx" in t.url:
+            return False
+        self.list_html = t.text
+        return True
+
+    def starred_farms(self):
+        """농장 목록의 모든 쪽을 돌며 고정(★ star_full) 목장만 모읍니다."""
+        farms, seen = [], set()
+        for pn in range(1, 30):
+            html = self.list_html if pn == 1 else self.s.get(LIST_URL.format(pn=pn), timeout=60).text
+            sp = self.soup(html)
+            rows = sp.select("tr[data-fcode]")
+            new = 0
+            for tr in rows:
+                fc = tr.get("data-fcode")
+                if not fc or fc in seen:
+                    continue
+                seen.add(fc)
+                new += 1
+                tds = tr.find_all("td")
+                star = tr.find("input", {"type": "image"})
+                name_btn = tr.find("input", {"type": "submit"})
+                name = (name_btn.get("value") if name_btn else "").strip()
+                union = tds[14].get_text(strip=True) if len(tds) > 14 else ""
+                if star and "star_full" in (star.get("src") or "") and name:
+                    farms.append({"fc": fc, "fk": tr.get("data-fkind") or "", "name": name, "union": union})
+            if not new:
+                break
+        return farms
+
+    def milco_excel(self, farm):
+        """목장을 고르고 MILCO → 개체 분석(예정일) → 엑셀 다운로드. (검정일, 파일이름, 바이트) 반환"""
+        self.s.get(FARM_URL.format(fc=farm["fc"], fk=farm["fk"]), timeout=60)
+        r = self.s.get(REPORT_URL, timeout=60)
+        sp = self.soup(r.text)
+        link = sp.find("a", id=re.compile(r"id_link_report_003$"))
+        if link:  # 개체 분석(예정일) 보고서 고르기
+            m = re.search(r"__doPostBack\('([^']+)'", link.get("href", ""))
+            data = form_fields(sp)
+            data["__EVENTTARGET"], data["__EVENTARGUMENT"] = (m.group(1) if m else ""), ""
+            r = self.s.post(REPORT_URL, data=data, timeout=90)
+            sp = self.soup(r.text)
+        sel = sp.find("select", attrs={"name": re.compile(r"id_select_current_date$")})
+        opt = (sel.find("option", selected=True) or sel.find("option")) if sel else None
+        test = opt.get("value") if opt else ""
+        btn = sp.find("input", attrs={"name": re.compile(r"id_btn_excel$")})
+        if not btn:
+            raise RuntimeError("엑셀 다운로드 버튼을 찾지 못함")
+        data = form_fields(sp)
+        data["__EVENTTARGET"], data["__EVENTARGUMENT"] = "", ""
+        data[btn["name"]] = btn.get("value", "")
+        r = self.s.post(REPORT_URL, data=data, timeout=120)
+        ctype = r.headers.get("content-type", "")
+        if "text/html" in ctype and b"<table" not in r.content[:5000].lower():
+            raise RuntimeError("엑셀 대신 화면이 돌아옴 (검정 자료가 없거나 세션 만료)")
+        cd = r.headers.get("content-disposition", "")
+        m = re.search(r"filename\*?=(?:UTF-8'')?\"?([^\";]+)", cd, re.I)
+        fname = unquote(m.group(1)) if m else f"MILCO_{farm['name']}_{test}.xlsx"
+        try:  # 일부 서버는 파일이름을 latin-1로 보냄
+            fname = fname.encode("latin-1").decode("utf-8")
+        except (UnicodeEncodeError, UnicodeDecodeError):
+            pass
+        return test, fname, ctype, r.content
+
+
+def main():
+    import requests
+    from bs4 import BeautifulSoup
+    import firebase_admin
+    from firebase_admin import credentials, firestore
+
+    sa = os.environ.get("FIREBASE_SERVICE_ACCOUNT", "").strip()
+    if not sa:
+        log("FIREBASE_SERVICE_ACCOUNT 비밀값이 없습니다")
+        return 2
+    firebase_admin.initialize_app(credentials.Certificate(json.loads(sa)))
+    db = firestore.client()
+    # 언제 실제로 돌릴지: 직접 실행(Run workflow), 정해진 날(2일·16일 아침 6시대), 앱의 '지금 업데이트' 요청
+    meta_ref = db.collection("capimeta").document("status")
+    now = datetime.datetime.now(KST)
+    force = os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch"
+    sched = now.day in (2, 16) and now.hour == 6
+    try:
+        rq = db.collection("updreq").document("capi").get()
+        req_at = (rq.to_dict() or {}).get("at", 0) if rq.exists else 0
+        last = meta_ref.get()
+        last_at = (last.to_dict() or {}).get("at", 0) if last.exists else 0
+    except Exception:  # noqa: BLE001
+        req_at, last_at = 0, 0
+    if sched and last_at and (now.timestamp() * 1000 - last_at) < 3 * 3600 * 1000:
+        sched = False  # 같은 날 이미 돌았음
+    if not (force or sched or req_at > last_at):
+        log("할 일 없음")
+        return 0
+    status = {"at": int(time.time() * 1000), "ok": False, "need_password": False, "farms": 0,
+              "new": [], "same": 0, "errors": [], "by": "요청" if req_at > last_at else ("직접" if force else "정기")}
+    try:
+        uid = os.environ.get("CAPI_ID", "").strip()
+        pw = os.environ.get("CAPI_PW", "")
+        try:
+            c = db.collection("capicred").document("intranet").get()
+            if c.exists:
+                d = c.to_dict() or {}
+                if d.get("password"):
+                    pw = d["password"]
+                if (d.get("user") or "").strip():
+                    uid = d["user"].strip()
+        except Exception as e:  # noqa: BLE001
+            status["errors"].append(f"비밀번호 저장소 읽기 실패: {e}")
+        if not uid or not pw:
+            raise RuntimeError("CAPI_ID / CAPI_PW 비밀값이 없습니다")
+        it = Intranet(requests, BeautifulSoup)
+        if not it.login(uid, pw):
+            status["need_password"] = True
+            raise RuntimeError("인트라넷 로그인 실패. 비밀번호가 바뀌었다면 앱 › 관리에서 새 비밀번호를 넣어 주세요")
+        log("인트라넷 로그인 성공")
+        farms = it.starred_farms()
+        status["farms"] = len(farms)
+        log(f"고정 목장 {len(farms)}곳")
+        for f in farms:
+            try:
+                test, fname, ctype, content = it.milco_excel(f)
+                if not test:
+                    status["errors"].append(f"{f['name']}: 검정일 없음")
+                    continue
+                td = f"{test[:4]}-{test[4:6]}-{test[6:8]}"
+                key = re.sub(r"[^0-9A-Za-z_-]", "", f"{f['union'] or f['fc']}_{test}")[:60]
+                ref = db.collection("milcoraw").document(key)
+                if ref.get().exists:
+                    status["same"] += 1
+                    continue
+                if len(content) > 650_000:  # Firestore 문서 1MB 한도 (base64로 1.33배)
+                    status["errors"].append(f"{f['name']}: 파일이 너무 큼")
+                    continue
+                ref.set({"farm": f["name"], "testDate": td, "fname": fname, "ctype": ctype,
+                         "b64": base64.b64encode(content).decode(), "size": len(content),
+                         "at": int(time.time() * 1000), "done": False})
+                status["new"].append(f"{f['name']} {td}")
+            except Exception as e:  # noqa: BLE001
+                status["errors"].append(f"{f['name']}: {e}")
+            time.sleep(1)
+        status["ok"] = not status["errors"]
+        log(f"완료: 새 검정 {len(status['new'])}건, 이미 있음 {status['same']}, 오류 {len(status['errors'])}")
+    except Exception as e:  # noqa: BLE001
+        status["errors"].append(str(e))
+        log("실패: " + str(e).split("\n")[0])
+    status["at"] = int(time.time() * 1000)
+    meta_ref.set(status)
+    return 0 if status["ok"] or status["new"] else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

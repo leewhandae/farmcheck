@@ -601,6 +601,22 @@ def main():
     db = firestore.client()
     status_ref = db.collection("sxmeta").document("status")
 
+    # 언제 실제로 돌릴지: 직접 실행, 매일 아침 6시대 정기, 앱의 '지금 업데이트' 요청
+    now_k = datetime.datetime.now(KST)
+    force = os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch"
+    try:
+        rq = db.collection("updreq").document("smaxtec").get()
+        req_at = (rq.to_dict() or {}).get("at", 0) if rq.exists else 0
+        prev = status_ref.get()
+        last_at = (prev.to_dict() or {}).get("at", 0) if prev.exists else 0
+    except Exception:  # noqa: BLE001
+        req_at, last_at = 0, 0
+    last_day = datetime.datetime.fromtimestamp(last_at / 1000, KST).date() if last_at else None
+    sched = now_k.hour >= 6 and last_day != now_k.date()  # 오늘 아직 안 돌았으면 6시 이후 첫 확인 때
+    if not (force or sched or req_at > last_at):
+        log("할 일 없음")
+        return 0
+
     status = {"at": now_ms(), "ok": False, "farms": 0, "skipped": [], "errors": [], "diag": {}}
     try:
         user = os.environ.get("SMAXTEC_USER", "").strip()

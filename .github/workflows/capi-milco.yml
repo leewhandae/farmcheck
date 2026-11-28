@@ -1,0 +1,34 @@
+name: MILCO 검정자료 자동 수집
+
+on:
+  schedule:
+    # 20분마다 깨어나 확인만 합니다. 실제 수집은 매달 2일·16일 아침 6시대,
+    # 또는 앱에서 '지금 업데이트'를 눌렀을 때만 합니다 (sync/capi_milco.py 맨 앞 참고).
+    - cron: "7,27,47 * * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: capi-milco
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 준비
+        run: pip install --quiet requests==2.32.3 beautifulsoup4==4.12.3 firebase-admin==6.5.0
+      - name: 인트라넷 MILCO 개체분석(예정일) 가져오기
+        run: python sync/capi_milco.py
+        env:
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+          CAPI_ID: ${{ secrets.CAPI_ID }}
+          CAPI_PW: ${{ secrets.CAPI_PW }}
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
