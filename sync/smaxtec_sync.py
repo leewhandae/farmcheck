@@ -542,7 +542,9 @@ def cow_lists(sx, animals, todos, want_diag):
                     dsi = str((datetime.datetime.now(KST).date() - datetime.date.fromisoformat(lc["last_insemination_date"][:10])).days)
                 except ValueError:
                     pass
-            ins.append({**row, "at": iso_text(win) or at, "n": dsi, "cond": f"주기 {lc['cycle_length']}일" if isinstance(lc.get("cycle_length"), int) else ""})
+            # at = 발정 감지 시각(현황판 'LH'), cond = 수정 적기 시작
+            ins.append({**row, "at": iso_text(lc.get("last_heat_date")) or at, "n": dsi,
+                        "cond": f"수정 적기 {iso_text(win)}~" if iso_text(win) else ""})
     hp.sort(key=lambda r: r["no"])
     ins.sort(key=lambda r: r["no"])
     if ev_samples:
