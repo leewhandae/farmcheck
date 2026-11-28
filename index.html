@@ -1241,7 +1241,11 @@ function showInApp(go){const kakao=/KAKAOTALK/i.test(navigator.userAgent);
   $("#gCopy").onclick=()=>copyText(location.href,"주소를 복사했습니다. 크롬·사파리에 붙여넣으세요");$("#gAny").onclick=go}
 function showLogin(err){showGate(`${LOGO}<h1>목장 현장점검</h1><div class="muted">허락받은 사람만 쓸 수 있습니다. 관리자가 등록한 구글 계정으로 로그인하세요.</div>
   <button class="btn primary gbtn" id="gLogin" type="button">Google 계정으로 로그인</button>
+  <label style="display:flex;gap:8px;align-items:center;font-size:15px"><input type="checkbox" id="gKeep" style="width:20px;height:20px"> 로그인 유지 (이 기기에서 다음에 바로 열기)</label>
   ${err?`<div class="notice">${esc(err)}</div>`:""}`);
+  let keep=true;try{keep=localStorage.getItem("farmcheck-keep")!=="0"}catch(e){}$("#gKeep").checked=keep;
+  $("#gKeep").onchange=e=>{try{localStorage.setItem("farmcheck-keep",e.target.checked?"1":"0")}catch(_){}
+    fb.auth.setPersistence(e.target.checked?firebase.auth.Auth.Persistence.LOCAL:firebase.auth.Auth.Persistence.SESSION).catch(()=>{})};
   $("#gLogin").onclick=login}
 async function login(){const p=new firebase.auth.GoogleAuthProvider();p.setCustomParameters({prompt:"select_account"});
   try{await fb.auth.signInWithPopup(p)}catch(e){
@@ -1257,10 +1261,12 @@ function showDenied(email,offline){showGate(`${LOGO}<h1>${offline?"연결을 확
 async function enter(u){const email=(u.email||"").toLowerCase();me={email,name:u.displayName||""};
   if(email===String(CFG.ownerEmail).trim().toLowerCase())myRole="owner";
   else{showGate(`${LOGO}<div class="muted">권한 확인 중…</div>`);
-    try{const s=await fb.db.collection("members").doc(email).get();myRole=s.exists?(s.data().role==="editor"?"editor":"viewer"):null}
-    catch(e){if(e.code==="unavailable"){showDenied(email,true);return}myRole=null}}
+    const RK="farmcheck-role-"+email;
+    try{const s=await fb.db.collection("members").doc(email).get();myRole=s.exists?(s.data().role==="editor"?"editor":"viewer"):null;try{myRole?localStorage.setItem(RK,myRole):localStorage.removeItem(RK)}catch(_){}}
+    catch(e){if(e.code==="unavailable"){let c=null;try{c=localStorage.getItem(RK)}catch(_){}  // 인터넷이 없을 때는 지난번 확인한 권한으로 엽니다
+        if(c==="editor"||c==="viewer")myRole=c;else{showDenied(email,true);return}}else myRole=null}}
   if(!myRole){showDenied(email);return}
-  startApp(fsCol)}
+  startApp(fsCol);setTimeout(checkSxLogin,1500)}
 
 /* ---------- setup helper (before config.js is filled) ---------- */
 const RULES=`rules_version = '2';
@@ -1288,6 +1294,11 @@ service cloud.firestore {
     match /sxmeta/{id} {
       allow read: if isOwner();
       allow write: if false;
+    }
+    // smaXtec 비밀번호: 관리자가 앱에서 넣기만 하고, 읽는 건 연동 프로그램(서비스 계정)만
+    match /sxcred/{id} {
+      allow read: if false;
+      allow write: if isOwner();
     }
     // 사진 파일 (한 장 1MB 미만)
     match /blobs/{id} {
@@ -1346,8 +1357,24 @@ async function renderSxSync(){const B=$("#sxSync");if(!B)return;
   B.innerHTML=`<div><span class="pill ${s.ok?"g":s.farms?"w":"b"}">${s.ok?"정상":s.farms?"일부 오류":"실패"}</span> <b>${esc(when)}</b> 실행 · 목장 ${+s.farms||0}곳 저장${(s.skipped||[]).length?` · 건너뜀 ${s.skipped.length}곳`:""}</div>
    ${(s.errors||[]).length?`<ul class="issues">${s.errors.slice(0,5).map(e=>`<li><span class="pill b">오류</span><span>${esc(e)}</span></li>`).join("")}</ul>`:""}
    <div class="muted">smaXtec 화면 숫자와 다르면 아래 진단 내용을 복사해 Claude에게 보내 주세요. 목장 이름·비밀번호는 들어 있지 않습니다.</div>
-   <div class="rec-act"><button class="btn sm" type="button" id="sxDiag">진단 내용 복사</button></div>`;
+   ${s.need_password?`<div class="notice"><b>smaXtec 로그인이 실패했습니다.</b> 비밀번호가 바뀌었으면 새 비밀번호를 넣어 주세요.</div>`:""}
+   <div class="rec-act"><button class="btn sm ${s.need_password?"primary":""}" type="button" id="sxPw">smaXtec 비밀번호 바꾸기</button><button class="btn sm" type="button" id="sxDiag">진단 내용 복사</button></div>`;
+  $("#sxPw").onclick=()=>promptSxPassword(false);
   $("#sxDiag").onclick=()=>copyText(JSON.stringify({ok:s.ok,farms:s.farms,errors:s.errors,diag:s.diag},null,1),"진단 내용을 복사했습니다")}
+/* smaXtec 비밀번호가 바뀌었을 때: 관리자가 여기서 넣으면 다음 자동 실행부터 씁니다. 앱에서는 다시 읽을 수 없습니다(보안 규칙). */
+function promptSxPassword(auto){
+  openOv(`<h3>smaXtec 비밀번호 ${auto?"확인":"바꾸기"}</h3><div class="card stack">
+   ${auto?`<div class="notice">smaXtec 자동 연동이 <b>로그인에 실패</b>했습니다. smaXtec 비밀번호가 바뀌었으면 새 비밀번호를 넣어 주세요.</div>`:""}
+   <label class="f">새 smaXtec 비밀번호<input id="sxPwIn" type="password" autocomplete="new-password"></label>
+   <label class="f">smaXtec 이메일 (바뀌었을 때만)<input id="sxUserIn" type="email" autocomplete="off" placeholder="그대로면 비워 두세요"></label>
+   <div class="muted">저장한 비밀번호는 자동 연동 프로그램만 읽을 수 있고, 앱이나 다른 사용자는 볼 수 없습니다. 내일 아침 6시 자동 실행부터 쓰입니다. 바로 확인하려면 GitHub › Actions › smaXtec 자동 연동 › Run workflow를 누르세요.</div>
+   <div class="rec-act"><button class="btn primary" type="button" id="sxPwSave">저장</button><button class="btn" type="button" id="sxPwLater">나중에</button></div><div class="muted" id="sxPwMsg"></div></div>`);
+  $("#sxPwLater").onclick=()=>{try{sessionStorage.setItem("sxpw-later","1")}catch(e){}closeOv()};
+  $("#sxPwSave").onclick=async()=>{const pw=$("#sxPwIn").value,u=$("#sxUserIn").value.trim();if(!pw){$("#sxPwMsg").textContent="비밀번호를 넣어 주세요";return}
+    try{const body={password:pw,at:Date.now(),by:me?.email||""};if(u)body.user=u;await db.colf("sxcred").doc("smaxtec").set(body);$("#sxPwIn").value="";$("#sxPwMsg").textContent="저장했습니다. 다음 자동 실행부터 새 비밀번호로 로그인합니다.";setTimeout(closeOv,1800)}
+    catch(e){$("#sxPwMsg").textContent="저장하지 못했습니다 ("+(e.code||"오류")+"). 보안 규칙을 새로 게시했는지 확인하세요."}}}
+async function checkSxLogin(){if(demo||myRole!=="owner")return;try{if(sessionStorage.getItem("sxpw-later"))return}catch(e){}
+  try{const d=await db.colf("sxmeta").doc("status").get();if(d.exists&&d.data().need_password)promptSxPassword(true)}catch(e){}}
 function renderMembers(){const L=$("#memList");if(!L)return;const list=Object.entries(members).sort((a,b)=>a[0].localeCompare(b[0]));
   L.innerHTML=list.length?list.map(([e,m])=>`<div class="mem" data-mem="${esc(e)}"><div class="e"><b class="num">${esc(e)}</b>${m.name?`<small>${esc(m.name)}</small>`:""}</div>
     <select data-mrole><option value="editor"${m.role==="editor"?" selected":""}>편집</option><option value="viewer"${m.role!=="editor"?" selected":""}>보기 전용</option></select><button class="btn sm danger" type="button" data-mdel>삭제</button></div>`).join(""):`<div class="muted">아직 등록한 사람이 없습니다. 지금은 관리자 본인만 쓸 수 있습니다.</div>`;
@@ -1387,6 +1414,9 @@ buildCats();buildSx();fillForm();
     try{firebase.initializeApp(CFG.firebase)}catch(e){showGate(`<div class="notice">설정(config.js)을 읽지 못했습니다.</div>`);return}
     const fdb=firebase.firestore();try{fdb.enablePersistence({synchronizeTabs:true}).catch(()=>{})}catch(e){}
     fb={auth:firebase.auth(),db:fdb};showGate(`${LOGO}<div class="muted">불러오는 중…</div>`);
+    // 로그인 유지: 기본은 이 기기에 계속 로그인(앱을 닫아도 유지). 로그인 화면에서 끄면 창을 닫을 때 로그아웃
+    {let keep=true;try{keep=localStorage.getItem("farmcheck-keep")!=="0"}catch(e){}
+     fb.auth.setPersistence(keep?firebase.auth.Auth.Persistence.LOCAL:firebase.auth.Auth.Persistence.SESSION).catch(()=>{})}
     fb.auth.getRedirectResult().catch(e=>showLogin(authErr(e)));
     fb.auth.onAuthStateChanged(u=>{if(!u){showLogin();return}enter(u)})};
   if(inAppUA)showInApp(go);else go();

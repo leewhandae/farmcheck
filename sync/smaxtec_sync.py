@@ -90,7 +90,8 @@ class Smaxtec:
                     if not looks_token(self.token):
                         raise RuntimeError("smaXtec 로그인 응답에서 토큰을 찾지 못했습니다")
                 return
-        raise RuntimeError(f"smaXtec 로그인 실패 (HTTP {last}). 이메일·비밀번호를 확인하세요")
+        self.login_failed = last in (400, 401, 403)
+        raise RuntimeError(f"smaXtec 로그인 실패 (HTTP {last}). 비밀번호가 바뀌었다면 앱 › 관리에서 새 비밀번호를 넣어 주세요")
 
     def get(self, path, **params):
         styles = [self.auth_style] if self.auth_style else ["Bearer ", ""]
@@ -604,6 +605,17 @@ def main():
     try:
         user = os.environ.get("SMAXTEC_USER", "").strip()
         pw = os.environ.get("SMAXTEC_PASSWORD", "")
+        # 비밀번호가 바뀌면 관리자가 앱에서 새로 넣습니다 (sxcred/smaxtec). 있으면 그것을 우선 씁니다.
+        try:
+            cred = db.collection("sxcred").document("smaxtec").get()
+            if cred.exists:
+                c = cred.to_dict() or {}
+                if isinstance(c.get("password"), str) and c["password"]:
+                    pw = c["password"]
+                if isinstance(c.get("user"), str) and c["user"].strip():
+                    user = c["user"].strip()
+        except Exception as e:  # noqa: BLE001
+            status["diag"]["cred_error"] = str(e)
         if not user or not pw:
             raise RuntimeError("SMAXTEC_USER / SMAXTEC_PASSWORD 비밀값이 없습니다")
         sx = Smaxtec(requests)
@@ -611,6 +623,7 @@ def main():
             sx.login(user, pw)
         finally:
             status["diag"]["login_shape"] = getattr(sx, "login_shape", None)
+            status["need_password"] = bool(getattr(sx, "login_failed", False))
         log("smaXtec 로그인 성공")
         load_event_names(sx, status)
         status["diag"]["login_keys"] = sorted(sx.login_json.keys()) if isinstance(sx.login_json, dict) else str(type(sx.login_json))
