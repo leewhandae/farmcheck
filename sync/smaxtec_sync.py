@@ -485,6 +485,9 @@ def main():
                         diag["todo_shape"] = shape(todos[0])
                         diag["todo_sub"] = todo_sub_counts(todos)
                     diag["todo_map"] = map_todos(tc, snap)
+                    for k, v in snap["todo"].items():  # 할 일을 읽었으면 해당 없는 칸은 0
+                        if v == "":
+                            snap["todo"][k] = "0"
                 except Exception as e:  # noqa: BLE001
                     diag["todos_error"] = str(e)
 
