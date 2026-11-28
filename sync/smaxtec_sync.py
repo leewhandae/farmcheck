@@ -207,7 +207,7 @@ def as_list(j):
     return []
 
 
-TYPE_KEYS = ("event_type", "todo_category", "category", "alarm_type", "type", "reason", "subtype", "kind", "name", "todo_type")
+TYPE_KEYS = ("data_type", "event_type", "todo_category", "category", "alarm_type", "type", "reason", "subtype", "kind", "name", "todo_type")
 
 
 def todo_type(t):
