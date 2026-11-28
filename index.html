@@ -674,7 +674,7 @@ function reportText(data,id){
   return L.join("\n");
 }
 /* ---------- 새 버전 알림: 고칠 때마다 APP_VER를 올리면, 열려 있는 앱에 '새로고침' 안내가 뜹니다 ---------- */
-const APP_VER="2026-11-28.4";
+const APP_VER="2026-11-28.5";
 async function checkVersion(){try{const t=await fetch(location.pathname+"?vc="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=t.match(/const APP_VER="([^"]+)"/);if(m&&m[1]!==APP_VER)$("#verBanner").hidden=false}catch(e){}}
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")checkVersion()});setInterval(checkVersion,30*60*1000);
 
@@ -1467,11 +1467,12 @@ function promptSxPassword(auto,kind="sx"){const K=PW_KIND[kind];
   openOv(`<h3>${K.name} 비밀번호 ${auto?"확인":"바꾸기"}</h3><div class="card stack">
    ${auto?`<div class="notice">${K.name} 자동 업데이트가 <b>로그인에 실패</b>했습니다. 비밀번호가 바뀌었으면 새 비밀번호를 넣어 주세요.</div>`:""}
    <label class="f">새 ${K.name} 비밀번호<input id="sxPwIn" type="password" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
-   <label class="f">${K.user}<input id="sxUserIn" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="처음이거나 바뀌었으면 넣으세요 (비우면 전에 넣은 아이디 그대로)"></label>
+   <label class="f">${K.user}${kind==="capi"?` <b style="color:var(--bad)">(필수)</b>`:""}<input id="sxUserIn" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="처음이거나 바뀌었으면 넣으세요 (비우면 전에 넣은 아이디 그대로)"></label>
    <div class="muted">저장한 비밀번호는 자동 업데이트 프로그램만 읽을 수 있고, 앱이나 다른 사용자는 볼 수 없습니다. 저장하면 바로 다시 시도합니다 (20분 안에).</div>
    <div class="rec-act"><button class="btn primary" type="button" id="sxPwSave">저장</button><button class="btn" type="button" id="sxPwLater">나중에</button></div><div class="muted" id="sxPwMsg"></div></div>`);
   $("#sxPwLater").onclick=()=>{try{sessionStorage.setItem("pw-later-"+kind,"1")}catch(e){}closeOv()};
   $("#sxPwSave").onclick=async()=>{const pw=$("#sxPwIn").value,u=$("#sxUserIn").value.trim();if(!pw){$("#sxPwMsg").textContent="비밀번호를 넣어 주세요";return}
+    if(kind==="capi"&&!u){$("#sxPwMsg").innerHTML=`<b style="color:var(--bad)">인트라넷 아이디도 꼭 넣어 주세요.</b>`;$("#sxUserIn").focus();return}
     try{const body={password:pw,at:Date.now(),by:me?.email||""};if(u)body.user=u;
       // 아이디를 비워 두면 전에 저장한 아이디를 그대로 둡니다 (덮어쓰지 않고 합치기)
       const ref=db.colf(K.col).doc(K.doc);try{await ref.update(body)}catch(e){await ref.set(body)}

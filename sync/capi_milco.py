@@ -237,7 +237,8 @@ def main():
         except Exception as e:  # noqa: BLE001
             status["errors"].append(f"비밀번호 저장소 읽기 실패: {e}")
         if not uid or not pw:
-            raise RuntimeError("CAPI_ID / CAPI_PW 비밀값이 없습니다")
+            status["need_password"] = True  # 앱에서 아이디·비밀번호를 다시 묻도록
+            raise RuntimeError("인트라넷 " + ("아이디" if not uid else "비밀번호") + "가 저장돼 있지 않습니다. 앱 › 관리 › 자동 업데이트에서 넣어 주세요")
         it = Intranet(requests, BeautifulSoup)
         if not it.login(uid, pw):
             status["need_password"] = True
