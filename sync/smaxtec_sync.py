@@ -203,12 +203,32 @@ def as_list(j):
     return []
 
 
+TYPE_KEYS = ("event_type", "todo_category", "category", "alarm_type", "type", "reason", "subtype", "kind", "name", "todo_type")
+
+
 def todo_type(t):
-    for k in ("todo_type", "type", "category", "event_type", "name"):
-        v = t.get(k) if isinstance(t, dict) else None
-        if isinstance(v, str):
-            return v
-    return "unknown"
+    """할 일의 세부 종류. smaXtec은 todo_type이 'animal'로 같고 세부 종류는 data 안에 있습니다."""
+    if not isinstance(t, dict):
+        return "unknown"
+    for src in (t.get("data") if isinstance(t.get("data"), dict) else {}, t):
+        for k in TYPE_KEYS:
+            v = src.get(k)
+            if isinstance(v, str) and v and v.lower() not in ("animal", "organisation", "group"):
+                return v
+    return str(t.get("todo_type") or "unknown")
+
+
+def todo_sub_counts(todos):
+    """data 안의 짧은 글자 값들을 값별로 셉니다 (세부 종류가 어느 칸에 있는지 찾기용)."""
+    c = collections.defaultdict(collections.Counter)
+    for t in todos[:2000]:
+        if not isinstance(t, dict):
+            continue
+        d = t.get("data") if isinstance(t.get("data"), dict) else {}
+        for k, v in list(d.items()) + [(f"_{k}", v) for k, v in t.items() if k != "data"]:
+            if isinstance(v, str) and 0 < len(v) <= 40 and not re.fullmatch(r"[0-9a-f]{24}|\d{4}-\d\d-\d\d.*", v):
+                c[k][v] += 1
+    return {k: dict(v.most_common(15)) for k, v in c.items() if len(v) <= 40}
 
 
 def map_todos(type_counts, snap):
@@ -247,6 +267,8 @@ def value_counts(rows, limit_fields=40):
             continue
         if len(c) >= max(3, len(rows) * 0.5):
             continue
+        if any(re.fullmatch(r"[0-9a-f]{24}|\d{4}-\d\d-\d\d.*", v) for v in c):
+            continue
         if 1 < len(c) <= 12 or (len(c) == 1 and len(rows) > 3):
             out[k] = dict(c.most_common(12))
         if len(out) >= limit_fields:
@@ -279,6 +301,28 @@ def count_where(rows, field_pats, value_pats):
 
 
 def from_animals(rows, snap):
+    """smaXtec 동물 목록: lactation_status(Lactating_Cow/Dry_Cow/Young_Cow), lifecycle.state(pregnant 등)"""
+    if rows and any(isinstance(a, dict) and isinstance(a.get("lifecycle"), dict) for a in rows):
+        today = datetime.datetime.now(KST).date()
+        preg = opn = fresh = 0
+        for a in rows:
+            if not isinstance(a, dict):
+                continue
+            lc = a.get("lifecycle") if isinstance(a.get("lifecycle"), dict) else {}
+            st = str(lc.get("state") or "").lower()
+            lact = str(a.get("lactation_status") or "").lower()
+            if st == "pregnant":
+                preg += 1
+            elif lact.startswith("lactating"):
+                opn += 1
+            cd = lc.get("last_calving_detection") or lc.get("last_calving_date")
+            if isinstance(cd, str) and lact.startswith("lactating"):
+                try:
+                    if (today - datetime.date.fromisoformat(cd[:10])).days <= 30:
+                        fresh += 1
+                except ValueError:
+                    pass
+        snap["fert"]["preg"], snap["fert"]["open"], snap["fert"]["fresh"] = str(preg), str(opn), str(fresh)
     pairs = [
         (("herd", "milking"), r"lactation_status|group_type|animal_group|status", r"^(lactating|milking|in_milk|fresh|lact)"),
         (("herd", "dry"), r"lactation_status|group_type|animal_group|status", r"^dry"),
@@ -305,15 +349,19 @@ def from_herd_dev(j, snap):
     if not rows:
         return None
     last = rows[-1] if isinstance(rows[-1], dict) else {}
+    # 현황판의 우군 숫자(착유/건유/육성)는 herd_development 마지막 달과 같은 기준이라 이 값을 우선합니다
     nums = {k: v for k, v in last.items() if isinstance(v, (int, float))}
+    h = snap["herd"]
     for k, v in nums.items():
         lk = k.lower()
-        if re.search(r"lact|milk", lk) and not snap["herd"]["milking"]:
-            snap["herd"]["milking"] = str(int(v))
-        elif re.search(r"dry", lk) and not snap["herd"]["dry"]:
-            snap["herd"]["dry"] = str(int(v))
-        elif re.search(r"heifer|young|rear|calf", lk) and not snap["herd"]["heifer"]:
-            snap["herd"]["heifer"] = str(int(v))
+        if re.search(r"lact|milk", lk):
+            h["milking"] = str(int(v))
+        elif re.search(r"dry", lk):
+            h["dry"] = str(int(v))
+        elif re.search(r"heifer|young|rear|calf", lk):
+            h["heifer"] = str(int(v))
+    if all(h[x] != "" for x in ("milking", "dry", "heifer")):
+        h["total"] = str(sum(int(h[x]) for x in ("milking", "dry", "heifer")))
     return sorted(nums.keys())
 
 
@@ -410,6 +458,9 @@ def main():
                     todos = as_list(sx.get(f"/organisations/{oid}/todos", done="false"))
                     tc = collections.Counter(todo_type(t) for t in todos)
                     diag["todo_types"] = dict(tc)
+                    if first_diag and todos:
+                        diag["todo_shape"] = shape(todos[0])
+                        diag["todo_sub"] = todo_sub_counts(todos)
                     diag["todo_map"] = map_todos(tc, snap)
                 except Exception as e:  # noqa: BLE001
                     diag["todos_error"] = str(e)
