@@ -238,7 +238,8 @@ def todo_active(t):
         except ValueError:
             return None
     vf, vt = when(t.get("valid_from")), when(t.get("valid_to"))
-    return (vf is None or vf <= now) and (vt is None or vt >= now)
+    # 시작 시각은 목장 현지 시각을 UTC처럼 적어 둡니다 (밤 11:59 음수 알림이 아침 9시 전엔 '미래'로 보여 빠지던 문제, 2026-11-29)
+    return (vf is None or vf <= now + datetime.timedelta(hours=9)) and (vt is None or vt >= now)
 
 
 def todo_sub_counts(todos):
@@ -558,7 +559,7 @@ def cow_lists(sx, animals, todos, want_diag):
 
 def health_events(sx, oid, snap, want_diag):
     """최근 48시간 건강 알림 수 (현황판 '건강 알림' 칸)"""
-    now = int(time.time())
+    now = int(time.time()) + 9 * 3600  # 이벤트 시각은 현지 시각을 UTC처럼 담고 있어 9시간 당겨 맞춥니다
     j, last_err = None, None
     for params in ({"from_date": now - 48 * 3600, "to_date": now, "limit": 100, "categories": "health"},
                    {"from_date": now - 48 * 3600, "to_date": now, "limit": 100},
