@@ -694,6 +694,7 @@ function renderRecords(){
   if(!db){L.innerHTML=`<div class="empty">저장소에 연결되지 않아 기록을 볼 수 없습니다.</div>`;return}
   const groups={};records.forEach(r=>{const f=r.data.farm.trim();(groups[f]=groups[f]||[]).push(r)});
   Object.values(sxDocs).forEach(d=>{if(d.farm&&!groups[d.farm])groups[d.farm]=[]});
+  Object.values(farmDocs).forEach(d=>{if(d.name&&!groups[d.name])groups[d.name]=[]});
   if(!Object.keys(groups).length){L.innerHTML=`<div class="empty">저장된 점검이 아직 없습니다.<br>점검표에 목장 이름을 넣으면 자동으로 저장됩니다.</div>`;return}
   let farms=Object.keys(groups).filter(f=>!q||f.includes(q));
   if(!farms.length){L.innerHTML=`<div class="empty">"${esc(q)}"에 맞는 목장이 없습니다.</div>`;return}
@@ -771,7 +772,8 @@ function tab(n){document.querySelectorAll(".tabs button").forEach(b=>b.classList
   if(n==="prod"){paintProd();paintMilkCalc();renderHistory()}if(n==="milco"){renderPreview();renderMilco()}if(n==="report")renderReport();if(n==="records")renderRecords();scrollTo(0,0)}
 document.querySelectorAll(".tabs button").forEach(b=>b.addEventListener("click",()=>tab(b.dataset.tab)));
 let tt;function toast(m){const t=$("#toast");t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,2400)}
-function refreshViews(){$("#farmNames").innerHTML=[...new Set([...records.map(r=>r.data.farm.trim()),...Object.values(sxDocs).map(d=>d.farm)].filter(Boolean))].sort((a,b)=>a.localeCompare(b,"ko")).map(f=>`<option value="${esc(f)}"></option>`).join("");
+let farmDocs={};
+function refreshViews(){$("#farmNames").innerHTML=[...new Set([...records.map(r=>r.data.farm.trim()),...Object.values(sxDocs).map(d=>d.farm),...Object.values(farmDocs).map(d=>d.name)].filter(Boolean))].sort((a,b)=>a.localeCompare(b,"ko")).map(f=>`<option value="${esc(f)}"></option>`).join("");
   if(!$("#v-records").hidden)renderRecords();if(!$("#v-report").hidden)renderReport();if(!$("#v-prod").hidden){paintProd();paintMilkCalc();renderHistory()}}
 
 /* ================= MILCO 검정분석 ================= */
@@ -1173,7 +1175,7 @@ $("#sxCard").addEventListener("click",async e=>{
 
 const CFG=window.FARM_CONFIG||{};
 const configured=!!(CFG.firebase&&CFG.firebase.apiKey&&CFG.firebase.projectId&&CFG.ownerEmail);
-const DATA_COLS=["inspections","milk","milco","photos","sx","blobs"];
+const DATA_COLS=["farms","inspections","milk","milco","photos","sx","blobs"];
 let fb=null,me=null,myRole=null,demo=false,members={};
 const rid=()=>[...crypto.getRandomValues(new Uint8Array(16))].map(b=>b.toString(16).padStart(2,"0")).join("");
 function savedText(){return demo?"이 기기에 저장됨":navigator.onLine?"저장됨":"기기에 저장됨 · 연결되면 올라갑니다"}
@@ -1215,6 +1217,7 @@ function startApp(colf){
     if(!mTimer&&!mSaving){const d=cur.farm.trim()?milkFor(cur.farm,selMonth):null;if(d&&JSON.stringify(d.weeks)!==JSON.stringify(mcur)){mcur=clone(d.weeks);paintWeeks()}}
     refreshViews()},e=>{});
   mcolM.onSnapshot(s=>{const m={};s.docs.forEach(d=>{m[d.id]=d.data()});milcoDocs=m;milcoChanged()},e=>{});
+  colf("farms").onSnapshot(s=>{const m={};s.docs.forEach(d=>{const x=d.data();if(typeof x.name==="string"&&x.name.trim())m[d.id]={name:x.name.trim()}});farmDocs=m;refreshViews()},e=>{});
   sxcol=colf("sx");
   sxcol.onSnapshot(s=>{const m={};s.docs.forEach(d=>{const x=d.data();m[d.id]={farm:String(x.farm||""),date:String(x.date||""),code:String(x.code||""),region:String(x.region||""),...sxNorm(x),hp:sxRows(x.hp),ins:sxRows(x.ins),source:String(x.source||""),updatedAt:x.updatedAt||0}});sxDocs=m;
     if(!sxTimer&&!sxSaving){const d=cur.farm.trim()?sxDocs[sxIdFor(cur.farm,sxDate)]:null;if(d)sxCur=sxNorm(d)}paintSx();refreshViews()},e=>{});
@@ -1278,8 +1281,8 @@ service cloud.firestore {
     }
     // 점검·유성분·검정·사진 기록
     match /{c}/{id} {
-      allow read: if c in ['inspections', 'milk', 'milco', 'photos', 'sx'] && canRead();
-      allow write: if c in ['inspections', 'milk', 'milco', 'photos', 'sx'] && canWrite();
+      allow read: if c in ['farms', 'inspections', 'milk', 'milco', 'photos', 'sx'] && canRead();
+      allow write: if c in ['farms', 'inspections', 'milk', 'milco', 'photos', 'sx'] && canWrite();
     }
     // smaXtec 자동 연동 상태: 앱에서는 보기만, 쓰기는 GitHub 연동 프로그램(서비스 계정)만
     match /sxmeta/{id} {
@@ -1357,7 +1360,7 @@ async function addMember(){const e=$("#mEmail").value.trim().toLowerCase(),name=
   if(e===String(CFG.ownerEmail).toLowerCase()){toast("관리자 본인은 등록하지 않아도 됩니다");return}
   try{await fsCol("members").doc(e).set({role,name,addedAt:Date.now(),by:me.email});$("#mEmail").value="";$("#mName").value="";toast(e+" 등록했습니다")}catch(err){toast("등록하지 못했습니다: "+errText(err))}}
 async function exportBackup(){const M=$("#bMsg"),withPh=$("#bPh").checked;await flushAll();
-  const c={inspections:Object.fromEntries(records.map(r=>[r.id,r.data])),milk:clone(milkDocs),milco:clone(milcoDocs),photos:clone(photoDocs),sx:clone(sxDocs)};
+  const c={farms:clone(farmDocs),inspections:Object.fromEntries(records.map(r=>[r.id,r.data])),milk:clone(milkDocs),milco:clone(milcoDocs),photos:clone(photoDocs),sx:clone(sxDocs)};
   if(withPh){c.blobs={};const ps=Object.values(photoDocs).filter(p=>okAsset(p.asset));let n=0;
     for(const p of ps){M.textContent=`사진 모으는 중 ${++n}/${ps.length}`;try{c.blobs[p.asset]={data:await blobUrl(p.asset),farm:p.farm||"",createdAt:p.createdAt||0}}catch(e){}}}
   const body=JSON.stringify({app:"farm-check",version:1,exportedAt:Date.now(),collections:c});
@@ -1367,7 +1370,7 @@ let pendingImport=null;
 async function importBackup(e){const file=e.target.files[0];e.target.value="";if(!file)return;const M=$("#bMsg");
   try{const j=JSON.parse(await file.text());if(!j.collections)throw 0;pendingImport=j}catch(err){M.textContent="백업 파일이 아닙니다.";return}
   const cnt=DATA_COLS.map(k=>[k,Object.keys(pendingImport.collections[k]||{}).length]).filter(x=>x[1]);
-  M.innerHTML=`${cnt.map(([k,n])=>`${{inspections:"점검",milk:"유성분",milco:"검정",photos:"사진 기록",sx:"smaXtec 현황",blobs:"사진 파일"}[k]} ${n}`).join(" · ")} — 같은 기록은 백업 내용으로 바뀝니다. <button class="btn sm primary" type="button" id="bGo">불러오기 시작</button>`;
+  M.innerHTML=`${cnt.map(([k,n])=>`${{farms:"목장",inspections:"점검",milk:"유성분",milco:"검정",photos:"사진 기록",sx:"smaXtec 현황",blobs:"사진 파일"}[k]} ${n}`).join(" · ")} — 같은 기록은 백업 내용으로 바뀝니다. <button class="btn sm primary" type="button" id="bGo">불러오기 시작</button>`;
   $("#bGo").onclick=async()=>{const j=pendingImport;pendingImport=null;if(!j)return;let n=0,fail=0;const all=DATA_COLS.flatMap(k=>Object.entries(j.collections[k]||{}).map(([id,v])=>[k,id,v]));
     for(const [k,id,v] of all){if(!/^[A-Za-z0-9_-]{1,64}$/.test(id)||typeof v!=="object"||!v){fail++;continue}
       try{await db.colf(k).doc(id).set(v);n++}catch(err){fail++}M.textContent=`불러오는 중 ${n+fail}/${all.length}`}
