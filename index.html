@@ -1471,7 +1471,7 @@ function promptSxPassword(auto,kind="sx"){const K=PW_KIND[kind];
   openOv(`<h3>${K.name} 비밀번호 ${auto?"확인":"바꾸기"}</h3><div class="card stack">
    ${auto?`<div class="notice">${K.name} 자동 업데이트가 <b>로그인에 실패</b>했습니다. 비밀번호가 바뀌었으면 새 비밀번호를 넣어 주세요.</div>`:""}
    <label class="f">새 ${K.name} 비밀번호<input id="sxPwIn" type="password" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
-   <label class="f">${K.user}${kind==="capi"?` <b style="color:var(--bad)">(필수)</b>`:""}<input id="sxUserIn" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="처음이거나 바뀌었으면 넣으세요 (비우면 전에 넣은 아이디 그대로)"></label>
+   <label class="f">${K.user}${kind==="capi"?` <b style="color:var(--bad)">(필수)</b>`:""}<input id="sxUserIn" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="${kind==="capi"?"인트라넷 로그인 아이디":"바뀌었을 때만 넣으세요"}"></label>
    <div class="muted">저장한 비밀번호는 자동 업데이트 프로그램만 읽을 수 있고, 앱이나 다른 사용자는 볼 수 없습니다. 저장하면 바로 다시 시도합니다 (20분 안에).</div>
    <div class="rec-act"><button class="btn primary" type="button" id="sxPwSave">저장</button><button class="btn" type="button" id="sxPwLater">나중에</button></div><div class="muted" id="sxPwMsg"></div></div>`);
   $("#sxPwLater").onclick=()=>{try{sessionStorage.setItem("pw-later-"+kind,"1")}catch(e){}closeOv()};
