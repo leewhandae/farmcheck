@@ -16,7 +16,7 @@ import os
 import re
 import sys
 import time
-from urllib.parse import unquote
+from urllib.parse import unquote, urljoin as requests_urljoin
 
 BASE = "https://intranet.capi.co.kr:449"
 LIST_URL = BASE + "/Intranet/FarmDB/Common/PC/farm_pc_list.aspx?PM=DAIRYCLOUD&DIV=&DST=&DLR=&TSR=&SKD=ALL&SKY=FNAME&SVL=&DEL=N&PN={pn}"
@@ -73,17 +73,38 @@ class Intranet:
         r = self.s.post(BASE + "/Intranet/Login.aspx", data=data, timeout=60)
         # 로그인 확인: 농장 목록이 열리면 성공
         t = self.s.get(LIST_URL.format(pn=1), timeout=60)
-        if "txt_PWD" in t.text or "Login.aspx" in t.url:
+        if "txt_PWD" in t.text or "Login.aspx" in t.url or "data-fcode" not in t.text and "농장 목록" not in t.text:
+            self.login_diag = {"url": re.sub(r"\?.*", "", t.url)[-60:], "len": len(t.text), "has_pwd": "txt_PWD" in t.text}
             return False
         self.list_html = t.text
         return True
 
-    def starred_farms(self):
-        """농장 목록의 모든 쪽을 돌며 고정(★ star_full) 목장만 모읍니다."""
+    def starred_farms(self, diag):
+        """농장 목록을 한 화면에 1000개씩 보이게 검색한 뒤 고정(★ star_full) 목장만 모읍니다."""
+        sp = self.soup(self.list_html)
+        diag["list_title"] = (sp.title.get_text(strip=True) if sp.title else "")[:40]
+        diag["rows_first"] = len(sp.select("tr[data-fcode]"))
+        try:
+            data = form_fields(sp)
+            for k in list(data):
+                if k.endswith("select_listcount"):
+                    data[k] = "1000"
+            btn = sp.find("input", attrs={"name": re.compile(r"btn_search$")})
+            if btn:
+                data[btn["name"]] = btn.get("value", "검색")
+            form = sp.find("form")
+            action = form.get("action") if form else None
+            url = LIST_URL.format(pn=1) if not action else requests_urljoin(LIST_URL.format(pn=1), action)
+            r = self.s.post(url, data=data, timeout=90)
+            sp2 = self.soup(r.text)
+            if len(sp2.select("tr[data-fcode]")) >= diag["rows_first"]:
+                sp = sp2
+                self.list_html = r.text
+            diag["rows_all"] = len(sp2.select("tr[data-fcode]"))
+        except Exception as e:  # noqa: BLE001
+            diag["list_error"] = str(e)
         farms, seen = [], set()
-        for pn in range(1, 30):
-            html = self.list_html if pn == 1 else self.s.get(LIST_URL.format(pn=pn), timeout=60).text
-            sp = self.soup(html)
+        for pn in range(1, 2):
             rows = sp.select("tr[data-fcode]")
             new = 0
             for tr in rows:
@@ -99,8 +120,7 @@ class Intranet:
                 union = tds[14].get_text(strip=True) if len(tds) > 14 else ""
                 if star and "star_full" in (star.get("src") or "") and name:
                     farms.append({"fc": fc, "fk": tr.get("data-fkind") or "", "name": name, "union": union})
-            if not new:
-                break
+        diag["stars"] = sum(1 for tr in sp.select("tr[data-fcode]") if "star_full" in str(tr))
         return farms
 
     def milco_excel(self, farm):
@@ -187,9 +207,11 @@ def main():
         it = Intranet(requests, BeautifulSoup)
         if not it.login(uid, pw):
             status["need_password"] = True
+            status["diag"] = getattr(it, "login_diag", {})
             raise RuntimeError("인트라넷 로그인 실패. 비밀번호가 바뀌었다면 앱 › 관리에서 새 비밀번호를 넣어 주세요")
         log("인트라넷 로그인 성공")
-        farms = it.starred_farms()
+        status["diag"] = {}
+        farms = it.starred_farms(status["diag"])
         status["farms"] = len(farms)
         log(f"고정 목장 {len(farms)}곳")
         for f in farms:
