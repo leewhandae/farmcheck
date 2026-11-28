@@ -441,7 +441,7 @@ def event_label(ev):
     for key, pat in HEALTH_RULES:
         if re.search(pat, low):
             return key, COND_KO[key]
-    return None, (texts[0] if texts else f"알림 {et}")
+    return None, (EVENT_LABELS.get(et) or f"건강 알림({et})")
 
 
 def ts_text(ts):
@@ -450,6 +450,41 @@ def ts_text(ts):
             ts /= 1000
         return datetime.datetime.fromtimestamp(ts, KST).strftime("%m/%d %H:%M")
     return ""
+
+
+def iso_text(v):
+    """'2026-11-27T14:20:00' (UTC) → '11/27 23:20' (한국 시각)"""
+    if not isinstance(v, str) or len(v) < 16:
+        return ""
+    try:
+        d = datetime.datetime.fromisoformat(v.replace("Z", "+00:00"))
+        if not d.tzinfo:
+            d = d.replace(tzinfo=datetime.timezone.utc)
+        return d.astimezone(KST).strftime("%m/%d %H:%M")
+    except ValueError:
+        return ""
+
+
+def load_event_names(sx, status):
+    """smaXtec 이벤트 번호 → 이름 (알림 설정용 목록에서)"""
+    try:
+        j = sx.get("/alarms/notifications-event-types")
+    except Exception as e:  # noqa: BLE001
+        status["diag"]["event_names_error"] = str(e)
+        return
+    rows = as_list(j) if not isinstance(j, dict) else (as_list(j) or [{"id": k, "name": v} for k, v in j.items()])
+    names = {}
+    for r in rows:
+        if isinstance(r, dict):
+            i = r.get("event_type", r.get("id", r.get("type")))
+            n = r.get("name") or r.get("event_name") or r.get("key") or r.get("label")
+            if isinstance(i, int) and isinstance(n, str):
+                names[i] = n
+    status["diag"]["event_names"] = {str(k): v for k, v in sorted(names.items())[:200]}
+    if not names and rows:
+        status["diag"]["event_names_shape"] = shape(rows[0])
+    for k, v in names.items():
+        EVENT_LABELS.setdefault(k, v)
 
 
 def cow_lists(sx, animals, todos, want_diag):
@@ -479,18 +514,19 @@ def cow_lists(sx, animals, todos, want_diag):
         at = ts_text(ev.get("timestamp")) if isinstance(ev, dict) else ""
         if kind == "health":
             _, label = event_label(ev)
-            hp.append({**row, "cond": label, "at": at})
+            et = ev.get("event_type") if isinstance(ev, dict) else None
+            hp.append({**row, "cond": label, "at": at, "et": str(et if et is not None else "")})
         else:
-            heat = ev.get("heat") if isinstance(ev, dict) and isinstance(ev.get("heat"), dict) else {}
             lc = a.get("lifecycle") if isinstance(a.get("lifecycle"), dict) else {}
-            n_ins = lc.get("insemination_count") or lc.get("inseminations") or ""
-            if isinstance(n_ins, list):
-                n_ins = len(n_ins)
-            win = heat.get("optimal_insemination_time") or heat.get("insemination_window_start") or ""
-            ins.append({**row, "at": ts_text(win) if isinstance(win, (int, float)) else at, "n": str(n_ins)})
-            if want_diag and "heat_shape" not in diag:
-                diag["heat_shape"] = shape(heat)
-                diag["lifecycle_shape"] = shape(lc)
+            # 수정 적기 = 수정 가능 시작 시각, 수정 후 일수 = 마지막 수정일부터
+            win = lc.get("insemination_window_start") or ""
+            dsi = ""
+            if isinstance(lc.get("last_insemination_date"), str):
+                try:
+                    dsi = str((datetime.datetime.now(KST).date() - datetime.date.fromisoformat(lc["last_insemination_date"][:10])).days)
+                except ValueError:
+                    pass
+            ins.append({**row, "at": iso_text(win) or at, "n": dsi, "cond": f"주기 {lc['cycle_length']}일" if isinstance(lc.get("cycle_length"), int) else ""})
     hp.sort(key=lambda r: r["no"])
     ins.sort(key=lambda r: r["no"])
     if ev_samples:
@@ -501,8 +537,22 @@ def cow_lists(sx, animals, todos, want_diag):
 def health_events(sx, oid, snap, want_diag):
     """최근 48시간 건강 알림 수 (현황판 '건강 알림' 칸)"""
     now = int(time.time())
-    j = sx.get("/events", organisation_id=oid, from_date=now - 48 * 3600, to_date=now, limit=500)
-    evs = as_list(j)
+    j, last_err = None, None
+    for params in ({"from_date": now - 48 * 3600, "to_date": now, "limit": 100, "categories": "health"},
+                   {"from_date": now - 48 * 3600, "to_date": now, "limit": 100},
+                   {"from_date": (now - 48 * 3600) * 1000, "to_date": now * 1000, "limit": 100},
+                   {"limit": 100}):
+        try:
+            j = sx.get("/events", organisation_id=oid, **params)
+            break
+        except Exception as e:  # noqa: BLE001
+            last_err = e
+    if j is None:
+        raise last_err
+    evs = [e for e in as_list(j) if isinstance(e, dict)]
+    evs = [e for e in evs if not isinstance(e.get("timestamp"), (int, float)) or
+           (e["timestamp"] / (1000 if e["timestamp"] > 1e12 else 1)) >= now - 48 * 3600]
+    evs = [e for e in evs if not e.get("categories") or "health" in e.get("categories")]
     counts = collections.Counter()
     types = collections.Counter()
     for ev in evs:
@@ -542,6 +592,7 @@ def main():
         finally:
             status["diag"]["login_shape"] = getattr(sx, "login_shape", None)
         log("smaXtec 로그인 성공")
+        load_event_names(sx, status)
         status["diag"]["login_keys"] = sorted(sx.login_json.keys()) if isinstance(sx.login_json, dict) else str(type(sx.login_json))
 
         orgs = find_orgs(sx.login_json)

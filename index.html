@@ -225,6 +225,42 @@ html,body{margin:0}
 .sx-t{font-size:12.5px;font-weight:700;color:var(--muted);margin:2px 0 6px}
 .sx-d{font-size:11px;font-weight:600;color:var(--accent);min-height:13px}
 #sxHist tr[data-sxd]{cursor:pointer}
+/* ---- 가독성: 현장에서 휴대폰으로 읽기 쉽게 글자 키우고 대비 높임 ---- */
+:root{--muted:#46554d}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--muted:#b3c2ba}}
+:root[data-theme="dark"]{--muted:#b3c2ba}
+body{font-size:16px;line-height:1.6}
+.muted{font-size:14px}
+h2{font-size:15px;letter-spacing:.02em;color:var(--fg);margin-top:14px}
+h3{font-size:17px}
+label.f{font-size:13.5px}
+label.f input,label.f select,textarea{font-size:16px;padding:10px 11px}
+.item-t b{font-size:16px}
+.item-t span{font-size:14px}
+.status{font-size:13px}
+.btn{font-size:15px}
+.btn.sm{font-size:14px;padding:7px 11px}
+.pill{font-size:13px;padding:3px 10px}
+table.t{font-size:15px}
+table.t th{font-size:13px}
+table.t td{padding:9px 6px}
+.kv span{font-size:13.5px}
+.kv b{font-size:22px}
+.rec-main b{font-size:16.5px}
+.rec-main span{font-size:14px;line-height:1.55}
+.legend{font-size:13px}
+.sx-t{font-size:14px;color:var(--fg)}
+.sx-d{font-size:12.5px}
+/* smaXtec 개체 목록 */
+.cl{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:var(--r);overflow:hidden;background:var(--surface)}
+.cl-h{display:flex;align-items:center;gap:8px;padding:10px 12px;background:var(--sunk);font-weight:800;font-size:16px}
+.cl-h small{font-weight:500;color:var(--muted);font-size:13.5px;margin-left:auto}
+.cl-row{display:grid;grid-template-columns:auto 1fr auto;gap:2px 12px;align-items:center;padding:11px 12px;border-top:1px solid var(--line)}
+.cl-no{font-size:22px;font-weight:800;min-width:3.2em;grid-row:span 2}
+.cl-main{display:flex;gap:6px;flex-wrap:wrap;align-items:center;min-width:0}
+.cl-at{font-size:14px;color:var(--muted);text-align:right;white-space:nowrap}
+.cl-meta{grid-column:2 / -1;font-size:14px;color:var(--muted)}
+.cl-empty{padding:11px 12px;border-top:1px solid var(--line);color:var(--muted);font-size:14px}
 textarea.code{font-family:ui-monospace,Consolas,monospace;font-size:12.5px;min-height:110px}
 @media (max-width:480px){.grid4{grid-template-columns:repeat(2,minmax(0,1fr))}.bar{grid-template-columns:88px 1fr 52px}.prod-row{grid-template-columns:1fr 1fr}.prod-row .kpi{grid-column:1/-1}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -666,7 +702,7 @@ function renderRecords(){
   farms.sort((a,b)=>lastDate(b).localeCompare(lastDate(a))||a.localeCompare(b,"ko"));
   L.innerHTML=farms.map(f=>{const g=groups[f],last=g[0]?.data,lt=last?total(last):null,lpc=g.map(r=>perCow(r.data)).find(v=>v!=null),months=Object.values(milkDocs).filter(d=>d.farm===f).length,tests=farmTests(f).length,phc=Object.values(photoDocs).filter(p=>p.farm===f).length,sxs=sxList(f),sx0=sxs[0];
     return`<div class="farm"><div class="farm-h"><span class="rec-score num" style="color:var(--${toneVar(tone(lt))})">${lt??"–"}</span>
-     <div class="rec-main"><b>${esc(f)}</b><span>점검 ${g.length}회 · 검정 ${tests}회 · 유성분 ${months}개월 · 사진 ${phc}장 · smaXtec ${sxs.length}회${lpc!=null?` · 최근 두당 ${fmt(lpc)}kg`:""}${sx0?`<br>smaXtec ${esc(sx0.date.slice(5).replace("-","/"))}: 착유 ${esc(sx0.herd.milking||"–")} · 공태 ${esc(sx0.fert.open||"–")} · 임신 ${esc(sx0.fert.preg||"–")} · 체온↑ ${esc(sx0.health.temp_hi||"0")}`:""}</span></div>
+     <div class="rec-main"><b>${esc(f)}</b><span>점검 ${g.length}회 · 검정 ${tests}회 · 유성분 ${months}개월 · 사진 ${phc}장 · smaXtec ${sxs.length}회${lpc!=null?` · 최근 두당 ${fmt(lpc)}kg`:""}${sx0?`<br>smaXtec ${esc(sx0.date.slice(5).replace("-","/"))}: 착유 ${esc(sx0.herd.milking||"–")} · 공태 ${esc(sx0.fert.open||"–")} · 임신 ${esc(sx0.fert.preg||"–")}${(sx0.hp||[]).length?` · <b style="display:inline;color:var(--bad)">건강+ ${sx0.hp.length}</b>`:""}${(sx0.ins||[]).length?` · <b style="display:inline;color:var(--good)">수정 ${sx0.ins.length}</b>`:""}`:""}</span></div>
      <div class="rec-act">${g.length?`<button class="btn sm" type="button" data-hist="${esc(g[0].id)}">누적 보기</button><button class="btn sm primary" type="button" data-again="${esc(g[0].id)}">재점검</button>`:`<button class="btn sm primary" type="button" data-start="${esc(f)}">점검 시작</button>`}</div></div>
      ${g.map(r=>{const t=total(r.data),iss=issuesOf(r.data).length,pc=perCow(r.data);return`<div class="rec${r.id===curId?" cur":""}" data-rec="${esc(r.id)}"><span class="rec-score num" style="color:var(--${toneVar(tone(t))})">${t??"–"}</span>
       <div class="rec-main"><b class="num">${esc(r.data.date)}</b><span>개선 ${iss}건 · 개체 ${(r.data.cows||[]).length}두${pc!=null?` · 두당 ${fmt(pc)}kg`:""}${r.data.inspector?" · "+esc(r.data.inspector):""}</span></div>
@@ -1097,9 +1133,13 @@ function buildSx(){
   <div id="sxHist"></div>`}
 const SXROW_KEYS=["no","lact","dim","group","cond","at","n"];
 function sxRows(v){return Array.isArray(v)?v.slice(0,60).filter(r=>r&&typeof r==="object").map(r=>Object.fromEntries(SXROW_KEYS.map(k=>[k,String(r[k]??"").slice(0,30)]))):[]}
-function sxCowTables(d){if(!d)return"";const hp=d.hp||[],ins=d.ins||[];if(!hp.length&&!ins.length)return d.source==="api"?`<div class="muted">smaXtec 건강 플러스·수정 대상 개체가 없습니다 (${esc(d.date)}).</div>`:"";
-  const tbl=(title,rows,cols)=>rows.length?`<div class="sx-t">${title} ${rows.length}두 <span style="font-weight:500">· ${esc(d.date)}</span></div><div class="tblwrap"><table class="t"><thead><tr>${cols.map(c=>`<th>${c[1]}</th>`).join("")}</tr></thead><tbody>${rows.map(r=>`<tr>${cols.map(c=>`<td>${esc(r[c[0]]||"–")}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`:"";
-  return tbl("건강 플러스",hp,[["cond","의심 상태"],["no","번호"],["lact","산차"],["dim","착유일"],["group","우군"],["at","최근 알림"]])+tbl("수정 대상",ins,[["no","번호"],["lact","산차"],["dim","착유일"],["group","우군"],["n","수정횟수"],["at","수정 적기"]])}
+const condTone=c=>/상승|하한|음수/.test(c)?"b":/저하|감소/.test(c)?"w":"n";
+function cowMeta(r,extra){return[r.lact!==""&&r.lact!=null?(r.lact==="0"?"미경산":r.lact+"산"):"",r.dim?"착유 "+r.dim+"일":"",r.group,...(extra||[])].filter(Boolean).map(esc).join(" · ")}
+function sxCowTables(d){if(!d||d.source!=="api"&&!(d.hp||[]).length&&!(d.ins||[]).length)return"";const hp=d.hp||[],ins=d.ins||[],day=esc((d.date||"").slice(5).replace("-","/"));
+  const hpRows=hp.length?hp.map(r=>`<div class="cl-row"><span class="cl-no num">${esc(r.no||"?")}</span><span class="cl-main"><span class="pill ${condTone(r.cond)}">${esc(r.cond||"건강 알림")}</span></span><span class="cl-at num">${esc(r.at||"")}</span><span class="cl-meta">${cowMeta(r)}</span></div>`).join(""):`<div class="cl-empty">해당 개체 없음</div>`;
+  const insRows=ins.length?ins.map(r=>`<div class="cl-row"><span class="cl-no num">${esc(r.no||"?")}</span><span class="cl-main">${r.at?`<span class="pill g">수정 적기 ${esc(r.at)}</span>`:`<span class="pill g">수정 대상</span>`}</span><span class="cl-at"></span><span class="cl-meta">${cowMeta(r,[r.n?"수정 후 "+r.n+"일":"",r.cond])}</span></div>`).join(""):`<div class="cl-empty">해당 개체 없음</div>`;
+  return`<div class="cl"><div class="cl-h">건강 플러스 <span class="pill ${hp.length?"b":"n"}">${hp.length}두</span><small>smaXtec ${day}</small></div>${hpRows}</div>
+   <div class="cl"><div class="cl-h">수정 대상 <span class="pill ${ins.length?"g":"n"}">${ins.length}두</span><small>smaXtec ${day}</small></div>${insRows}</div>`}
 function renderSxCows(){const B=$("#sxCows");if(!B)return;const n=cur.farm.trim();const d=n?(sxDocs[sxIdFor(n,sxDate)]||sxLatest(n,sxDate||"")):null;B.innerHTML=sxCowTables(d)}
 function loadSx(){if(!sxDate)sxDate=cur.date||today();const d=cur.farm.trim()?sxDocs[sxIdFor(cur.farm,sxDate)]:null;sxCur=d?sxNorm(d):sxBlank();paintSx()}
 function paintSx(){if(!sxCur||!$("#sx_date"))return;$("#sx_date").value=sxDate||"";
