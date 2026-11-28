@@ -71,10 +71,26 @@ class Intranet:
         data = form_fields(sp)
         data.update({"txt_ID": uid, "txt_PWD": pw, "btn_Login.x": "20", "btn_Login.y": "10"})
         r = self.s.post(BASE + "/Intranet/Login.aspx", data=data, timeout=60)
+        # 로그인 결과 진단 (비밀번호는 남기지 않음): 알림창 문구, 이동 스크립트, 쿠키 이름
+        alerts = re.findall(r"alert\(['\"]([^'\"]{1,80})", r.text)
+        moves = re.findall(r"location(?:\.href)?\s*=\s*['\"]([^'\"]{1,120})", r.text)
+        self.login_post = {"status": r.status_code, "url": re.sub(r"\?.*", "", r.url)[-50:], "len": len(r.text),
+                           "alerts": alerts[:3], "moves": [re.sub(r"[?&](?:id|pw|pwd)=[^&]*", "", m, flags=re.I) for m in moves[:3]],
+                           "cookies": sorted(self.s.cookies.keys())[:10], "hist": [h.status_code for h in r.history],
+                           "fields": sorted(k for k in data if k not in ("txt_PWD",))[:12]}
+        # 스크립트로 이동하는 페이지면 따라가 봅니다 (SSO 처리 페이지 등)
+        for m in moves[:2]:
+            if "Login.aspx" in m:
+                continue
+            try:
+                self.s.get(requests_urljoin(r.url, m), timeout=60)
+            except Exception:  # noqa: BLE001
+                pass
         # 로그인 확인: 농장 목록이 열리면 성공
         t = self.s.get(LIST_URL.format(pn=1), timeout=60)
         if "txt_PWD" in t.text or "Login.aspx" in t.url or "data-fcode" not in t.text and "농장 목록" not in t.text:
-            self.login_diag = {"url": re.sub(r"\?.*", "", t.url)[-60:], "len": len(t.text), "has_pwd": "txt_PWD" in t.text}
+            self.login_diag = {"url": re.sub(r"\?.*", "", t.url)[-60:], "len": len(t.text), "has_pwd": "txt_PWD" in t.text,
+                               "post": getattr(self, "login_post", None), "uid_len": len(uid)}
             return False
         self.list_html = t.text
         return True
