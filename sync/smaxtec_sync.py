@@ -459,13 +459,14 @@ def ts_text(ts):
 
 
 def iso_text(v):
-    """'2026-11-27T14:20:00' (UTC) → '11/27 23:20' (한국 시각)"""
+    """'2026-11-27T14:20:00' → '11/27 14:20'. 시간대 표시가 없으면 이미 목장 현지(한국) 시각입니다
+    (2026-11-28 현황판 LH 시각과 비교해 확인)."""
     if not isinstance(v, str) or len(v) < 16:
         return ""
     try:
         d = datetime.datetime.fromisoformat(v.replace("Z", "+00:00"))
         if not d.tzinfo:
-            d = d.replace(tzinfo=datetime.timezone.utc)
+            d = d.replace(tzinfo=KST)
         return d.astimezone(KST).strftime("%m/%d %H:%M")
     except ValueError:
         return ""
