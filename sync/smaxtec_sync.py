@@ -390,7 +390,13 @@ def from_herd_dev(j, snap):
 
 # ---------------------------------------------------------------- 개체 목록 (건강 플러스·수정)
 # smaXtec 이벤트 종류 번호 → 이름. 실제 값은 진단(events_types)으로 확인해 채웁니다.
-EVENT_LABELS = {}
+EVENT_LABELS = {
+    # 2026-11-28 smaXtec 현황판 '건강 플러스'와 같은 소를 맞춰 보며 확인한 번호
+    104: "temperature increase",   # 체온 상승
+    106: "temperature decrease",   # 체온 저하
+    305: "rumination decrease",    # 반추 감소
+    317: "rumination decrease",    # 반추 감소 (현황판 표기)
+}
 HEALTH_RULES = [  # 이벤트 이름/분류 글자 → 건강 알림 칸
     ("temp_hi", r"temp.*(inc|rise|high|up)|fever"),
     ("temp_lo", r"temp.*(dec|drop|low|down)"),
@@ -474,13 +480,22 @@ def load_event_names(sx, status):
         return
     rows = as_list(j) if not isinstance(j, dict) else (as_list(j) or [{"id": k, "name": v} for k, v in j.items()])
     names = {}
+    groups = {}
     for r in rows:
+        # 실제 모양: {"id": "temperature", "name": [104, 106, ...]} — 분류 이름과 그 안의 이벤트 번호들
+        if isinstance(r, dict) and isinstance(r.get("id"), str) and isinstance(r.get("name"), list):
+            groups[r["id"]] = [x for x in r["name"] if isinstance(x, int)]
+            for x in groups[r["id"]]:
+                names.setdefault(x, r["id"])
+            continue
         if isinstance(r, dict):
             i = r.get("event_type", r.get("id", r.get("type")))
             n = r.get("name") or r.get("event_name") or r.get("key") or r.get("label")
             if isinstance(i, int) and isinstance(n, str):
                 names[i] = n
     status["diag"]["event_names"] = {str(k): v for k, v in sorted(names.items())[:200]}
+    if groups:
+        status["diag"]["event_groups"] = groups
     if not names and rows:
         status["diag"]["event_names_shape"] = shape(rows[0])
     for k, v in names.items():
