@@ -1,0 +1,1343 @@
+<!doctype html>
+<html lang="ko"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>목장 현장점검</title>
+<meta name="theme-color" content="#17624f">
+<meta name="robots" content="noindex,nofollow">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="목장점검">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800&family=Space+Grotesk:wght@500;600;700&display=swap">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
+<script src="config.js"></script>
+<style>
+/* Layout: phone-first field tool — sticky farm header, one scrolling column (max 760px), fixed bottom tab bar */
+:root{
+  --bg:#eef2ee; --surface:#ffffff; --sunk:#e3e9e4; --fg:#17211c; --muted:#5a6a61; --line:#d3dcd5;
+  --accent:#17624f; --accent-fg:#ffffff; --accent-soft:#d6ebe3; --accent2:#3d5fa8;
+  --good:#2b7a4b; --good-soft:#dcefe2; --warn:#a86a0c; --warn-soft:#f8ead0; --bad:#b8352a; --bad-soft:#f7dcd8;
+  --f-body:"Noto Sans KR",system-ui,-apple-system,"Malgun Gothic",sans-serif;
+  --f-num:"Space Grotesk","Noto Sans KR",ui-monospace,monospace;
+  --r:10px;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#101613; --surface:#18201c; --sunk:#0c110e; --fg:#e4ece7; --muted:#97a89f; --line:#2c3832;
+  --accent:#5cc2a3; --accent-fg:#06231b; --accent-soft:#183a31; --accent2:#8fa9e8;
+  --good:#6cc98f; --good-soft:#173524; --warn:#e5b25a; --warn-soft:#3a2c12; --bad:#f08a7e; --bad-soft:#3f1d19; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#101613; --surface:#18201c; --sunk:#0c110e; --fg:#e4ece7; --muted:#97a89f; --line:#2c3832;
+  --accent:#5cc2a3; --accent-fg:#06231b; --accent-soft:#183a31; --accent2:#8fa9e8;
+  --good:#6cc98f; --good-soft:#173524; --warn:#e5b25a; --warn-soft:#3a2c12; --bad:#f08a7e; --bad-soft:#3f1d19; color-scheme:dark}
+
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:15px;line-height:1.55;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
+  padding-block:0 calc(84px + env(safe-area-inset-bottom,0px))}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+.wrap{max-width:760px;margin:0 auto}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.num{font-family:var(--f-num);font-variant-numeric:tabular-nums}
+.muted{color:var(--muted);font-size:13px}
+
+header.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);padding-block:12px 10px;border-bottom:1px solid var(--line);margin:0 calc(-1*max(16px,env(safe-area-inset-left,0px))) 0;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.top-in{max-width:760px;margin:0 auto;display:flex;align-items:center;gap:10px}
+.brand{display:flex;flex-direction:column;min-width:0;flex:1}
+.brand small{font-size:11px;letter-spacing:.08em;color:var(--muted);font-weight:700}
+.brand strong{font-size:18px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.status{font-size:12px;color:var(--muted);white-space:nowrap}
+.status.ok{color:var(--good)} .status.err{color:var(--bad)}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:8px 12px;font-weight:600;cursor:pointer;white-space:nowrap}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+.btn.danger{color:var(--bad)} .btn.danger.armed{background:var(--bad);color:#fff;border-color:var(--bad)}
+.btn.sm{padding:5px 10px;font-size:13px}
+
+main{padding-block:16px}
+section.view{display:flex;flex-direction:column;gap:16px}
+h2{font-size:13px;letter-spacing:.06em;color:var(--muted);margin:8px 0 0;font-weight:700}
+h3{font-size:15px;margin:0;font-weight:700}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px;min-width:0}
+.stack{display:flex;flex-direction:column;gap:12px}
+.notice{background:var(--warn-soft);color:var(--fg);border-radius:var(--r);padding:10px 12px;font-size:13px}
+
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted);font-weight:600;min-width:0}
+label.f input,label.f select,textarea{background:var(--sunk);border:1px solid var(--line);border-radius:8px;padding:9px 10px;font-size:15px;color:var(--fg);width:100%;min-width:0}
+textarea{resize:vertical;min-height:64px}
+
+details.cat{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+details.cat>summary{list-style:none;display:flex;align-items:center;gap:10px;padding:13px 14px;cursor:pointer}
+details.cat>summary::-webkit-details-marker{display:none}
+.cat-name{font-weight:700;flex:1;min-width:0}
+.cat-meter{display:flex;gap:3px}
+.cat-meter i{width:8px;height:8px;border-radius:2px;background:var(--line)}
+.cat-meter i.g{background:var(--good)} .cat-meter i.w{background:var(--warn)} .cat-meter i.b{background:var(--bad)}
+.chev{color:var(--muted);transition:transform .15s}
+details[open] .chev{transform:rotate(90deg)}
+.items{border-top:1px solid var(--line)}
+.item{padding:12px 14px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:8px;border-left:4px solid transparent}
+.item:last-child{border-bottom:0}
+.item.s-g{border-left-color:var(--good)} .item.s-w{border-left-color:var(--warn)} .item.s-b{border-left-color:var(--bad)}
+.item-h{display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap}
+.item-t{flex:1 1 200px;min-width:0}
+.item-t b{display:block;font-weight:600}
+.item-t span{font-size:12.5px;color:var(--muted)}
+.seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;flex:0 0 auto}
+.seg button{border:0;background:var(--surface);padding:7px 11px;font-size:13px;font-weight:600;cursor:pointer;color:var(--muted)}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button.on.g{background:var(--good-soft);color:var(--good)}
+.seg button.on.w{background:var(--warn-soft);color:var(--warn)}
+.seg button.on.b{background:var(--bad-soft);color:var(--bad)}
+.memo{background:var(--sunk);border:1px solid var(--line);border-radius:8px;padding:7px 10px;font-size:14px;width:100%}
+.thi{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;padding:12px 14px;background:var(--sunk);border-bottom:1px solid var(--line)}
+.thi label.f{width:96px}
+.thi label.f input{background:var(--surface)}
+.thi-out{display:flex;flex-direction:column;gap:2px;flex:1;min-width:140px}
+.thi-out b{font-size:22px}
+.pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap}
+.pill.g{background:var(--good-soft);color:var(--good)} .pill.w{background:var(--warn-soft);color:var(--warn)} .pill.b{background:var(--bad-soft);color:var(--bad)} .pill.n{background:var(--sunk);color:var(--muted)}
+
+.cow{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;display:flex;flex-direction:column;gap:10px;border-left:4px solid var(--line)}
+.cow.flag{border-left-color:var(--warn)}
+.cow-h{display:flex;gap:8px;align-items:center}
+.cow-h input{flex:1;min-width:0;font-weight:700;font-family:var(--f-num);font-size:17px;background:var(--sunk);border:1px solid var(--line);border-radius:8px;padding:7px 10px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:4px 11px;font-size:13px;cursor:pointer;color:var(--muted)}
+.chip.on{background:var(--warn-soft);border-color:var(--warn);color:var(--warn);font-weight:700}
+.empty{text-align:center;color:var(--muted);padding:28px 12px;border:1px dashed var(--line);border-radius:var(--r);font-size:14px}
+
+/* production */
+.prod-row{display:grid;grid-template-columns:1fr 1fr 1.2fr;gap:10px;align-items:end}
+.kpi{background:var(--accent-soft);border-radius:8px;padding:8px 12px;display:flex;flex-direction:column;min-width:0}
+.kpi span{font-size:12px;color:var(--muted);font-weight:600}
+.kpi b{font-size:28px;line-height:1.15;color:var(--accent)}
+.kpi b small{font-size:14px;font-weight:600}
+.kpi em{font-style:normal;font-size:12px;color:var(--muted)}
+.tblwrap{overflow-x:auto;margin:0 -2px}
+table.t{width:100%;border-collapse:collapse;font-size:13.5px;min-width:420px}
+table.t th{font-size:12px;color:var(--muted);font-weight:600;text-align:right;padding:6px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
+table.t td{padding:7px 6px;text-align:right;border-bottom:1px solid var(--line);font-family:var(--f-num);font-variant-numeric:tabular-nums;white-space:nowrap}
+table.t th:first-child,table.t td:first-child{text-align:left}
+table.t tr.avg td{font-weight:700;border-bottom:0;background:var(--sunk)}
+table.t tr.now td{background:var(--accent-soft)}
+table.wk{min-width:0}
+table.wk input{width:100%;min-width:0;background:var(--sunk);border:1px solid var(--line);border-radius:6px;padding:7px 6px;text-align:right;font-family:var(--f-num);font-size:15px}
+table.wk td{padding:4px 4px}
+.chart{width:100%;height:auto;display:block}
+.legend{display:flex;gap:14px;font-size:12px;color:var(--muted)}
+.legend i{display:inline-block;width:10px;height:3px;border-radius:2px;vertical-align:middle;margin-right:5px}
+
+.score{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.score .big{font-size:52px;font-weight:700;line-height:1}
+.bars{display:flex;flex-direction:column;gap:9px}
+.bar{display:grid;grid-template-columns:110px 1fr 64px;gap:10px;align-items:center;font-size:14px}
+.bar .track{height:10px;background:var(--sunk);border-radius:5px;overflow:hidden}
+.bar .fill{height:100%;border-radius:5px}
+.bar .v{text-align:right}
+.issues{display:flex;flex-direction:column;gap:6px;margin:0;padding:0;list-style:none}
+.issues li{display:flex;gap:8px;align-items:flex-start;font-size:14px}
+.issues li .pill{flex:0 0 auto;margin-top:2px}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px}
+.kv div{display:flex;flex-direction:column}
+.kv span{font-size:12px;color:var(--muted)}
+.kv b{font-size:20px}
+pre.out{white-space:pre-wrap;word-break:break-word;background:var(--sunk);border-radius:8px;padding:12px;font-family:var(--f-body);font-size:13px;margin:0;max-height:320px;overflow:auto}
+
+.farm{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.farm-h{display:flex;gap:12px;align-items:center;padding:12px 14px;flex-wrap:wrap;background:var(--sunk)}
+.farm-h .rec-main{flex:1 1 180px}
+.rec{padding:10px 14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;border-top:1px solid var(--line)}
+.rec.cur{background:var(--accent-soft)}
+.rec-main{flex:1 1 160px;min-width:0}
+.rec-main b{display:block}
+.rec-main span{font-size:12.5px;color:var(--muted)}
+.rec-score{font-size:22px;font-weight:700;width:48px;text-align:center}
+.rec-act{display:flex;gap:6px;flex-wrap:wrap}
+.search{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:9px 12px;width:100%}
+
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--surface);border-top:1px solid var(--line);
+  padding-bottom:env(safe-area-inset-bottom,0px);padding-left:max(4px,env(safe-area-inset-left,0px));padding-right:max(4px,env(safe-area-inset-right,0px))}
+.tabs-in{max-width:760px;margin:0 auto;display:grid;grid-template-columns:repeat(6,1fr)}
+.tabs button{border:0;background:none;padding:10px 2px 12px;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:12px;font-weight:600;color:var(--muted);cursor:pointer;min-width:0}
+.tabs button svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tabs button.on{color:var(--accent)}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(86px + env(safe-area-inset-bottom,0px));background:var(--fg);color:var(--bg);padding:8px 14px;border-radius:8px;font-size:13px;z-index:7;max-width:90vw}
+/* MILCO · photos */
+.filebtn{display:inline-flex;align-self:flex-start;cursor:pointer}
+.filebtn.disabled{opacity:.45;pointer-events:none}
+.prev{background:var(--sunk);border-radius:8px;padding:12px}
+.prev label.f input{background:var(--surface)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;min-width:0}
+.tile span{font-size:12px;color:var(--muted);font-weight:600}
+.tile b{font-size:22px;line-height:1.25}
+.tile em{font-style:normal;font-size:12px;font-family:var(--f-num)}
+.diag{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.diag li{border-left:4px solid var(--warn);padding:2px 0 2px 10px;display:flex;flex-direction:column;gap:2px}
+.diag li.hi{border-left-color:var(--bad)}
+.diag b{font-size:14.5px}
+.diag span{font-size:13.5px}
+.diag em{font-style:normal;font-size:13px;color:var(--accent)}
+.acts{display:flex;flex-direction:column;gap:12px}
+.act{display:flex;flex-direction:column;gap:6px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+.act:last-child{border-bottom:0;padding-bottom:0}
+.act-h{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.cowchip{font-family:var(--f-num);color:var(--fg);padding:3px 9px}
+.cowchip:hover{border-color:var(--accent);color:var(--accent)}
+.phgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.ph{border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--surface);display:flex;flex-direction:column;min-width:0}
+.ph img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block;background:var(--sunk);cursor:zoom-in}
+.ph-b{padding:8px;display:flex;flex-direction:column;gap:5px;font-size:12.5px;min-width:0}
+.ph-b details summary{cursor:pointer;color:var(--accent);font-weight:600}
+.ai-t{white-space:pre-wrap;font-size:12.5px;margin-top:4px}
+.ov{position:fixed;inset:0;background:rgba(10,16,13,.55);z-index:20;display:flex;align-items:flex-end;justify-content:center;padding-top:calc(24px + env(safe-area-inset-top,0px))}
+.ov-in{background:var(--bg);width:100%;max-width:760px;max-height:100%;overflow:auto;border-radius:14px 14px 0 0;padding:14px max(16px,env(safe-area-inset-right,0px)) calc(20px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:12px}
+.ov-in img.full{width:100%;height:auto;border-radius:8px}
+.fields{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px 14px}
+.fields div{display:flex;flex-direction:column;min-width:0}
+.fields span{font-size:11.5px;color:var(--muted)}
+.fields b{font-family:var(--f-num);font-size:15px;font-weight:600;overflow-wrap:anywhere}
+/* gate (setup · login) and admin */
+html,body{margin:0}
+.gate{position:fixed;inset:0;z-index:30;background:var(--bg);overflow:auto;padding:calc(32px + env(safe-area-inset-top,0px)) 16px 32px}
+.gate-in{max-width:520px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+.gate h1{font-size:24px;margin:0;font-weight:800}
+.gate .logo{width:56px;height:56px;border-radius:14px}
+.gbtn{display:flex;align-items:center;justify-content:center;gap:10px;padding:12px 16px;font-size:16px}
+.steps{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px;font-size:14px}
+.mem{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid var(--line)}
+.mem:last-child{border-bottom:0}
+.mem .e{flex:1 1 180px;min-width:0;overflow-wrap:anywhere}
+.mem .e small{display:block;color:var(--muted);font-size:12px}
+.mem select{background:var(--sunk);border:1px solid var(--line);border-radius:8px;padding:6px 8px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end}
+.row>label.f{flex:1 1 160px}
+.sx-t{font-size:12.5px;font-weight:700;color:var(--muted);margin:2px 0 6px}
+.sx-d{font-size:11px;font-weight:600;color:var(--accent);min-height:13px}
+#sxHist tr[data-sxd]{cursor:pointer}
+textarea.code{font-family:ui-monospace,Consolas,monospace;font-size:12.5px;min-height:110px}
+@media (max-width:480px){.grid4{grid-template-columns:repeat(2,minmax(0,1fr))}.bar{grid-template-columns:88px 1fr 52px}.prod-row{grid-template-columns:1fr 1fr}.prod-row .kpi{grid-column:1/-1}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<header class="top"><div class="top-in">
+  <div class="brand"><small>축우 현장점검</small><strong id="hdrFarm">새 점검</strong></div>
+  <span class="status" id="status">불러오는 중…</span>
+  <button class="btn sm" id="newBtn" type="button">새 점검</button>
+  <button class="btn sm" id="acctBtn" type="button" hidden>관리</button>
+</div></header>
+<div class="gate" id="gate" hidden><div class="gate-in" id="gateIn"></div></div>
+
+<div class="wrap"><main>
+  <div class="notice" id="dbNotice" hidden>체험 모드입니다. 입력한 내용은 이 기기 브라우저에만 저장되고 다른 사람과 공유되지 않습니다.</div>
+
+  <!-- 점검표 -->
+  <section class="view" id="v-check">
+    <div class="card">
+      <div class="grid">
+        <label class="f">목장 이름<input id="farm" placeholder="예: 대성우목장" autocomplete="off" list="farmNames"></label>
+        <label class="f">점검일<input id="date" type="date"></label>
+        <label class="f">점검자<input id="inspector" placeholder="이름" autocomplete="off"></label>
+      </div>
+      <datalist id="farmNames"></datalist>
+      <h2 style="margin-top:14px">사육 두수</h2>
+      <div class="grid4" style="margin-top:6px">
+        <label class="f">착유우<input id="h_milking" inputmode="numeric" class="num"></label>
+        <label class="f">건유우<input id="h_dry" inputmode="numeric" class="num"></label>
+        <label class="f">육성우<input id="h_heifer" inputmode="numeric" class="num"></label>
+        <label class="f">송아지<input id="h_calf" inputmode="numeric" class="num"></label>
+      </div>
+    </div>
+    <div class="card stack" id="sxCard"></div>
+    <div id="cats" style="display:flex;flex-direction:column;gap:10px"></div>
+    <label class="f">종합 메모<textarea id="notes" placeholder="목장주 상담 내용, 다음 방문 때 확인할 것"></textarea></label>
+  </section>
+
+  <!-- 개체관찰 -->
+  <section class="view" id="v-cows" hidden>
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+      <div style="flex:1;min-width:0"><b>개체관찰</b><div class="muted" style="font-size:12.5px">BCS 1–5 · 보행점수 1–5 · 위생점수 1–4 · 반추위 충만도 1–5</div></div>
+      <button class="btn primary" id="addCow" type="button">+ 개체 추가</button>
+    </div>
+    <div id="cowList" style="display:flex;flex-direction:column;gap:10px"></div>
+  </section>
+
+  <!-- 생산성 -->
+  <section class="view" id="v-prod" hidden>
+    <div class="card stack">
+      <div><h3>납유 실적</h3><div class="muted">점검일 기준 하루 납유량. 집유 전표나 납유 명세서 숫자를 넣으세요.</div></div>
+      <div class="prod-row">
+        <label class="f">일 납유량 (kg)<input id="p_milk" inputmode="decimal" class="num" placeholder="예: 1,980"></label>
+        <label class="f">착유우 (두)<input id="p_cows" inputmode="numeric" class="num"></label>
+        <div class="kpi"><span>착유우 두당 평균 유량</span><b class="num" id="pcVal">–</b><em id="pcSub">납유량과 착유우 두수를 넣으면 계산됩니다</em></div>
+      </div>
+    </div>
+
+    <div class="card stack">
+      <div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap">
+        <div style="flex:1;min-width:180px"><h3>유성분 (주간)</h3><div class="muted">한 달을 4주로 나눠 유지방·유단백·체세포를 넣습니다. 목장·월별로 따로 쌓입니다.</div></div>
+        <label class="f" style="width:150px">기준 월<input id="m_month" type="month"></label>
+      </div>
+      <table class="t wk">
+        <thead><tr><th>주차</th><th>유지방 %</th><th>유단백 %</th><th>체세포 천/mL</th></tr></thead>
+        <tbody id="wkBody"></tbody>
+      </table>
+      <div id="milkCalc"></div>
+    </div>
+
+    <h2 id="histTitle">목장 누적 데이터</h2>
+    <div id="history" class="stack"></div>
+  </section>
+
+  <!-- 검정·번식 -->
+  <section class="view" id="v-milco" hidden>
+    <div class="card stack">
+      <div><h3>MILCO 검정자료 올리기</h3><div class="muted">「개체분석(예정일)」 엑셀(.xlsx)을 고르세요. 기술분석표 시트가 있으면 수정횟수·초종부일수·305일 유량까지 읽습니다. 엑셀 파일 자체는 올리지 않고, 읽은 개체 값만 목장·검정일별로 쌓습니다.</div></div>
+      <label class="btn primary filebtn" id="milcoBtn">엑셀 파일 고르기<input type="file" id="milcoFile" accept=".xlsx,.xls" hidden></label>
+      <div id="milcoPreview"></div>
+    </div>
+    <div id="milcoBody" class="stack"></div>
+    <div class="card stack" id="photoCard">
+      <div><h3>번식·개체 사진</h3><div class="muted">발정 징후, 자궁 분비물, 분만·후산, 초음파 화면, BCS 등 현장 사진을 목장별로 모읍니다. 관리번호를 넣으면 개체 기록과 연결됩니다.</div></div>
+      <div class="grid">
+        <label class="f">분류<select id="ph_tag"></select></label>
+        <label class="f">관리번호 (선택)<input id="ph_cow" list="cowIds" inputmode="numeric" autocomplete="off"></label>
+        <label class="f">촬영일<input id="ph_date" type="date"></label>
+      </div>
+      <input class="memo" id="ph_note" placeholder="메모 (예: 분만 후 12일, 악취 나는 분비물)">
+      <label class="btn primary filebtn" id="phBtn">사진 올리기 · 찍기<input type="file" id="ph_file" accept="image/*" multiple hidden></label>
+      <div class="muted" id="phNote" hidden></div>
+      <div class="chips" id="phFilter"></div>
+      <div id="phGrid" class="phgrid"></div>
+    </div>
+  </section>
+
+  <!-- 리포트 -->
+  <section class="view" id="v-report" hidden></section>
+
+  <!-- 기록 -->
+  <section class="view" id="v-records" hidden>
+    <input class="search" id="recSearch" placeholder="목장 이름으로 찾기" autocomplete="off">
+    <div id="recList" style="display:flex;flex-direction:column;gap:12px"></div>
+  </section>
+</main></div>
+
+<nav class="tabs"><div class="tabs-in">
+  <button type="button" data-tab="check" class="on"><svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8l1.5 1.5L13 7M9 13h6M9 17h6"/></svg>점검표</button>
+  <button type="button" data-tab="cows"><svg viewBox="0 0 24 24"><path d="M5 7c-1.5 0-2 1.5-2 2.5S4 11 5 11M19 7c1.5 0 2 1.5 2 2.5S20 11 19 11"/><path d="M6 6h12v7a6 6 0 0 1-12 0z"/><circle cx="10" cy="15" r=".6"/><circle cx="14" cy="15" r=".6"/></svg>개체관찰</button>
+  <button type="button" data-tab="prod"><svg viewBox="0 0 24 24"><path d="M9 3h6M10 3v4l-3 4v8a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2v-8l-3-4V3"/><path d="M7 14h10"/></svg>생산성</button>
+  <button type="button" data-tab="milco"><svg viewBox="0 0 24 24"><path d="M6 3h9l3 3v15H6z"/><path d="M9 17v-3M12 17v-6M15 17v-4"/></svg>검정</button>
+  <button type="button" data-tab="report"><svg viewBox="0 0 24 24"><path d="M4 20h16M7 16v-5M12 16V7M17 16v-8"/></svg>리포트</button>
+  <button type="button" data-tab="records"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>기록</button>
+</div></nav>
+<div class="toast" id="toast" hidden></div>
+<div class="ov" id="ov" hidden><div class="ov-in" id="ovIn" role="dialog" aria-modal="true"></div></div>
+<datalist id="cowIds"></datalist>
+
+<script>
+const CATS=[
+ {id:"feed",name:"사료·급여",items:[
+  ["f1","TMR 균일도","잘 섞여 있고 골라 먹은 흔적이 없음"],
+  ["f2","사료조 잔량","다음 급여 직전 잔량 3~5%"],
+  ["f3","사료 밀어주기","하루 5회 이상, 빈 사료조 없음"],
+  ["f4","음수조","청결, 두당 10cm 이상, 물 충분"],
+  ["f5","반추","누워 있는 소의 60% 이상이 반추 중"],
+  ["f6","분변 상태","분변점수 3, 미소화 곡류·긴 섬유 적음"]]},
+ {id:"env",name:"우사 환경",thi:true,items:[
+  ["e1","깔짚·스톨 건조도","무릎 꿇고 2~3초, 무릎이 젖지 않음"],
+  ["e2","환기·열스트레스","환기팬·안개분무 작동, THI 72 미만"],
+  ["e3","사육 밀도","스톨·사조 자리 대비 두수 110% 이하"],
+  ["e4","통로·바닥","분뇨 제거 상태, 미끄럼 없음"],
+  ["e5","조명","착유우 16시간 밝게 / 8시간 어둡게"]]},
+ {id:"milk",name:"착유·유질",items:[
+  ["m1","착유 전처리","전착유·전딥핑·닦기 후 60~90초 안에 장착"],
+  ["m2","착유기 상태","진공·맥동 점검, 라이너 교체 주기 준수"],
+  ["m3","후딥핑","모든 분방 유두 2/3 이상 침지"],
+  ["m4","유방염 관리","임상우 분리 착유, 치료·휴약 기록"],
+  ["m5","착유 순서","초산·건강우 먼저, 유방염우 마지막"]]},
+ {id:"repro",name:"번식",items:[
+  ["r1","발정 관찰","하루 2회 이상 관찰·기록 (활동량계 포함)"],
+  ["r2","첫 수정 시기","분만 후 50~70일 안에 첫 수정"],
+  ["r3","임신 감정","수정 후 28~35일 조기 감정"],
+  ["r4","장기 공태우","분만 후 120일 넘은 공태우 원인 점검"],
+  ["r5","분만방 위생","분만방 따로, 깔짚 교체·소독"]]},
+ {id:"trans",name:"건유·전환기",items:[
+  ["t1","건유우 분리","건유우·전환기우 따로 사육"],
+  ["t2","건유 BCS","BCS 3.25~3.5, 과비·여윈 소 없음"],
+  ["t3","전환기 사료","분만 전 3주 전환사료 급여"],
+  ["t4","분만 후 대사질환","케토시스·제4위전위·후산정체 기록"]]},
+ {id:"calf",name:"송아지·육성우",items:[
+  ["c1","초유 급여","출생 2시간 안에 4L, 12시간 안에 추가"],
+  ["c2","포유 위생","젖병·버킷 세척, 개별 사육"],
+  ["c3","송아지 건강","설사·폐렴 발생 기록과 처치"],
+  ["c4","육성우 발육","13~15개월, 체중 370kg 이상에서 수정"]]},
+ {id:"bio",name:"방역·위생",items:[
+  ["b1","출입 통제·소독","차량·사람 소독, 방문자 기록"],
+  ["b2","예방접종","구제역·럼피스킨 등 접종 기록"],
+  ["b3","분뇨·사체 처리","퇴비사 관리, 해충·쥐 방제"]]}
+];
+const ST={g:"양호",w:"주의",b:"불량"};
+const FLAGS=["유방염 의심","발정 징후","파행","설사","호흡기","유산·이상분만"];
+const BCS=["","1.5","2.0","2.25","2.5","2.75","3.0","3.25","3.5","3.75","4.0","4.25","4.5","5.0"];
+const WEEKS=["1주 (1~7일)","2주 (8~14일)","3주 (15~21일)","4주 (22일~말일)"];
+
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const today=()=>{const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,10)};
+const blank=()=>({farm:"",date:today(),inspector:"",herd:{milking:"",dry:"",heifer:"",calf:""},prod:{milk:""},thi:{t:"",rh:""},checks:{},cows:[],notes:"",updatedAt:0});
+const blankWeeks=()=>[0,1,2,3].map(()=>({fat:"",prot:"",scc:""}));
+const uid=()=>Math.random().toString(36).slice(2,10);
+const num=v=>{const n=parseFloat(String(v??"").replace(/,/g,""));return isNaN(n)?null:n};
+const fmt=(v,d=1)=>v==null?"–":v.toLocaleString("ko-KR",{minimumFractionDigits:d,maximumFractionDigits:d});
+const toneVar=t=>t==="g"?"good":t==="w"?"warn":t==="b"?"bad":"muted";
+
+let cur=blank(), curId=null, records=[], db=null, col=null, mcol=null, readOnly=false;
+let milkDocs={}, selMonth=cur.date.slice(0,7), mcur=blankWeeks(), mIdCache={};
+
+/* ---------- calculations ---------- */
+function catScore(c,data){let s=0,n=0;for(const [id] of c.items){const v=data.checks?.[id]?.s;if(v){n++;s+=v==="g"?2:v==="w"?1:0}}return{score:n?Math.round(s/(2*n)*100):null,n}}
+function total(data){let s=0,n=0;for(const c of CATS)for(const [id] of c.items){const v=data.checks?.[id]?.s;if(v){n++;s+=v==="g"?2:v==="w"?1:0}}return n?Math.round(s/(2*n)*100):null}
+const tone=v=>v==null?"n":v>=80?"g":v>=60?"w":"b";
+function thiCalc(t,rh){t=num(t);rh=num(rh);if(t==null||rh==null)return null;return Math.round(((1.8*t+32)-(0.55-0.0055*rh)*(1.8*t-26))*10)/10}
+function thiLevel(v){if(v==null)return["n","온도·습도를 넣으세요"];if(v<68)return["g","쾌적"];if(v<72)return["w","경미한 스트레스"];if(v<80)return["w","중등도 스트레스"];if(v<90)return["b","심한 스트레스"];return["b","위험"]}
+function perCow(d){const m=num(d.prod?.milk),c=num(d.herd?.milking);return m>0&&c>0?Math.round(m/c*10)/10:null}
+function perHead(d){const m=num(d.prod?.milk),c=(num(d.herd?.milking)||0)+(num(d.herd?.dry)||0);return m>0&&c>0?Math.round(m/c*10)/10:null}
+function monthAvg(weeks){const r={};for(const k of["fat","prot","scc"]){const v=(weeks||[]).map(w=>num(w[k])).filter(x=>x!=null);r[k]=v.length?v.reduce((a,x)=>a+x,0)/v.length:null;r[k+"N"]=v.length}return r}
+function fpRatio(a){return a.fat!=null&&a.prot>0?Math.round(a.fat/a.prot*100)/100:null}
+function fpLevel(r){if(r==null)return["n",""];if(r<1.1)return["w","낮음 · 반추위 산성증(SARA) 의심"];if(r>1.4)return["w","높음 · 에너지 부족·케토시스 의심"];return["g","적정 (1.1~1.4)"]}
+function sccGrade(v){if(v==null)return["n","–"];if(v<200)return["g","1등급"];if(v<350)return["g","2등급"];if(v<500)return["w","3등급"];if(v<750)return["b","4등급"];return["b","5등급"]}
+function cowFlagged(c){const b=num(c.bcs);return(b!=null&&(b<=2.5||b>=4))||+c.loco>=3||+c.hyg>=3||(c.rumen&&+c.rumen<=2)||(c.flags&&c.flags.length>0)}
+function cowReasons(c){const r=[];const b=num(c.bcs);if(b!=null&&b<=2.5)r.push("BCS "+c.bcs+" 여윔");if(b!=null&&b>=4)r.push("BCS "+c.bcs+" 과비");if(+c.loco>=3)r.push("보행 "+c.loco);if(+c.hyg>=3)r.push("위생 "+c.hyg);if(c.rumen&&+c.rumen<=2)r.push("반추위 "+c.rumen);(c.flags||[]).forEach(f=>r.push(f));return r}
+function prevOf(data,id){return records.filter(r=>r.id!==id&&r.data.farm.trim()===data.farm.trim()&&r.data.date<data.date).sort((a,b)=>b.data.date.localeCompare(a.data.date))[0]||null}
+function milkIdFor(farm,month){const f=farm.trim();const e=Object.entries(milkDocs).find(([,d])=>d.farm===f&&d.month===month);return e?e[0]:mIdCache[f+"|"+month]||null}
+function milkFor(farm,month){const id=milkIdFor(farm,month);return id&&milkDocs[id]?milkDocs[id]:null}
+const hasWeeks=w=>w.some(x=>x.fat||x.prot||x.scc);
+
+/* ---------- check form ---------- */
+function buildCats(){
+  $("#cats").innerHTML=CATS.map((c,i)=>`<details class="cat" data-cat="${c.id}"${i===0?" open":""}>
+   <summary><span class="cat-name">${c.name}</span><span class="cat-meter">${c.items.map(([id])=>`<i data-m="${id}"></i>`).join("")}</span><span class="chev">›</span></summary>
+   <div class="items">${c.thi?`<div class="thi"><label class="f">우사 온도 °C<input id="thi_t" inputmode="decimal" class="num"></label><label class="f">습도 %<input id="thi_rh" inputmode="decimal" class="num"></label><div class="thi-out"><span class="muted" style="font-size:12px">THI (온습도지수)</span><div><b class="num" id="thiV">–</b> <span class="pill n" id="thiL">온도·습도를 넣으세요</span></div></div></div>`:""}
+   ${c.items.map(([id,t,h])=>`<div class="item" data-item="${id}"><div class="item-h"><div class="item-t"><b>${t}</b><span>${h}</span></div>
+    <div class="seg">${["g","w","b"].map(k=>`<button type="button" class="${k}" data-k="${k}">${ST[k]}</button>`).join("")}</div></div>
+    <input class="memo" id="memo_${id}" placeholder="현장 메모 (무엇을, 얼마나)" hidden></div>`).join("")}</div></details>`).join("");
+  $("#wkBody").innerHTML=WEEKS.map((w,i)=>`<tr><td style="font-family:var(--f-body);font-size:13px">${w}</td>${["fat","prot","scc"].map(k=>`<td><input id="wk_${i}_${k}" data-w="${i}" data-k="${k}" inputmode="decimal" placeholder="${k==="fat"?"3.8":k==="prot"?"3.2":"180"}"></td>`).join("")}</tr>`).join("");
+}
+function fillForm(){
+  $("#farm").value=cur.farm;$("#date").value=cur.date;$("#inspector").value=cur.inspector;
+  for(const k of["milking","dry","heifer","calf"])$("#h_"+k).value=cur.herd[k]||"";
+  $("#thi_t").value=cur.thi?.t||"";$("#thi_rh").value=cur.thi?.rh||"";
+  $("#notes").value=cur.notes||"";
+  $("#p_milk").value=cur.prod?.milk||"";$("#p_cows").value=cur.herd.milking||"";
+  document.querySelectorAll(".item").forEach(el=>paintItem(el.dataset.item));
+  paintThi();paintHeader();renderCows();
+  selMonth=(cur.date||today()).slice(0,7);loadMilk();
+  sxDate=cur.date||today();loadSx();
+}
+function paintItem(id){
+  const el=document.querySelector(`[data-item="${id}"]`);const v=cur.checks[id]||{};
+  el.className="item"+(v.s?" s-"+v.s:"");
+  el.querySelectorAll(".seg button").forEach(b=>b.classList.toggle("on",b.dataset.k===v.s));
+  const m=el.querySelector(".memo");m.value=v.memo||"";m.hidden=!(v.s==="w"||v.s==="b"||v.memo);
+  document.querySelector(`[data-m="${id}"]`).className=v.s||"";
+}
+function paintThi(){const v=thiCalc(cur.thi?.t,cur.thi?.rh);const[l,t]=thiLevel(v);$("#thiV").textContent=v??"–";const p=$("#thiL");p.className="pill "+l;p.textContent=t}
+function paintHeader(){$("#hdrFarm").textContent=(cur.farm.trim()||"새 점검")+(cur.date?" · "+cur.date.slice(5).replace("-","/"):"")}
+
+$("#cats").addEventListener("click",e=>{
+  const b=e.target.closest(".seg button");if(!b||readOnly)return;
+  const id=b.closest(".item").dataset.item;const k=b.dataset.k;
+  const v=cur.checks[id]||{};v.s=v.s===k?undefined:k;
+  if(!v.s&&!v.memo)delete cur.checks[id];else cur.checks[id]=v;
+  paintItem(id);if(v.s==="w"||v.s==="b"){const m=document.getElementById("memo_"+id);if(!m.value)m.focus()}
+  changed();
+});
+$("#cats").addEventListener("input",e=>{
+  if(e.target.classList.contains("memo")){const id=e.target.id.slice(5);const v=cur.checks[id]||{};v.memo=e.target.value;cur.checks[id]=v;changed()}
+  if(e.target.id==="thi_t"||e.target.id==="thi_rh"){cur.thi={t:$("#thi_t").value,rh:$("#thi_rh").value};paintThi();changed()}
+});
+["inspector","notes"].forEach(k=>$("#"+k).addEventListener("input",e=>{cur[k]=e.target.value;changed()}));
+$("#farm").addEventListener("input",e=>{cur.farm=e.target.value;paintHeader();changed();
+  {const ct=curTest().t;$("#cowIds").innerHTML=ct?(ct.cows||[]).map(c=>`<option value="${esc(c.id)}"></option>`).join(""):""}
+  const d=milkFor(cur.farm,selMonth);if(d){mcur=clone(d.weeks);paintWeeks()}else if(hasWeeks(mcur))milkChanged();
+  sxFarmChanged();});
+$("#date").addEventListener("input",async e=>{cur.date=e.target.value;paintHeader();changed();
+  const m=(cur.date||"").slice(0,7);if(m&&m!==selMonth){await flushMilk();selMonth=m;loadMilk()}
+  if(cur.date&&cur.date!==sxDate){await flushSx();sxDate=cur.date;loadSx()}});
+const digits=v=>v.replace(/[^0-9]/g,"");
+["milking","dry","heifer","calf"].forEach(k=>$("#h_"+k).addEventListener("input",e=>{cur.herd[k]=digits(e.target.value);e.target.value=cur.herd[k];if(k==="milking")$("#p_cows").value=cur.herd.milking;changed()}));
+
+/* ---------- production ---------- */
+$("#p_milk").addEventListener("input",e=>{cur.prod.milk=e.target.value.replace(/[^0-9.,]/g,"");e.target.value=cur.prod.milk;paintProd();changed()});
+$("#p_cows").addEventListener("input",e=>{cur.herd.milking=digits(e.target.value);e.target.value=cur.herd.milking;$("#h_milking").value=cur.herd.milking;paintProd();changed()});
+$("#wkBody").addEventListener("input",e=>{const i=e.target.dataset.w,k=e.target.dataset.k;if(i==null)return;
+  const v=e.target.value.replace(/[^0-9.]/g,"");e.target.value=v;mcur[i][k]=v;paintMilkCalc();milkChanged()});
+$("#m_month").addEventListener("change",async e=>{if(!e.target.value)return;await flushMilk();selMonth=e.target.value;loadMilk()});
+
+function paintProd(){
+  const pc=perCow(cur),ph=perHead(cur),p=prevOf(cur,curId),pp=p?perCow(p.data):null;
+  $("#pcVal").innerHTML=pc==null?"–":`${fmt(pc)}<small> kg</small>`;
+  let sub="납유량과 착유우 두수를 넣으면 계산됩니다";
+  if(pc!=null){sub=`건유우 포함 두당 ${fmt(ph)} kg`;if(pp!=null){const d=Math.round((pc-pp)*10)/10;sub+=` · 지난 점검(${p.data.date.slice(5).replace("-","/")}) 대비 ${d>=0?"+":""}${fmt(d)} kg`}}
+  $("#pcSub").textContent=sub;
+}
+function paintWeeks(){mcur.forEach((w,i)=>["fat","prot","scc"].forEach(k=>{const el=$(`#wk_${i}_${k}`);if(document.activeElement!==el)el.value=w[k]||""}));$("#m_month").value=selMonth;paintMilkCalc()}
+function paintMilkCalc(){
+  const a=monthAvg(mcur),fp=fpRatio(a),[fl,ft]=fpLevel(fp),[gl,gt]=sccGrade(a.scc);
+  const [y,m]=selMonth.split("-");const prevM=new Date(+y,+m-2,1);const pm=`${prevM.getFullYear()}-${String(prevM.getMonth()+1).padStart(2,"0")}`;
+  const pd=cur.farm.trim()?milkFor(cur.farm,pm):null,pa=pd?monthAvg(pd.weeks):null;
+  const dl=(v,p,d)=>v!=null&&p!=null?` <small style="color:var(--muted);font-weight:500">${v-p>=0?"+":""}${fmt(v-p,d)}</small>`:"";
+  $("#milkCalc").innerHTML=!hasWeeks(mcur)?`<div class="muted">${+m}월 유성분이 아직 없습니다. 검정 성적이나 유대 정산서의 주별 값을 넣으세요.</div>`:
+  `<div class="kv"><div><span>${+m}월 평균 유지방</span><b class="num">${fmt(a.fat,2)}<small style="font-size:13px">%</small>${dl(a.fat,pa?.fat,2)}</b></div>
+   <div><span>평균 유단백</span><b class="num">${fmt(a.prot,2)}<small style="font-size:13px">%</small>${dl(a.prot,pa?.prot,2)}</b></div>
+   <div><span>평균 체세포</span><b class="num">${fmt(a.scc,0)}<small style="font-size:13px">천</small>${dl(a.scc,pa?.scc,0)}</b> <span class="pill ${gl}" style="align-self:flex-start">${gt}</span></div>
+   <div><span>지단비 (지방÷단백)</span><b class="num">${fp??"–"}</b>${ft?`<span class="pill ${fl}" style="align-self:flex-start;white-space:normal">${ft}</span>`:""}</div></div>
+   ${pa?`<div class="muted" style="margin-top:8px">작은 숫자는 전월(${+pm.slice(5)}월) 대비 변화입니다.</div>`:""}`;
+}
+function loadMilk(){const d=cur.farm.trim()?milkFor(cur.farm,selMonth):null;mcur=d?clone(d.weeks):blankWeeks();paintWeeks()}
+const clone=o=>JSON.parse(JSON.stringify(o));
+
+/* ---------- cumulative history ---------- */
+function lineChart(labels,series,opt={}){
+  const W=320,H=130,L=34,R=12,T=14,B=24;const all=series.flatMap(s=>s.v).filter(v=>v!=null);
+  if(labels.length<2||all.length<2)return`<div class="muted">기록이 2개 이상 쌓이면 추세 그래프가 그려집니다.</div>`;
+  let mn=Math.min(...all),mx=Math.max(...all);if(opt.refs)opt.refs.forEach(r=>{mn=Math.min(mn,r.v);mx=Math.max(mx,r.v)});
+  const pad=(mx-mn)*.15||Math.abs(mx)*.05||1;mn-=pad;mx+=pad;
+  const x=i=>L+(W-L-R)*(labels.length===1?.5:i/(labels.length-1)),y=v=>T+(H-T-B)*(1-(v-mn)/(mx-mn));
+  const ticks=[mn+pad,(mn+mx)/2,mx-pad];const d=opt.dec??1;
+  let g=ticks.map(t=>`<line x1="${L}" x2="${W-R}" y1="${y(t)}" y2="${y(t)}" style="stroke:var(--line)" stroke-width="1"/><text x="${L-5}" y="${y(t)+3.5}" text-anchor="end" font-size="9.5" style="fill:var(--muted)">${fmt(t,d)}</text>`).join("");
+  if(opt.refs)g+=opt.refs.map(r=>`<line x1="${L}" x2="${W-R}" y1="${y(r.v)}" y2="${y(r.v)}" style="stroke:var(--${r.c})" stroke-width="1" stroke-dasharray="3 3"/><text x="${W-R}" y="${y(r.v)-3}" text-anchor="end" font-size="9" style="fill:var(--${r.c})">${esc(r.t)}</text>`).join("");
+  const step=Math.ceil(labels.length/6);
+  g+=labels.map((l,i)=>(i%step===0||i===labels.length-1)?`<text x="${x(i)}" y="${H-6}" text-anchor="middle" font-size="9.5" style="fill:var(--muted)">${esc(l)}</text>`:"").join("");
+  for(const s of series){const pts=s.v.map((v,i)=>v==null?null:[x(i),y(v)]).filter(Boolean);if(!pts.length)continue;
+    g+=`<polyline fill="none" points="${pts.map(p=>p.join(",")).join(" ")}" style="stroke:var(--${s.c})" stroke-width="2" stroke-linejoin="round"/>`;
+    g+=pts.map((p,i)=>`<circle cx="${p[0]}" cy="${p[1]}" r="${i===pts.length-1?3.6:2.4}" style="fill:var(--${s.c})"/>`).join("");
+    const lv=s.v.filter(v=>v!=null).pop(),lp=pts[pts.length-1];g+=`<text x="${Math.min(lp[0],W-R-2)}" y="${lp[1]-7}" text-anchor="end" font-size="10.5" font-weight="700" style="fill:var(--${s.c})">${fmt(lv,d)}</text>`}
+  const leg=series.length>1?`<div class="legend">${series.map(s=>`<span><i style="background:var(--${s.c})"></i>${esc(s.n)}</span>`).join("")}</div>`:"";
+  return`${leg}<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(opt.label||"추세")}">${g}</svg>`;
+}
+function farmData(name){
+  const n=name.trim();
+  let ins=records.filter(r=>r.data.farm.trim()===n).map(r=>r.id===curId?{id:r.id,data:cur,now:true}:r);
+  if(!curId&&n)ins.push({id:null,data:cur,now:true});
+  ins.sort((a,b)=>(a.data.date||"").localeCompare(b.data.date||""));
+  let ms=Object.values(milkDocs).filter(d=>d.farm===n).map(d=>d.month===selMonth?{...d,weeks:mcur,now:true}:d);
+  if(n&&hasWeeks(mcur)&&!ms.some(d=>d.month===selMonth))ms.push({farm:n,month:selMonth,weeks:mcur,now:true});
+  ms.sort((a,b)=>a.month.localeCompare(b.month));
+  return{ins,ms};
+}
+function renderHistory(){
+  const H=$("#history");const n=cur.farm.trim();
+  $("#histTitle").textContent=n?`${n} 누적 데이터`:"목장 누적 데이터";
+  if(!n){H.innerHTML=`<div class="empty">점검표에 목장 이름을 넣으면 그 목장의 납유량·유성분 기록이 여기에 쌓입니다.</div>`;return}
+  const{ins,ms}=farmData(n);const insP=ins.filter(r=>perCow(r.data)!=null||num(r.data.prod?.milk)!=null);
+  const md=r=>r.data.date?r.data.date.slice(2).replace(/-/g,"."):"–";
+  let h=`<div class="card stack"><h3>납유량·두당 유량 <span class="muted" style="font-weight:500">점검일별 ${insP.length}회</span></h3>`;
+  h+=lineChart(insP.map(md),[{n:"두당 유량",c:"accent",v:insP.map(r=>perCow(r.data))}],{label:"두당 유량 추세",dec:1});
+  h+=insP.length?`<div class="tblwrap"><table class="t"><thead><tr><th>점검일</th><th>납유량 kg</th><th>착유우</th><th>두당 kg</th><th>점검 점수</th></tr></thead><tbody>${insP.slice().reverse().map(r=>`<tr class="${r.now?"now":""}"><td>${esc(r.data.date)}</td><td>${fmt(num(r.data.prod?.milk),0)}</td><td>${esc(r.data.herd?.milking||"–")}</td><td><b>${fmt(perCow(r.data))}</b></td><td>${total(r.data)??"–"}</td></tr>`).join("")}</tbody></table></div>`:`<div class="muted">아직 납유량을 넣은 점검이 없습니다.</div>`;
+  h+=`</div><div class="card stack"><h3>월별 유성분 <span class="muted" style="font-weight:500">${ms.length}개월</span></h3>`;
+  const lab=ms.map(d=>d.month.slice(2).replace("-","."));const av=ms.map(d=>monthAvg(d.weeks));
+  h+=lineChart(lab,[{n:"유지방 %",c:"accent",v:av.map(a=>a.fat)},{n:"유단백 %",c:"accent2",v:av.map(a=>a.prot)}],{label:"유지방·유단백 추세",dec:2});
+  h+=lineChart(lab,[{n:"체세포 천/mL",c:"warn",v:av.map(a=>a.scc)}],{label:"체세포 추세",dec:0,refs:[{v:200,t:"1등급 20만",c:"good"}]});
+  if(ms.length){const all=monthAvg(ms.flatMap(d=>d.weeks));
+    h+=`<div class="tblwrap"><table class="t"><thead><tr><th>월</th><th>유지방</th><th>유단백</th><th>지단비</th><th>체세포</th><th>등급</th><th>입력 주</th></tr></thead><tbody>${ms.slice().reverse().map((d,i)=>{const a=av[ms.length-1-i],[gl,gt]=sccGrade(a.scc);return`<tr class="${d.now?"now":""}"><td>${esc(d.month)}</td><td>${fmt(a.fat,2)}</td><td>${fmt(a.prot,2)}</td><td>${fpRatio(a)??"–"}</td><td>${fmt(a.scc,0)}</td><td><span class="pill ${gl}">${gt}</span></td><td>${Math.max(a.fatN,a.protN,a.sccN)}/4</td></tr>`}).join("")}
+    <tr class="avg"><td>전체 평균</td><td>${fmt(all.fat,2)}</td><td>${fmt(all.prot,2)}</td><td>${fpRatio(all)??"–"}</td><td>${fmt(all.scc,0)}</td><td><span class="pill ${sccGrade(all.scc)[0]}">${sccGrade(all.scc)[1]}</span></td><td></td></tr></tbody></table></div>`}
+  else h+=`<div class="muted">아직 쌓인 유성분이 없습니다.</div>`;
+  H.innerHTML=h+`</div>`;
+}
+
+/* ---------- cows ---------- */
+function opt(list,val){return list.map(v=>`<option value="${v}"${String(val)===v?" selected":""}>${v||"–"}</option>`).join("")}
+function renderCows(){
+  const L=$("#cowList");
+  if(!cur.cows.length){L.innerHTML=`<div class="empty">관찰한 개체가 아직 없습니다.<br>눈에 띄는 소의 관리번호와 점수를 <b>+ 개체 추가</b>로 남기세요.</div>`;return}
+  L.innerHTML=cur.cows.map(c=>`<div class="cow${cowFlagged(c)?" flag":""}" data-cow="${esc(c.k)}">
+    <div class="cow-h"><input data-f="id" value="${esc(c.id)}" placeholder="관리번호" autocomplete="off" list="cowIds"><button type="button" class="btn sm danger" data-del>삭제</button></div>
+    <div class="grid4">
+      <label class="f">BCS<select data-f="bcs">${opt(BCS,c.bcs)}</select></label>
+      <label class="f">보행점수<select data-f="loco">${opt(["","1","2","3","4","5"],c.loco)}</select></label>
+      <label class="f">위생점수<select data-f="hyg">${opt(["","1","2","3","4"],c.hyg)}</select></label>
+      <label class="f">반추위 충만<select data-f="rumen">${opt(["","1","2","3","4","5"],c.rumen)}</select></label>
+    </div>
+    <div class="chips">${FLAGS.map(f=>`<button type="button" class="chip${(c.flags||[]).includes(f)?" on":""}" data-flag="${f}">${f}</button>`).join("")}</div>
+    <input class="memo" data-f="memo" value="${esc(c.memo)}" placeholder="메모 (분만일, 처치 내용 등)">
+  </div>`).join("");
+}
+const cowOf=el=>cur.cows.find(c=>c.k===el.closest("[data-cow]").dataset.cow);
+$("#addCow").addEventListener("click",()=>{if(readOnly)return;cur.cows.unshift({k:uid(),id:"",bcs:"",loco:"",hyg:"",rumen:"",flags:[],memo:""});renderCows();$("#cowList input").focus();changed()});
+$("#cowList").addEventListener("input",e=>{const f=e.target.dataset.f;if(!f)return;const c=cowOf(e.target);c[f]=e.target.value;e.target.closest(".cow").classList.toggle("flag",cowFlagged(c));changed()});
+$("#cowList").addEventListener("click",e=>{
+  const ch=e.target.closest("[data-flag]");
+  if(ch){const c=cowOf(ch);const f=ch.dataset.flag;c.flags=c.flags||[];c.flags=c.flags.includes(f)?c.flags.filter(x=>x!==f):[...c.flags,f];ch.classList.toggle("on");ch.closest(".cow").classList.toggle("flag",cowFlagged(c));changed();return}
+  const d=e.target.closest("[data-del]");
+  if(d){if(!d.classList.contains("armed")){d.classList.add("armed");d.textContent="한 번 더";setTimeout(()=>{d.classList.remove("armed");d.textContent="삭제"},2500);return}
+    const c=cowOf(d);cur.cows=cur.cows.filter(x=>x!==c);renderCows();changed()}
+});
+
+/* ---------- report ---------- */
+function issuesOf(d){const iss=[];CATS.forEach(c=>c.items.forEach(([iid,tt])=>{const v=d.checks?.[iid];if(v&&(v.s==="b"||v.s==="w"))iss.push([v.s,c.name,tt,v.memo])}));return iss.sort((a,b)=>a[0]===b[0]?0:a[0]==="b"?-1:1)}
+function reportText(data,id){
+  const t=total(data),p=prevOf(data,id),pt=p?total(p.data):null;
+  const L=[];L.push(`[축우 현장점검] ${data.farm||"(목장 이름 없음)"} ${data.date}${data.inspector?" · 점검자 "+data.inspector:""}`);
+  const h=data.herd||{};const hs=[["착유우",h.milking],["건유우",h.dry],["육성우",h.heifer],["송아지",h.calf]].filter(x=>x[1]).map(x=>x[0]+" "+x[1]);
+  if(hs.length)L.push("사육 두수: "+hs.join(", "));
+  L.push(`종합 점수: ${t??"-"}점`+(pt!=null&&t!=null?` (지난 점검 ${p.data.date} ${pt}점 대비 ${t-pt>=0?"+":""}${t-pt})`:""));
+  const pc=perCow(data);
+  if(pc!=null){const pp=p?perCow(p.data):null;L.push("",`■ 생산성 (${data.date})`,`- 일 납유량 ${fmt(num(data.prod.milk),0)}kg / 착유우 ${data.herd.milking}두 → 두당 ${fmt(pc)}kg`+(pp!=null?` (지난 점검 대비 ${pc-pp>=0?"+":""}${fmt(Math.round((pc-pp)*10)/10)}kg)`:""))}
+  const md=(data.farm||"").trim()?(data===cur?{weeks:mcur}:milkFor(data.farm,(data.date||"").slice(0,7))):null;
+  if(md&&hasWeeks(md.weeks)){const a=monthAvg(md.weeks),mo=+(data===cur?selMonth:data.date).slice(5,7);if(pc==null)L.push("","■ 생산성");
+    L.push(`- ${mo}월 유성분 평균: 유지방 ${fmt(a.fat,2)}% · 유단백 ${fmt(a.prot,2)}% · 체세포 ${fmt(a.scc,0)}천 (${sccGrade(a.scc)[1]})`+(fpRatio(a)!=null?` · 지단비 ${fpRatio(a)}`:""));
+    md.weeks.forEach((w,i)=>{if(w.fat||w.prot||w.scc)L.push(`  ${i+1}주: 지방 ${w.fat||"-"} / 단백 ${w.prot||"-"} / 체세포 ${w.scc||"-"}`)})}
+  const mt=data===cur?curTest(data.farm||"").t:farmTests(data.farm||"")[0];
+  if(mt){const F=factsOf(mt),i=F.ind;L.push("",`■ MILCO 검정 (${mt.testDate}, ${i.herd}두)`,
+    `- 평균유량 ${fmt(i.milk_avg)}kg · 비유일 ${fmt(i.dim_avg,0)}일 · 체세포 200천↑ ${i.scc_ratio==null?"-":fmt(i.scc_ratio*100,0)+"%"} · MUN 이탈 ${i.mun_out_ratio==null?"-":fmt(i.mun_out_ratio*100,0)+"%"}`,
+    `- 평균 공태 ${fmt(i.days_open_avg,0)}일 · 수정횟수 ${fmt(i.services_avg,2)}회 · 예측 분만간격 ${fmt(i.ci_pred_avg,1)}개월`);
+    ACTION_CATS.forEach(([k,pr,lab])=>{const v=F.actions[k];if(v.length&&pr!=="하")L.push(`- ${lab} ${v.length}두: ${v.slice(0,12).join(", ")}${v.length>12?" 외":""}`)});
+    const dg=diagnoses(F).slice(0,4);if(dg.length)L.push(`- 주요 진단: ${dg.map(d=>d.p).join(", ")}`)}
+  const sx=sxLatest(data.farm||"",data.date||"");
+  if(sx){const part=(g,keys)=>keys.map(([k,l])=>{const v=sx[g]?.[k];return v!==""&&v!=null?`${l} ${v}`:null}).filter(Boolean).join(" · ");
+    L.push("",`■ smaXtec 현황 (${sx.date})`);
+    const a=part("herd",[["total","전체"],["milking","착유"],["dry","건유"],["heifer","육성"]]),b=part("fert",[["open","공태"],["preg","임신"],["cycle","발정주기 이상"],["heat_delay","발정 지연"],["long_open","장기공태"],["fresh","분만 30일 이내"]]),c=part("health",[["temp_hi","체온 상승"],["temp_lo","체온 저하"],["rum_lo","반추 감소"],["rum_floor","반추 하한선"],["act_lo","활동량 감소"],["drink","음수"]]),t=part("todo",[["preg_check","임신감정"],["insem","수정"],["dry_off","건유"],["calv_soon","분만 임박"],["health_plus","건강 플러스"],["watch","관찰목록"]]);
+    if(a)L.push("- 우군: "+a);if(b)L.push("- 번식: "+b);if(c)L.push("- 건강 알림: "+c);if(t)L.push("- 할 일: "+t)}
+  const thi=thiCalc(data.thi?.t,data.thi?.rh);if(thi!=null)L.push(`우사 THI ${thi} (${thiLevel(thi)[1]}) · ${data.thi.t}°C / ${data.thi.rh}%`);
+  L.push("","■ 분야별 점수");CATS.forEach(c=>{const s=catScore(c,data);L.push(`- ${c.name}: ${s.score??"-"}${s.score!=null?"점":""}`)});
+  const iss=issuesOf(data);L.push("","■ 개선이 필요한 항목");if(!iss.length)L.push("- 없음");iss.forEach(([s,cn,tt,m])=>L.push(`- [${ST[s]}] ${cn} > ${tt}${m?": "+m:""}`));
+  const cows=data.cows||[];if(cows.length){const b=cows.map(c=>num(c.bcs)).filter(x=>x!=null);const lame=cows.filter(c=>+c.loco>=3).length;
+    L.push("",`■ 개체관찰 ${cows.length}두`+(b.length?` · 평균 BCS ${(b.reduce((a,x)=>a+x,0)/b.length).toFixed(2)}`:"")+` · 파행(보행 3 이상) ${lame}두`);
+    cows.filter(cowFlagged).forEach(c=>L.push(`- ${c.id||"번호없음"}: ${cowReasons(c).join(", ")}${c.memo?" / "+c.memo:""}`));}
+  if(data.notes)L.push("","■ 메모",data.notes);
+  return L.join("\n");
+}
+function renderReport(){
+  const d=cur,t=total(d),p=prevOf(d,curId),pt=p?total(p.data):null;const V=$("#v-report");
+  const answered=CATS.reduce((a,c)=>a+catScore(c,d).n,0),all=CATS.reduce((a,c)=>a+c.items.length,0);
+  const iss=issuesOf(d);const cows=d.cows,b=cows.map(c=>num(c.bcs)).filter(x=>x!=null),lame=cows.filter(c=>+c.loco>=3).length,fl=cows.filter(cowFlagged);
+  const delta=pt!=null&&t!=null?t-pt:null;const pc=perCow(d),a=monthAvg(mcur),[gl,gt]=sccGrade(a.scc);
+  V.innerHTML=`
+  <div class="card"><div class="score"><span class="big num" style="color:var(--${toneVar(tone(t))})">${t??"–"}</span><div>
+   <b>종합 점수</b><div class="muted">${answered}/${all}개 항목 점검 · 양호 2점, 주의 1점, 불량 0점 환산</div>
+   ${delta!=null?`<div style="font-size:13px;margin-top:2px">지난 점검(${esc(p.data.date)}) ${pt}점 대비 <b style="color:var(--${delta>=0?"good":"bad"})">${delta>=0?"+":""}${delta}</b></div>`:""}</div></div></div>
+  <h2>생산성</h2>
+  <div class="card"><div class="kv"><div><span>일 납유량</span><b class="num">${fmt(num(d.prod.milk),0)}<small style="font-size:13px"> kg</small></b></div><div><span>두당 유량</span><b class="num">${fmt(pc)}<small style="font-size:13px"> kg</small></b></div>
+   <div><span>${+selMonth.slice(5)}월 유지방 / 유단백</span><b class="num">${fmt(a.fat,2)} / ${fmt(a.prot,2)}</b></div><div><span>${+selMonth.slice(5)}월 체세포</span><b class="num">${fmt(a.scc,0)}<small style="font-size:13px">천</small></b>${a.scc!=null?`<span class="pill ${gl}" style="align-self:flex-start">${gt}</span>`:""}</div></div></div>
+  ${(()=>{const mt=curTest().t;if(!mt)return"";const F=factsOf(mt),i=F.ind,dg=diagnoses(F).slice(0,4),hi=ACTION_CATS.filter(([k,pr])=>pr==="상"&&F.actions[k].length);
+    return`<h2>MILCO 검정 (${esc(mt.testDate)} · ${i.herd}두)</h2><div class="card stack"><div class="kv"><div><span>평균 유량</span><b class="num">${fmt(i.milk_avg)}<small style="font-size:13px"> kg</small></b></div><div><span>체세포 200천↑</span><b class="num">${i.scc_ratio==null?"–":fmt(i.scc_ratio*100,0)+"%"}</b></div><div><span>평균 공태</span><b class="num">${fmt(i.days_open_avg,0)}<small style="font-size:13px">일</small></b></div><div><span>예측 분만간격</span><b class="num">${fmt(i.ci_pred_avg,1)}<small style="font-size:13px">개월</small></b></div></div>
+     ${dg.length?`<ul class="diag">${dg.map(d=>`<li class="${d.w>=8?"hi":""}"><b>${esc(d.p)}</b><span>${esc(d.e)}</span></li>`).join("")}</ul>`:""}
+     ${hi.length?`<div class="muted">우선 조치: ${hi.map(([k,,lab])=>`${lab} ${F.actions[k].length}두`).join(" · ")}</div>`:""}</div>`})()}
+  ${(()=>{const s=sxLatest(d.farm||"",d.date||"");if(!s)return"";const v=x=>esc(x===""||x==null?"–":x);
+    return`<h2>smaXtec 현황 (${esc(s.date)})</h2><div class="card"><div class="kv"><div><span>착유 / 건유 / 육성</span><b class="num">${v(s.herd.milking)} / ${v(s.herd.dry)} / ${v(s.herd.heifer)}</b></div><div><span>공태 / 임신</span><b class="num">${v(s.fert.open)} / ${v(s.fert.preg)}</b></div><div><span>발정주기 이상 · 장기공태</span><b class="num">${v(s.fert.cycle)} · ${v(s.fert.long_open)}</b></div><div><span>체온 상승 · 반추 감소</span><b class="num">${v(s.health.temp_hi)} · ${v(s.health.rum_lo)}</b></div></div></div>`})()}
+  <h2>분야별 점수</h2>
+  <div class="card bars">${CATS.map(c=>{const s=catScore(c,d),ps=p?catScore(c,p.data).score:null,tn=tone(s.score);
+    return`<div class="bar"><span>${c.name}</span><div class="track"><div class="fill" style="width:${s.score??0}%;background:var(--${toneVar(tn)})"></div></div><span class="v num">${s.score??"–"}${ps!=null&&s.score!=null?` <small style="color:var(--muted)">${s.score-ps>=0?"+":""}${s.score-ps}</small>`:""}</span></div>`}).join("")}</div>
+  <h2>개선이 필요한 항목 ${iss.length?`(${iss.length})`:""}</h2>
+  <div class="card">${iss.length?`<ul class="issues">${iss.map(([s,cn,tt,m])=>`<li><span class="pill ${s}">${ST[s]}</span><span><b>${esc(tt)}</b> <span class="muted" style="font-size:12.5px">${esc(cn)}</span>${m?`<br>${esc(m)}`:""}</span></li>`).join("")}</ul>`:`<span class="muted">주의·불량으로 표시한 항목이 없습니다.</span>`}</div>
+  <h2>개체관찰 요약</h2>
+  <div class="card"><div class="kv"><div><span>관찰 두수</span><b class="num">${cows.length}</b></div><div><span>평균 BCS</span><b class="num">${b.length?(b.reduce((a,x)=>a+x,0)/b.length).toFixed(2):"–"}</b></div><div><span>파행 (보행 3+)</span><b class="num">${lame}${cows.length?` <small style="font-size:13px;color:var(--muted)">${Math.round(lame/cows.length*100)}%</small>`:""}</b></div><div><span>주의 개체</span><b class="num">${fl.length}</b></div></div>
+   ${fl.length?`<ul class="issues" style="margin-top:12px">${fl.map(c=>`<li><span class="pill w">${esc(c.id||"번호없음")}</span><span>${esc(cowReasons(c).join(", "))}${c.memo?` · ${esc(c.memo)}`:""}</span></li>`).join("")}</ul>`:""}</div>
+  <h2>카톡·문자로 보내기</h2>
+  <div class="card stack"><pre class="out" id="repText"></pre><button class="btn primary" id="copyRep" type="button">리포트 글 복사</button></div>`;
+  $("#repText").textContent=reportText(d,curId);
+  $("#copyRep").onclick=()=>{const txt=reportText(d,curId);navigator.clipboard.writeText(txt).then(()=>toast("복사했습니다. 카톡에 붙여넣으세요"),()=>{const r=document.createRange();r.selectNodeContents($("#repText"));const s=getSelection();s.removeAllRanges();s.addRange(r);toast("글을 선택했습니다. 길게 눌러 복사하세요")})};
+}
+
+/* ---------- records (grouped by farm) ---------- */
+function renderRecords(){
+  const L=$("#recList");const q=$("#recSearch").value.trim();
+  if(!db){L.innerHTML=`<div class="empty">저장소에 연결되지 않아 기록을 볼 수 없습니다.</div>`;return}
+  const groups={};records.forEach(r=>{const f=r.data.farm.trim();(groups[f]=groups[f]||[]).push(r)});
+  Object.values(sxDocs).forEach(d=>{if(d.farm&&!groups[d.farm])groups[d.farm]=[]});
+  if(!Object.keys(groups).length){L.innerHTML=`<div class="empty">저장된 점검이 아직 없습니다.<br>점검표에 목장 이름을 넣으면 자동으로 저장됩니다.</div>`;return}
+  let farms=Object.keys(groups).filter(f=>!q||f.includes(q));
+  if(!farms.length){L.innerHTML=`<div class="empty">"${esc(q)}"에 맞는 목장이 없습니다.</div>`;return}
+  farms.forEach(f=>groups[f].sort((a,b)=>(b.data.date||"").localeCompare(a.data.date||"")||b.data.updatedAt-a.data.updatedAt));
+  const lastDate=f=>groups[f][0]?.data.date||"";
+  farms.sort((a,b)=>lastDate(b).localeCompare(lastDate(a))||a.localeCompare(b,"ko"));
+  L.innerHTML=farms.map(f=>{const g=groups[f],last=g[0]?.data,lt=last?total(last):null,lpc=g.map(r=>perCow(r.data)).find(v=>v!=null),months=Object.values(milkDocs).filter(d=>d.farm===f).length,tests=farmTests(f).length,phc=Object.values(photoDocs).filter(p=>p.farm===f).length,sxs=sxList(f),sx0=sxs[0];
+    return`<div class="farm"><div class="farm-h"><span class="rec-score num" style="color:var(--${toneVar(tone(lt))})">${lt??"–"}</span>
+     <div class="rec-main"><b>${esc(f)}</b><span>점검 ${g.length}회 · 검정 ${tests}회 · 유성분 ${months}개월 · 사진 ${phc}장 · smaXtec ${sxs.length}회${lpc!=null?` · 최근 두당 ${fmt(lpc)}kg`:""}${sx0?`<br>smaXtec ${esc(sx0.date.slice(5).replace("-","/"))}: 착유 ${esc(sx0.herd.milking||"–")} · 공태 ${esc(sx0.fert.open||"–")} · 임신 ${esc(sx0.fert.preg||"–")} · 체온↑ ${esc(sx0.health.temp_hi||"0")}`:""}</span></div>
+     <div class="rec-act">${g.length?`<button class="btn sm" type="button" data-hist="${esc(g[0].id)}">누적 보기</button><button class="btn sm primary" type="button" data-again="${esc(g[0].id)}">재점검</button>`:`<button class="btn sm primary" type="button" data-start="${esc(f)}">점검 시작</button>`}</div></div>
+     ${g.map(r=>{const t=total(r.data),iss=issuesOf(r.data).length,pc=perCow(r.data);return`<div class="rec${r.id===curId?" cur":""}" data-rec="${esc(r.id)}"><span class="rec-score num" style="color:var(--${toneVar(tone(t))})">${t??"–"}</span>
+      <div class="rec-main"><b class="num">${esc(r.data.date)}</b><span>개선 ${iss}건 · 개체 ${(r.data.cows||[]).length}두${pc!=null?` · 두당 ${fmt(pc)}kg`:""}${r.data.inspector?" · "+esc(r.data.inspector):""}</span></div>
+      <div class="rec-act"><button class="btn sm" data-open type="button">${r.id===curId?"보는 중":"열기"}</button><button class="btn sm danger" data-rdel type="button">삭제</button></div></div>`}).join("")}</div>`}).join("");
+}
+$("#recSearch").addEventListener("input",renderRecords);
+async function openRecord(r){await flushAll();cur=normalize(clone(r.data));curId=r.id;fillForm();setStatus("ok","저장됨")}
+$("#recList").addEventListener("click",async e=>{
+  const sb=e.target.closest("[data-start]");
+  if(sb){await flushAll();const n=blank();n.farm=sb.dataset.start;const s=sxList(n.farm)[0];if(s)n.herd={milking:s.herd.milking,dry:s.herd.dry,heifer:s.herd.heifer,calf:""};cur=n;curId=null;fillForm();setStatus("","");tab("check");toast(n.farm+" 새 점검을 시작합니다");return}
+  const hb=e.target.closest("[data-hist]"),ab=e.target.closest("[data-again]");
+  if(hb||ab){const r=records.find(x=>x.id===(hb||ab).dataset[hb?"hist":"again"]);if(!r)return;
+    if(hb){await openRecord(r);tab("prod");setTimeout(()=>$("#histTitle").scrollIntoView({block:"start"}),50);return}
+    await flushAll();const n=blank();n.farm=r.data.farm;n.inspector=r.data.inspector;n.herd={...r.data.herd};cur=n;curId=null;fillForm();setStatus("","");tab("check");toast(r.data.farm+" 새 점검을 시작합니다");return}
+  const el=e.target.closest("[data-rec]");if(!el)return;const r=records.find(x=>x.id===el.dataset.rec);if(!r)return;
+  if(e.target.closest("[data-open]")){await openRecord(r);tab("check");toast(r.data.farm+" "+r.data.date+" 점검을 열었습니다")}
+  const d=e.target.closest("[data-rdel]");
+  if(d){if(!d.classList.contains("armed")){d.classList.add("armed");d.textContent="정말 삭제";setTimeout(()=>{d.classList.remove("armed");d.textContent="삭제"},3000);return}
+    try{await col.doc(r.id).delete();if(r.id===curId){cur=blank();curId=null;fillForm()}toast("점검을 삭제했습니다. 유성분 기록은 남아 있습니다")}catch(err){toast("삭제하지 못했습니다: "+(err.code||""))}}
+});
+function normalize(d){const b=blank();return{...b,...d,herd:{...b.herd,...(d.herd||{})},prod:{...b.prod,...(d.prod||{})},thi:{...b.thi,...(d.thi||{})},checks:d.checks||{},cows:(d.cows||[]).map(c=>({k:c.k||uid(),flags:[],...c}))}}
+function normWeeks(w){const b=blankWeeks();(w||[]).slice(0,4).forEach((x,i)=>b[i]={fat:x?.fat??"",prot:x?.prot??"",scc:x?.scc??""});return b}
+
+/* ---------- saving ---------- */
+function setStatus(c,t){const s=$("#status");s.className="status "+c;s.textContent=t}
+function errText(e){return e.code==="quota_exceeded"||e.code==="resource-exhausted"?"오늘 무료 사용량을 넘었습니다. 내일 다시 저장됩니다":e.code==="invalid_argument"||e.code==="permission-denied"?"저장 권한이 없습니다":e.code==="too_large"?"자료가 너무 큽니다":"저장 실패, 다시 시도합니다"}
+let timer=null,saving=false,pending=false;
+function changed(){
+  if(!$("#v-prod").hidden)renderHistory();
+  if(!db||readOnly)return;
+  if(!cur.farm.trim()){setStatus("","목장 이름을 넣으면 저장됩니다");return}
+  setStatus("","저장 대기…");clearTimeout(timer);timer=setTimeout(save,1200);
+}
+async function save(){
+  timer=null;if(saving){pending=true;return}
+  saving=true;setStatus("","저장 중…");
+  try{if(!curId)curId=col.doc().id;cur.updatedAt=Date.now();await col.doc(curId).set(clone(cur));setStatus("ok",savedText())}
+  catch(e){if(e.code==="invalid_argument"||e.code==="permission-denied")readOnly=true;setStatus("err",errText(e));if(e.code==="unavailable")setTimeout(save,1500+Math.random()*1500)}
+  saving=false;if(pending){pending=false;save()}
+}
+let mTimer=null,mSaving=false,mPending=false;
+function milkChanged(){
+  if(!$("#v-prod").hidden)renderHistory();
+  if(!db||readOnly)return;
+  if(!cur.farm.trim()){setStatus("","목장 이름을 넣으면 저장됩니다");return}
+  setStatus("","저장 대기…");clearTimeout(mTimer);mTimer=setTimeout(saveMilk,1200);
+}
+async function saveMilk(){
+  mTimer=null;if(mSaving){mPending=true;return}
+  const f=cur.farm.trim();if(!f||!db||readOnly)return;
+  let id=milkIdFor(f,selMonth);if(!id&&!hasWeeks(mcur))return;
+  mSaving=true;setStatus("","저장 중…");
+  try{if(!id){id=mcol.doc().id;mIdCache[f+"|"+selMonth]=id}
+    const body={farm:f,month:selMonth,weeks:clone(mcur),updatedAt:Date.now()};milkDocs[id]=body;await mcol.doc(id).set(body);setStatus("ok",savedText())}
+  catch(e){setStatus("err",errText(e));if(e.code==="unavailable")setTimeout(saveMilk,1500+Math.random()*1500)}
+  mSaving=false;if(mPending){mPending=false;saveMilk()}
+}
+const wait=()=>new Promise(r=>setTimeout(r,80));
+async function flushMilk(){if(mTimer){clearTimeout(mTimer);await saveMilk()}while(mSaving)await wait()}
+async function flushAll(){if(timer){clearTimeout(timer);await save()}while(saving)await wait();await flushMilk();await flushSx()}
+$("#newBtn").addEventListener("click",async()=>{await flushAll();cur=blank();curId=null;fillForm();setStatus("","");tab("check");$("#farm").focus()});
+
+/* ---------- tabs & toast ---------- */
+function tab(n){document.querySelectorAll(".tabs button").forEach(b=>b.classList.toggle("on",b.dataset.tab===n));
+  ["check","cows","prod","milco","report","records"].forEach(k=>$("#v-"+k).hidden=k!==n);
+  if(n==="prod"){paintProd();paintMilkCalc();renderHistory()}if(n==="milco"){renderPreview();renderMilco()}if(n==="report")renderReport();if(n==="records")renderRecords();scrollTo(0,0)}
+document.querySelectorAll(".tabs button").forEach(b=>b.addEventListener("click",()=>tab(b.dataset.tab)));
+let tt;function toast(m){const t=$("#toast");t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,2400)}
+function refreshViews(){$("#farmNames").innerHTML=[...new Set([...records.map(r=>r.data.farm.trim()),...Object.values(sxDocs).map(d=>d.farm)].filter(Boolean))].sort((a,b)=>a.localeCompare(b,"ko")).map(f=>`<option value="${esc(f)}"></option>`).join("");
+  if(!$("#v-records").hidden)renderRecords();if(!$("#v-report").hidden)renderReport();if(!$("#v-prod").hidden){paintProd();paintMilkCalc();renderHistory()}}
+
+/* ================= MILCO 검정분석 ================= */
+const TH={scc:200,mun_lo:11,mun_hi:15,prot_lo:3.2,fat_lo:3.5,fp_hi:1.5,early:100,late:200,repeat:4,open:150,pd:28};
+const MILCO_COLS={id:0,parity:1,dim:2,milk:3,scc:5,fat:6,prot:7,snf:8,mun:9,milk_diff:10,eng2:13,cp:16,md:17,status:18,last_ai:19,bcs:20,point:21,open_days:24,ci_pred:25,dry_date:26,due_date:27};
+const CHECK_HEAD={0:"이표",5:"체세포",9:"MUN",16:"CP",17:"M.D"};
+const p2=n=>String(n).padStart(2,"0");
+const mtxt=v=>{if(v==null)return null;const s=String(v).trim();return s||null};
+function mnum(v){if(v==null)return null;if(typeof v==="number")return v;let s=String(v).trim().replace(/,/g,"");if(!s)return null;let sg=1;if(s[0]==="▼"){sg=-1;s=s.slice(1)}else if(s[0]==="▲")s=s.slice(1);if(!s)return null;const f=Number(s);return isNaN(f)?null:f*sg}
+function mymd(v){if(v==null||String(v).trim()==="")return null;
+  if(typeof v==="number"){if(v>20000&&v<80000){const d=XLSX.SSF.parse_date_code(v);return`${d.y}-${p2(d.m)}-${p2(d.d)}`}return null}
+  const p=String(v).trim().split(/[\/.\-]/);if(p.length!==3)return null;let[y,m,d]=p.map(x=>parseInt(x,10));if([y,m,d].some(isNaN))return null;if(y<100)y+=2000;return`${y}-${p2(m)}-${p2(d)}`}
+const dnum=s=>s?Date.UTC(+s.slice(0,4),+s.slice(5,7)-1,+s.slice(8,10))/864e5:null;
+
+function parseMilco(buf,fname){
+  const wb=XLSX.read(buf,{type:"array"});
+  const rowsOf=n=>XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,defval:null,blankrows:true});
+  const rows=rowsOf(wb.SheetNames[0]);
+  const hdr=rows.findIndex(r=>r&&mtxt(r[0])==="이표");
+  if(hdr<0)throw new Error("첫 시트에서 '이표' 머리글을 찾지 못했습니다. MILCO 「개체분석(예정일)」 파일인지 확인하세요.");
+  for(const [c,name] of Object.entries(CHECK_HEAD))if(mtxt(rows[hdr][c])!==name)throw new Error(`열 배치가 예상과 다릅니다: ${+c+1}번째 열 머리글이 '${rows[hdr][c]??""}'입니다 (기대: ${name}).`);
+  const meta={tmr:null,conc:null,testDate:null};
+  for(const r of rows.slice(0,hdr)){if(!r)continue;const cells=r.map(mtxt);cells.forEach((c,i)=>{if(!c||i+1>=cells.length)return;if(c.startsWith("TMR"))meta.tmr=cells[i+1];if(c==="농후사료")meta.conc=cells[i+1];if(c==="검정월")meta.testDate=mymd(r[i+1])})}
+  const cows=[];
+  for(const r of rows.slice(hdr+1)){const id=r?mtxt(r[0]):null;if(!id||!/^\d+$/.test(id))break;const g=k=>r[MILCO_COLS[k]]??null;
+    cows.push({id,parity:mnum(g("parity")),dim:mnum(g("dim")),milk:mnum(g("milk")),scc:mnum(g("scc")),fat:mnum(g("fat")),prot:mnum(g("prot")),snf:mnum(g("snf")),mun:mnum(g("mun")),milk_diff:mnum(g("milk_diff")),status:mtxt(g("status")),last_ai:mymd(g("last_ai")),bcs:mnum(g("bcs")),open_days:mnum(g("open_days")),ci_pred:mnum(g("ci_pred")),dry_date:mymd(g("dry_date")),due_date:mymd(g("due_date")),cp:mtxt(g("cp")),eng2:mtxt(g("eng2")),md:mtxt(g("md")),point:mtxt(g("point"))})}
+  const tech={};const norm=v=>(mtxt(v)||"").replace(/\s/g,"");
+  for(const n of wb.SheetNames.slice(1)){const rs=rowsOf(n);if(!rs.slice(0,60).some(r=>r&&norm(r[0]).startsWith("관리번호")))continue;let cm=null;
+    for(const r of rs){if(!r)continue;const a=mtxt(r[0]);
+      if(a&&norm(a).startsWith("관리번호")){cm={};r.forEach((v,i)=>{const h=norm(v);if(h)cm[h]=i});continue}
+      if(cm&&a&&/^\d+$/.test(a)){const gv=k=>k in cm?mnum(r[cm[k]]):null;tech[a]={services:gv("수정횟수"),first_service:gv("초종부일수"),prev_ci:gv("분만간격"),m305:gv("305일유량"),peak:gv("최고유량"),semen:"정액코드" in cm?mtxt(r[cm["정액코드"]]):null}}}
+    break}
+  cows.forEach(c=>{const t=tech[c.id]||{};c.services=t.services??null;for(const k of["first_service","prev_ci","m305","peak"]){const v=t[k];c[k]=(v===0||v==null)?null:v}c.semen=t.semen??null});
+  const m=fname.match(/_([^_]+?)_(\d{8})\d*/);
+  return{farm:m?m[1]:"",printDate:m?`${m[2].slice(0,4)}-${m[2].slice(4,6)}-${m[2].slice(6,8)}`:null,meta,cows,hasTech:Object.keys(tech).length>0,source:fname};
+}
+
+const ACTION_CATS=[
+ ["1","상","①장기 미임신·반복수정우","번식 정밀검진(자궁·난소) 후 계속 수정할지 도태할지 결정. 수정 후 28~35일 임신감정, 정액·수정사 변경 검토."],
+ ["2","상","②임신감정 대상 (수정 후 28일↑)","즉시 임신감정. 미임신이면 바로 재발정 동기화·재수정, 임신이면 MILCO에 입력."],
+ ["3","상","③분만 후 60일↑ 미수정","번식 검진 후 발정 확인, 호르몬 프로그램은 수의사와 상의. 분만 후 건강 이력 확인."],
+ ["4","상","④건유 예정일 경과·도래","건유 일정 확정(경과 개체 우선), 건유 전 CMT·건유연고, 건유우 사료 전환."],
+ ["5","중","⑤반복수정 후 임신우","60일째 임신 재확인, 과비 방지, 분만 후 번식 계획 미리 세우기."],
+ ["6","중","⑥재발정 관찰기 (수정 후 18~27일)","21일·42일 전후 발정 관찰 강화, 재발정 시 즉시 수정."],
+ ["7","중","⑦임신 표기, 예정일 미산출","임신감정 결과·날짜가 MILCO에 들어갔는지 확인."],
+ ["8","하","⑧분만 후 30~59일","자궁 검진·발정 관찰 시작."]];
+const CHECK_LISTS=[["4","분만 후 60일 내 저유량 경산우 (35kg 미만)"],["5","지방/단백비 1.5 초과"],["6","BCS 2.5 이하"],["7","MUN 11~15 이탈"],["9","유단백 3.2% 미만"],["10","유지방 3.5% 미만"],["11","유지방 5% 이상"],["12","MILCO 대사 판정(M.D)"],["13","체세포 200천 초과"],["14","체세포 300천 초과 (만성 의심)"],["16","비유말기 미임신"],["17","건유 예정 14일 이내·경과"],["18","MILCO 관리포인트 BCS 조절"]];
+
+function milcoFacts(cows,baseDate){
+  const base=dnum(baseDate||today()),n=cows.length,by=f=>cows.filter(f),ids=cs=>cs.map(c=>c.id);
+  const avg=xs=>{xs=xs.filter(x=>x!=null);return xs.length?xs.reduce((a,x)=>a+x,0)/xs.length:null};
+  const ratio=(a,b)=>b?a/b:null;const fp=c=>c.fat&&c.prot?Math.round(c.fat/c.prot*100)/100:null;
+  const since=c=>c.last_ai?base-dnum(c.last_ai):null;
+  const early=by(c=>(c.dim||0)<=TH.early),late=by(c=>(c.dim||0)>TH.late),sccHi=by(c=>(c.scc||0)>TH.scc);
+  const munOut=by(c=>c.mun!=null&&(c.mun<TH.mun_lo||c.mun>TH.mun_hi)),protLo=by(c=>c.prot!=null&&c.prot<TH.prot_lo),fatLo=by(c=>c.fat!=null&&c.fat<TH.fat_lo);
+  const openV=cows.map(c=>c.open_days).filter(x=>x!=null),serv=cows.map(c=>c.services).filter(x=>(x||0)>0),rep=by(c=>(c.services||0)>=TH.repeat);
+  const ind={herd:n,dim_avg:avg(cows.map(c=>c.dim)),milk_avg:avg(cows.map(c=>c.milk)),milk_early:avg(early.map(c=>c.milk)),milk_late:avg(late.map(c=>c.milk)),
+    late_ratio:ratio(late.length,n),scc_ratio:ratio(sccHi.length,n),mun_out_ratio:ratio(munOut.length,n),prot_low_ratio:ratio(protLo.length,n),fat_low_ratio:ratio(fatLo.length,n),
+    m305_avg:avg(cows.map(c=>c.m305||null)),preg_ratio:ratio(by(c=>c.status==="임신").length,n),bred_unconfirmed:by(c=>c.status==="수정").length,
+    open60:by(c=>c.status==="분만"&&(c.dim||0)>=60).length,days_open_avg:avg(openV),days_open_150_ratio:ratio(openV.filter(x=>x>TH.open).length,openV.length),
+    services_avg:avg(serv),repeat_ratio:ratio(rep.length,serv.length),first_service_avg:avg(cows.map(c=>c.first_service||null)),ci_pred_avg:avg(cows.map(c=>c.ci_pred)),
+    ci_prev_avg:avg(cows.map(c=>c.prev_ci||null)),md_fcs_fls:by(c=>c.md&&(c.md.includes("FCS")||c.md==="FLS")).length};
+  const status={};["분만","수정","임신"].forEach(s=>status[s]=by(c=>c.status===s).length);
+  const lists={"3":ids(early),"4":ids(by(c=>(c.parity||0)>=2&&(c.dim||999)<=60&&(c.milk||0)<35)),"5":ids(by(c=>(fp(c)||0)>TH.fp_hi)),"6":ids(by(c=>c.bcs!=null&&c.bcs<=2.5)),
+    "7":ids(munOut),"8":ids(by(c=>c.cp==="부족"||c.cp==="절대부족")),"9":ids(protLo),"10":ids(fatLo),"11":ids(by(c=>(c.fat||0)>=5)),"12":ids(by(c=>!!c.md)),"13":ids(sccHi),
+    "14":ids(by(c=>(c.scc||0)>300)),"16":ids(by(c=>(c.dim||0)>TH.late&&c.status!=="임신")),
+    "17":ids(by(c=>c.status==="임신"&&c.dry_date&&dnum(c.dry_date)<=base+14).sort((a,b)=>a.dry_date.localeCompare(b.dry_date))),"18":ids(by(c=>c.point==="BCS 조절"))};
+  const classify=c=>{const st=c.status,sv=c.services||0,od=c.open_days,sa=since(c),dim=c.dim||0;
+    if(st==="수정"&&(sv>=TH.repeat||(od||0)>TH.open))return"1";if(st==="수정"&&sa!=null&&sa>=TH.pd)return"2";if(st==="분만"&&dim>=60)return"3";
+    if(st==="임신"&&c.dry_date&&dnum(c.dry_date)<=base+14)return"4";if(st==="임신"&&sv>=TH.repeat)return"5";if(st==="수정"&&sa!=null&&sa>=18&&sa<TH.pd)return"6";
+    if(st==="임신"&&!c.due_date)return"7";if(st==="분만"&&dim>=30&&dim<60)return"8";return null};
+  const actions={};ACTION_CATS.forEach(([k])=>actions[k]=[]);cows.forEach(c=>{const k=classify(c);if(k)actions[k].push(c.id)});
+  const semen={};cows.forEach(c=>{if(c.semen)semen[c.semen]=(semen[c.semen]||0)+1});
+  const notable={milk_drop_5kg:cows.filter(c=>(c.milk_diff||0)<=-5).map(c=>({id:c.id,dim:c.dim,milk:c.milk,diff:c.milk_diff})),
+    mun_over_15:ids(by(c=>(c.mun||0)>TH.mun_hi)),early_fp_over:ids(by(c=>(c.dim||999)<=TH.early&&(fp(c)||0)>TH.fp_hi)),preg_no_due:ids(by(c=>c.status==="임신"&&!c.due_date)),
+    bred_since_ai_28plus:cows.filter(c=>c.status==="수정"&&(since(c)||0)>=TH.pd).map(c=>({id:c.id,days:since(c)})),
+    late_open_bred:cows.filter(c=>c.status==="수정"&&(c.dim||0)>TH.late).map(c=>({id:c.id,dim:c.dim,services:c.services,open_days:c.open_days})),
+    fcs_preg_bcs35:by(c=>c.status==="임신"&&(c.bcs||0)>=3.5).length,semen_usage:Object.fromEntries(Object.entries(semen).sort((a,b)=>b[1]-a[1])),
+    primiparous_305_avg:avg(cows.filter(c=>c.parity===1&&c.m305).map(c=>c.m305)),multiparous_305_avg:avg(cows.filter(c=>(c.parity||0)>=2&&c.m305).map(c=>c.m305)),
+    primiparous_early_count:early.filter(c=>c.parity===1).length,repeat_count:rep.length};
+  return{ind,status,lists,actions,notable,since,fp};
+}
+
+const IND=[
+ ["herd","유생산","착유두수","n","-",null],["dim_avg","유생산","평균 비유일수","d","170일 이하",v=>v<=170],["milk_avg","유생산","평균 일유량","kg","-",null],
+ ["milk_early","유생산","비유초기(~100일) 평균유량","kg","-",null],["milk_late","유생산","비유말기(200일 초과) 평균유량","kg","-",null],
+ ["late_ratio","유생산","비유말기 두수 비율","pct","35% 이하",v=>v<=.35],["scc_ratio","유생산","체세포 200천 초과 비율","pct","15% 이하",v=>v<=.15],
+ ["mun_out_ratio","유생산","MUN 11~15 이탈 비율","pct","30% 이하",v=>v<=.3],["prot_low_ratio","유생산","유단백 3.2% 미만 비율","pct","10% 이하",v=>v<=.1],
+ ["fat_low_ratio","유생산","유지방 3.5% 미만 비율","pct","10% 이하",v=>v<=.1],["m305_avg","유생산","305일 유량 평균","kg0","-",null],
+ ["preg_ratio","번식","임신우 비율","pct","-",null],["bred_unconfirmed","번식","수정 후 임신 미확인","n","-",null],["open60","번식","분만 후 60일↑ 미수정","n","0두",v=>v===0],
+ ["days_open_avg","번식","평균 공태일수","d","130일 이하",v=>v<=130],["days_open_150_ratio","번식","공태 150일 초과 비율","pct","25% 이하",v=>v<=.25],
+ ["services_avg","번식","평균 수정횟수","x","2.5회 이하",v=>v<=2.5],["repeat_ratio","번식","반복수정우(4회↑) 비율","pct","15% 이하",v=>v<=.15],
+ ["first_service_avg","번식","평균 초종부일수","d","70일 이하",v=>v<=70],["ci_pred_avg","번식","예측 분만간격","mon","13.5개월 이하",v=>v<=13.5],
+ ["ci_prev_avg","번식","직전 분만간격 평균","d","400일 이하",v=>v<=400],["md_fcs_fls","대사","MILCO FCS/FLS 판정","n","-",null]];
+const IND_MAP=Object.fromEntries(IND.map(r=>[r[0],r]));
+function fv(k,v){if(v==null)return"–";const t=IND_MAP[k][3];return t==="n"?v+"두":t==="d"?fmt(v,1)+"일":t==="kg"?fmt(v,1)+"kg":t==="kg0"?fmt(v,0)+"kg":t==="pct"?fmt(v*100,1)+"%":t==="x"?fmt(v,2)+"회":t==="mon"?fmt(v,1)+"개월":String(v)}
+function fdl(k,v,p){if(v==null||p==null)return"";const t=IND_MAP[k][3],d=v-p;if(Math.abs(d)<1e-9)return"±0";const a=Math.abs(d);return(d>0?"+":"−")+(t==="pct"?fmt(a*100,1)+"%p":t==="n"?a+"두":t==="x"?fmt(a,2):t==="kg0"?fmt(a,0):fmt(a,1))}
+const LOWER=new Set(["dim_avg","late_ratio","scc_ratio","mun_out_ratio","prot_low_ratio","fat_low_ratio","open60","days_open_avg","days_open_150_ratio","services_avg","repeat_ratio","first_service_avg","ci_pred_avg","ci_prev_avg","md_fcs_fls","bred_unconfirmed"]);
+const HIGHER=new Set(["milk_avg","milk_early","milk_late","m305_avg","preg_ratio"]);
+function dTone(k,v,p){if(v==null||p==null||Math.abs(v-p)<1e-9)return"muted";const up=v>p;return LOWER.has(k)?(up?"bad":"good"):HIGHER.has(k)?(up?"good":"bad"):"muted"}
+
+function diagnoses(F){const i=F.ind,a=F.actions,nt=F.notable,L=F.lists,out=[],P=x=>fmt((x||0)*100,0)+"%",few=(xs,n=8)=>xs.slice(0,n).join(", ")+(xs.length>n?` 외 ${xs.length-n}두`:"");
+  if((i.days_open_avg||0)>130||(i.ci_pred_avg||0)>13.5)out.push({w:10,p:"번식 지연",e:`평균 공태 ${fmt(i.days_open_avg,0)}일, 예측 분만간격 ${fmt(i.ci_pred_avg,1)}개월, 공태 150일 초과 ${P(i.days_open_150_ratio)}.`,a:"발정 관찰 강화와 수정 후 28~35일 임신감정을 정례화하고, 장기 공태우는 번식 검진으로 계속 수정할지 결정합니다."});
+  if((i.repeat_ratio||0)>.15)out.push({w:9,p:"반복수정우 많음",e:`4회 이상 수정 ${nt.repeat_count}두 (수정 개체의 ${P(i.repeat_ratio)}), 평균 수정횟수 ${fmt(i.services_avg,2)}회.`,a:"자궁·난소 정밀검진, 정액·수정사·수정 시각 점검. 치료·호르몬은 수의사와 상의합니다."});
+  if(nt.bred_since_ai_28plus.length)out.push({w:8,p:"임신감정 지연",e:`수정 후 28일이 지났는데 임신 미확인 ${nt.bred_since_ai_28plus.length}두.`,a:"이번 주에 임신감정을 하고, 미임신우는 바로 재수정 계획을 세웁니다."});
+  if(i.open60>0)out.push({w:8,p:"분만 후 60일↑ 미수정",e:`${i.open60}두 (${few(a["3"])}).`,a:"번식 검진 후 발정 확인, 필요하면 수의사와 동기화 프로그램 상담."});
+  if(nt.early_fp_over.length)out.push({w:7,p:"비유초기 케토시스 위험",e:`분만 후 100일 이내 지방/단백비 1.5 초과 ${nt.early_fp_over.length}두 (${few(nt.early_fp_over)}).`,a:"BHB 간이검사, 분만 전후 에너지 보강은 수의·영양 상담 후 결정합니다."});
+  if((i.scc_ratio||0)>.15)out.push({w:7,p:"유방 건강",e:`체세포 200천 초과 ${P(i.scc_ratio)} (${L["13"].length}두), 300천 초과 ${L["14"].length}두.`,a:"CMT·배양검사, 감염우 마지막 착유, 건유 전 치료 대상 선별."});
+  if((i.mun_out_ratio||0)>.3)out.push({w:6,p:"단백·에너지 균형",e:`MUN 11~15 이탈 ${P(i.mun_out_ratio)}${nt.mun_over_15.length?`, 15 초과 ${nt.mun_over_15.length}두`:""}.`,a:"TMR 조단백·분해성 단백과 에너지 밀도를 다시 맞춥니다."});
+  if(nt.milk_drop_5kg.length)out.push({w:6,p:"유량 급감 개체",e:`전월 대비 5kg 이상 감소 ${nt.milk_drop_5kg.length}두 (${few(nt.milk_drop_5kg.map(x=>x.id),6)}).`,a:"유방염·제4위전위·파행 등 건강 이상부터 확인합니다."});
+  if((i.prot_low_ratio||0)>.1)out.push({w:5,p:"유단백 저하",e:`유단백 3.2% 미만 ${P(i.prot_low_ratio)} (${L["9"].length}두).`,a:"에너지(전분·발효성 탄수화물) 섭취와 건물섭취량을 확인합니다."});
+  if((i.fat_low_ratio||0)>.1)out.push({w:5,p:"유지방 저하",e:`유지방 3.5% 미만 ${P(i.fat_low_ratio)} (${L["10"].length}두).`,a:"조사료 입도·유효섬유, 반추 관찰, 완충제 검토."});
+  if((i.late_ratio||0)>.35)out.push({w:4,p:"비유말기 비중 높음",e:`비유 200일 초과 ${P(i.late_ratio)}, 말기 평균유량 ${fmt(i.milk_late,1)}kg.`,a:"번식 지연의 결과이므로 임신율 개선이 먼저입니다. 미임신 장기 개체는 방침을 정합니다."});
+  if(i.md_fcs_fls>=Math.max(3,i.herd*.15))out.push({w:4,p:"과비·지방간 위험",e:`MILCO FCS/FLS 판정 ${i.md_fcs_fls}두, 임신우 BCS 3.5 이상 ${nt.fcs_preg_bcs35}두.`,a:"비유말기·건유 전 에너지를 조절하고 건유우 전용 TMR을 씁니다."});
+  return out.sort((x,y)=>y.w-x.w);
+}
+
+/* ---------- MILCO state & rendering ---------- */
+let milcoDocs={},photoDocs={},selTest={},pendingMilco=null,assets=null,sample=null,sampleImg=false,mcolM=null,pcol=null,phFilter="전체",aiRunning=false,phRunning=0;
+const PH_TAGS=["발정 징후","자궁 분비물","분만·후산","초음파·임신감정","BCS·체형","유방·유두","발굽·보행","송아지","기타"];
+$("#ph_tag").innerHTML=PH_TAGS.map(t=>`<option>${t}</option>`).join("");
+function farmTests(f){f=(f||"").trim();return Object.entries(milcoDocs).filter(([,d])=>d.farm===f).map(([id,d])=>({id,...d})).sort((a,b)=>(b.testDate||"").localeCompare(a.testDate||""))}
+function curTest(farm){const f=(farm??cur.farm).trim(),ts=farmTests(f);if(!ts.length)return{ts};const t=ts.find(x=>x.id===selTest[f])||ts[0];return{ts,t,prev:ts[ts.indexOf(t)+1]||null}}
+const factsCache=new Map();
+function factsOf(t){const k=t.id+"|"+(t.uploadedAt||0)+"|"+t.baseDate;if(!factsCache.has(k))factsCache.set(k,milcoFacts(t.cows||[],t.baseDate));return factsCache.get(k)}
+function cowChips(ids,max=60){if(!ids||!ids.length)return`<span class="muted">해당 없음</span>`;return ids.slice(0,max).map(id=>`<button type="button" class="chip cowchip" data-cow="${esc(id)}">${esc(id)}</button>`).join("")+(ids.length>max?`<span class="muted">외 ${ids.length-max}두</span>`:"")}
+function judgePill(k,v){const r=IND_MAP[k][5];if(!r||v==null)return`<span class="pill n">–</span>`;return r(v)?`<span class="pill g">양호</span>`:`<span class="pill b">개선필요</span>`}
+const mmdd=s=>s?s.slice(2).replace(/-/g,"."):"–";
+
+function renderMilco(){renderMilcoBody();renderPhotos()}
+function renderMilcoBody(){
+  if(aiRunning)return;
+  const B=$("#milcoBody"),f=cur.farm.trim(),{ts,t,prev}=curTest();
+  $("#milcoBtn").classList.toggle("disabled",!db||readOnly);
+  $("#cowIds").innerHTML=t?(t.cows||[]).map(c=>`<option value="${esc(c.id)}"></option>`).join(""):"";
+  if(!f){B.innerHTML=`<div class="empty">점검표에 목장 이름을 넣거나 엑셀을 올리면 그 목장의 검정 기록이 여기에 쌓입니다.</div>`;return}
+  if(!t){B.innerHTML=`<div class="empty">${esc(f)}의 검정자료가 아직 없습니다.<br>위에서 MILCO 「개체분석(예정일)」 엑셀을 올리세요.</div>`;return}
+  const F=factsOf(t),PF=prev?factsOf(prev):null,i=F.ind,pi=PF?.ind,base=dnum(t.baseDate);
+  const tiles=["herd","milk_avg","dim_avg","scc_ratio","days_open_avg","ci_pred_avg"].map(k=>`<div class="tile"><span>${IND_MAP[k][2]}</span><b class="num">${fv(k,i[k])}</b>${pi?`<em style="color:var(--${dTone(k,i[k],pi[k])})">${fdl(k,i[k],pi[k])} <span style="color:var(--muted);font-weight:400">전 검정 대비</span></em>`:`<em class="muted">${IND_MAP[k][4]!=="-"?"목표 "+IND_MAP[k][4]:""}</em>`}</div>`).join("");
+  const dg=diagnoses(F);
+  const preg=(t.cows||[]).filter(c=>c.status==="임신"&&c.dry_date).sort((a,b)=>a.dry_date.localeCompare(b.dry_date));
+  const tasc=ts.slice().reverse(),tf=tasc.map(x=>factsOf(x).ind),lab=tasc.map(x=>mmdd(x.testDate));
+  let h=`<div class="card stack">
+    <div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap">
+      <label class="f" style="flex:1;min-width:200px">검정 회차 (${ts.length}회 쌓임)<select id="testSel">${ts.map(x=>`<option value="${esc(x.id)}"${x.id===t.id?" selected":""}>${esc(x.testDate)} 검정 · ${(x.cows||[]).length}두</option>`).join("")}</select></label>
+      <button class="btn sm danger" type="button" id="mDel">이 회차 삭제</button>
+    </div>
+    <div class="muted">${esc(t.source||"")} · 기준일 ${esc(t.baseDate)} · 기술분석표 ${t.hasTech?"있음":"<b style='color:var(--warn)'>없음</b>"} · TMR ${esc(t.meta?.tmr??"?")}kg / 농후 ${esc(t.meta?.conc??"?")}%${["0","0.0",null,undefined,""].includes(t.meta?.tmr)?" · <b style='color:var(--warn)'>급여량 미입력: ENG·DMI·CP 판정은 참고용</b>":""}</div>
+    <div class="tiles">${tiles}</div>
+    <div style="display:flex;gap:8px"><input class="search" id="cowQ" list="cowIds" placeholder="관리번호로 개체 찾기" inputmode="numeric" autocomplete="off" style="flex:1"><button class="btn" type="button" id="cowGo">보기</button></div>
+  </div>
+  <h2>핵심 진단</h2>
+  <div class="card">${dg.length?`<ul class="diag">${dg.slice(0,8).map(d=>`<li class="${d.w>=8?"hi":""}"><b>${esc(d.p)}</b><span>${esc(d.e)}</span><em>→ ${esc(d.a)}</em></li>`).join("")}</ul>`:`<span class="muted">기준을 벗어난 지표가 없습니다.</span>`}
+    <div class="muted" style="margin-top:10px">목표값은 일반 권장 수준입니다. 치료·호르몬은 수의사와 상의하세요.</div></div>
+  <h2>번식 조치 대상</h2>
+  <div class="card acts">${ACTION_CATS.map(([k,pr,lab,act])=>{const v=F.actions[k];if(!v.length)return"";return`<div class="act"><div class="act-h"><span class="pill ${pr==="상"?"b":pr==="중"?"w":"n"}">${pr}</span><b>${lab}</b><span class="muted">${v.length}두</span></div><div class="muted">${act}</div><div class="chips">${cowChips(v)}</div></div>`}).join("")||`<span class="muted">조치 대상 개체가 없습니다.</span>`}</div>
+  <h2>건유·분만 예정 (임신우 ${preg.length}두)</h2>
+  <div class="card">${preg.length?`<div class="tblwrap"><table class="t"><thead><tr><th>이표</th><th>산차</th><th>유량</th><th>체세포</th><th>BCS</th><th>건유예정</th><th>분만예정</th><th>건유까지</th><th>상태</th></tr></thead><tbody>${preg.slice(0,40).map(c=>{const l=dnum(c.dry_date)-base,[cl,ct]=l<0?["b","건유 지연"]:l<=14?["w","2주 내 건유"]:["n","대기"];
+     return`<tr><td><button type="button" class="chip cowchip" data-cow="${esc(c.id)}">${esc(c.id)}</button></td><td>${c.parity??"–"}</td><td>${fmt(c.milk)}</td><td>${fmt(c.scc,0)}</td><td>${c.bcs??"–"}</td><td>${esc(c.dry_date)}</td><td>${esc(c.due_date||"–")}</td><td>${l}일</td><td><span class="pill ${cl}">${ct}</span></td></tr>`}).join("")}</tbody></table></div>`:`<span class="muted">건유예정일이 있는 임신우가 없습니다.</span>`}</div>
+  <h2>지표 (${esc(t.testDate)} 검정)</h2>
+  <div class="card"><div class="tblwrap"><table class="t"><thead><tr><th>지표</th><th>현황</th><th>목표</th><th>판정</th>${pi?"<th>전 검정</th>":""}</tr></thead><tbody>${IND.map(([k,g,lab,,tg])=>`<tr><td style="font-family:var(--f-body)"><span class="muted" style="font-size:11.5px">${g}</span> ${lab}</td><td><b>${fv(k,i[k])}</b></td><td style="font-family:var(--f-body);color:var(--muted)">${tg}</td><td>${judgePill(k,i[k])}</td>${pi?`<td style="color:var(--${dTone(k,i[k],pi[k])})">${fdl(k,i[k],pi[k])||"–"}</td>`:""}</tr>`).join("")}</tbody></table></div>
+    <div class="muted" style="margin-top:8px">번식상태: 분만 ${F.status["분만"]} · 수정 ${F.status["수정"]} · 임신 ${F.status["임신"]}두${t.hasTech?"":" · 기술분석표가 없어 수정횟수·초종부·305일 유량 지표가 비어 있습니다."}</div></div>
+  <h2>유생산 점검 대상 개체</h2>
+  <div class="card acts">${CHECK_LISTS.map(([k,lab])=>{const v=F.lists[k]||[];if(!v.length)return"";return`<div class="act"><div class="act-h"><b>${lab}</b><span class="muted">${v.length}두</span></div><div class="chips">${cowChips(v,40)}</div></div>`}).join("")}
+    ${(()=>{const nt=F.notable,se=Object.entries(nt.semen_usage);let s="";if(nt.milk_drop_5kg.length)s+=`<div class="act"><div class="act-h"><b>전월 대비 유량 5kg↑ 급감</b><span class="muted">${nt.milk_drop_5kg.length}두</span></div><div class="chips">${cowChips(nt.milk_drop_5kg.map(x=>x.id))}</div></div>`;
+      if(nt.primiparous_305_avg&&nt.multiparous_305_avg)s+=`<div class="act"><b>305일 유량 초산 ${fmt(nt.primiparous_305_avg,0)}kg / 경산 ${fmt(nt.multiparous_305_avg,0)}kg (${fmt(nt.primiparous_305_avg/nt.multiparous_305_avg*100,0)}%, 목표 80% 이상)</b></div>`;
+      if(se.length)s+=`<div class="act"><b>정액 사용</b><span class="muted">${se.slice(0,8).map(([k,v])=>`${esc(k)} ${v}두`).join(" · ")}</span></div>`;return s})()}</div>
+  ${aiCardHtml(t)}
+  <h2>검정 누적 추이 (${ts.length}회)</h2>
+  <div class="card stack">${ts.length<2?`<div class="muted">검정자료가 2회 이상 쌓이면 추세 그래프가 그려집니다. 매달 자료를 올리세요.</div>`:
+    lineChart(lab,[{n:"평균 유량 kg",c:"accent",v:tf.map(x=>x.milk_avg)}],{label:"평균 유량 추세",dec:1})+
+    lineChart(lab,[{n:"체세포 200천↑ %",c:"warn",v:tf.map(x=>x.scc_ratio==null?null:x.scc_ratio*100)},{n:"MUN 이탈 %",c:"accent2",v:tf.map(x=>x.mun_out_ratio==null?null:x.mun_out_ratio*100)}],{label:"체세포·MUN 추세",dec:0,refs:[{v:15,t:"체세포 목표 15%",c:"good"}]})+
+    lineChart(lab,[{n:"평균 공태일",c:"bad",v:tf.map(x=>x.days_open_avg)}],{label:"공태일 추세",dec:0,refs:[{v:130,t:"목표 130일",c:"good"}]})}
+    <div class="tblwrap"><table class="t"><thead><tr><th>검정일</th><th>두수</th><th>유량</th><th>비유일</th><th>체세포↑</th><th>MUN이탈</th><th>공태</th><th>수정횟수</th><th>분만간격</th></tr></thead><tbody>${ts.map(x=>{const v=factsOf(x).ind;return`<tr class="${x.id===t.id?"now":""}"><td>${esc(x.testDate)}</td><td>${v.herd}</td><td>${fmt(v.milk_avg)}</td><td>${fmt(v.dim_avg,0)}</td><td>${v.scc_ratio==null?"–":fmt(v.scc_ratio*100,0)+"%"}</td><td>${v.mun_out_ratio==null?"–":fmt(v.mun_out_ratio*100,0)+"%"}</td><td>${fmt(v.days_open_avg,0)}</td><td>${fmt(v.services_avg,2)}</td><td>${fmt(v.ci_pred_avg,1)}</td></tr>`}).join("")}</tbody></table></div></div>`;
+  B.innerHTML=h;
+}
+function aiCardHtml(t){const saved=t.ai?.text;if(readOnly&&!saved)return"";
+  return`<h2>Claude 컨설팅 해석</h2><div class="card stack"><div class="muted">① <b>질문 복사</b>를 누르면 검정 결과·현장점검 내용이 담긴 질문이 복사되고 Claude가 열립니다. ② Claude에 붙여넣어 답을 받습니다. ③ 답을 복사해 <b>해석 저장</b>에 붙여넣으면 이 검정 회차에 같이 보관됩니다.</div>
+    <div class="rec-act">${readOnly?"":`<button class="btn primary" type="button" id="aiBtn">질문 복사 · Claude 열기</button><button class="btn" type="button" id="aiPaste">${saved?"해석 바꾸기":"해석 저장"}</button>`}</div>
+    <pre class="out" id="aiOut"${saved?"":" hidden"}>${esc(saved||"")}</pre><div class="rec-act"><span class="muted" id="aiMeta" style="flex:1">${saved?`${new Date(t.ai.at).toLocaleDateString("ko-KR")}에 저장한 해석`:""}</span>${saved?`<button class="btn sm" type="button" id="aiCopy">글 복사</button>`:""}</div></div>`}
+function copyText(txt,okMsg){return navigator.clipboard.writeText(txt).then(()=>{toast(okMsg);return true},()=>{openOv(`<h3>아래 글을 길게 눌러 복사하세요</h3><textarea class="code" style="min-height:260px" readonly>${esc(txt)}</textarea>`);return false})}
+function pasteBox(title,initial,onSave){openOv(`<h3>${esc(title)}</h3><div class="muted">Claude의 답을 복사해 아래에 붙여넣고 저장하세요.</div><textarea id="pasteTa" style="min-height:280px">${esc(initial||"")}</textarea><div class="rec-act"><button class="btn primary" type="button" id="pasteSave">저장</button></div>`);
+  $("#pasteSave").onclick=async()=>{const v=$("#pasteTa").value.trim();if(!v){toast("붙여넣은 글이 없습니다");return}try{await onSave(v);closeOv();toast("저장했습니다")}catch(e){toast("저장하지 못했습니다: "+errText(e))}}}
+
+function sampleErr(e){return{not_granted:"Claude 사용을 허용하지 않아 해석할 수 없습니다.",sampling_disabled:"이 계정에서는 Claude를 쓸 수 없습니다.",rate_limited:"사용량 한도에 걸렸습니다. 잠시 뒤 다시 눌러 주세요.",refused:"Claude가 이 요청에 답하지 않았습니다.",image_rejected:"사진을 읽지 못했습니다. 다른 사진으로 해 보세요.",images_unavailable:"이 화면에서는 사진을 Claude에게 보낼 수 없습니다.",cancelled:"멈췄습니다.",session_expired:"다시 로그인해 주세요."}[e?.code]||"해석을 받지 못했습니다. 다시 눌러 주세요."}
+function latestInspection(farm){const f=farm.trim();if(cur.farm.trim()===f&&(Object.keys(cur.checks).length||cur.prod.milk))return cur;const r=records.filter(x=>x.data.farm.trim()===f).sort((a,b)=>(b.data.date||"").localeCompare(a.data.date||""))[0];return r?r.data:null}
+function milcoPrompt(t,F,PF){const i=F.ind,nt=F.notable,L=[];
+  L.push(`당신은 젖소 목장 사양·번식 컨설턴트입니다. 아래는 ${t.farm}의 MILCO 개체분석(예정일) 검정 결과(검정일 ${t.testDate}, 기준일 ${t.baseDate}, 착유우 ${i.herd}두)에서 계산한 지표입니다.`);
+  L.push("",`[핵심 지표] 현황 / 목표${PF?" / 전 검정":""}`);IND.forEach(([k,g,lab,,tg])=>L.push(`- ${g} ${lab}: ${fv(k,i[k])} / ${tg}${PF?` / ${fv(k,PF.ind[k])}`:""}`));
+  L.push("",`[번식상태] 분만 ${F.status["분만"]} · 수정 ${F.status["수정"]} · 임신 ${F.status["임신"]}두`,"","[번식조치 대상]");
+  ACTION_CATS.forEach(([k,pr,lab])=>{const v=F.actions[k];if(v.length)L.push(`- ${lab} (우선순위 ${pr}): ${v.length}두 — ${v.slice(0,25).join(", ")}`)});
+  L.push("","[유생산 점검 대상]");CHECK_LISTS.forEach(([k,lab])=>{const v=F.lists[k]||[];if(v.length)L.push(`- ${lab}: ${v.length}두 — ${v.slice(0,20).join(", ")}`)});
+  L.push("","[특이사항]");
+  if(nt.milk_drop_5kg.length)L.push(`- 전월 대비 5kg↑ 급감: ${nt.milk_drop_5kg.map(x=>`${x.id}(비유 ${x.dim}일, ${x.milk}kg, ${x.diff})`).join(", ")}`);
+  if(nt.bred_since_ai_28plus.length)L.push(`- 수정 후 28일↑ 임신 미확인: ${nt.bred_since_ai_28plus.map(x=>`${x.id}(${x.days}일)`).join(", ")}`);
+  if(nt.late_open_bred.length)L.push(`- 비유 200일↑ 수정 중: ${nt.late_open_bred.map(x=>`${x.id}(비유 ${x.dim}일, 수정 ${x.services??"?"}회)`).join(", ")}`);
+  if(nt.early_fp_over.length)L.push(`- 비유초기 지방/단백비 1.5 초과: ${nt.early_fp_over.join(", ")}`);
+  if(nt.mun_over_15.length)L.push(`- MUN 15 초과: ${nt.mun_over_15.length}두`);
+  L.push(`- 임신우 BCS 3.5 이상: ${nt.fcs_preg_bcs35}두`);
+  const se=Object.entries(nt.semen_usage);if(se.length)L.push(`- 정액 사용: ${se.slice(0,6).map(([k,v])=>`${k} ${v}두`).join(", ")}`);
+  if(nt.primiparous_305_avg&&nt.multiparous_305_avg)L.push(`- 305일 유량 초산 ${fmt(nt.primiparous_305_avg,0)}kg / 경산 ${fmt(nt.multiparous_305_avg,0)}kg`);
+  L.push(`- TMR 급여량(자료상) ${t.meta?.tmr??"?"}kg, 농후사료 ${t.meta?.conc??"?"}%`+(["0","0.0",null,undefined,""].includes(t.meta?.tmr)?" — 입력 안 됨, 사료 판정(ENG·DMI·CP)은 참고용":""));
+  if(!t.hasTech)L.push("- 기술분석표 없음: 수정횟수·초종부·305일 유량이 비어 있음");
+  const ins=latestInspection(t.farm);
+  if(ins){L.push("",`[현장점검 ${ins.date}] 종합 ${total(ins)??"-"}점`);issuesOf(ins).forEach(([s,cn,tt,m])=>L.push(`- [${ST[s]}] ${cn} > ${tt}${m?": "+m:""}`));const pc=perCow(ins);if(pc!=null)L.push(`- 납유량 ${ins.prod.milk}kg, 착유우 두당 ${fmt(pc)}kg`)}
+  const phs=Object.values(photoDocs).filter(p=>p.farm===t.farm&&p.ai).slice(0,6);
+  if(phs.length){L.push("","[사진 판독 메모]");phs.forEach(p=>L.push(`- ${p.date} ${p.tag}${p.cow?" "+p.cow+"번":""}: ${String(p.ai).replace(/\s+/g," ").slice(0,200)}`))}
+  L.push("","위 자료의 숫자와 개체번호만 근거로 목장주에게 설명할 컨설팅 해석을 한국어로 쓰세요. 형식:",
+    "■ 핵심 진단 — 중요도 순 4~6개. 각 항목: 문제 / 근거(수치·이표) / 우선 조치",
+    "■ 번식 개선 — 이번 주에 할 일, 이번 달에 할 일 (개체번호 포함)",
+    "■ 유생산·사양 개선 — 3~4개",
+    "■ 다음 방문 때 확인할 것 — 3~5개",
+    "규칙: 숫자를 되풀이하지 말고 왜 그런지, 무엇과 연결되는지 설명합니다. 자료에 없는 개체번호는 쓰지 않습니다. 치료·호르몬은 '수의사와 상의' 표현을 씁니다. 목표값은 일반 권장 수준임을 밝힙니다. 마크다운 기호(#, **, 표) 없이 ■와 - 만 씁니다.");
+  return L.join("\n");
+}
+let aiCtl=null;
+const CLAUDE_URL="https://claude.ai/new";
+async function runAI(){const{t,prev}=curTest();if(!t)return;const F=factsOf(t),PF=prev?factsOf(prev):null;
+  const w=window.open(CLAUDE_URL,"_blank");await copyText(milcoPrompt(t,F,PF),"질문을 복사했습니다. Claude 입력창에 붙여넣으세요");if(!w)toast("질문을 복사했습니다. claude.ai를 열어 붙여넣으세요")}
+function pasteAI(){const{t}=curTest();if(!t)return;pasteBox(`${t.testDate} 검정 해석 저장`,t.ai?.text,async v=>{await mcolM.doc(t.id).update({ai:{text:v,at:Date.now()}})})}
+
+/* ---------- upload ---------- */
+$("#milcoFile").addEventListener("change",async e=>{const file=e.target.files[0];e.target.value="";if(!file)return;const P=$("#milcoPreview");
+  if(typeof XLSX==="undefined"){P.innerHTML=`<div class="notice">엑셀 읽기 도구를 불러오지 못했습니다. 인터넷 연결을 확인하고 새로고침하세요.</div>`;return}
+  P.innerHTML=`<div class="muted">읽는 중…</div>`;
+  try{const p=parseMilco(new Uint8Array(await file.arrayBuffer()),file.name);if(!p.cows.length)throw new Error("'이표' 아래에서 개체 행을 찾지 못했습니다.");
+    p.testDate=p.meta.testDate||p.printDate||today();p.baseDate=p.printDate||p.testDate;pendingMilco=p;renderPreview()}
+  catch(err){pendingMilco=null;P.innerHTML=`<div class="notice">${esc(err.message||"파일을 읽지 못했습니다.")}</div>`}});
+function renderPreview(){const p=pendingMilco,P=$("#milcoPreview");if(!p){P.innerHTML="";return}
+  const farm=cur.farm.trim()||p.farm;
+  P.innerHTML=`<div class="prev stack"><div class="grid"><label class="f">저장할 목장<input id="mp_farm" value="${esc(farm)}" list="farmNames" autocomplete="off"></label><label class="f">검정일<input id="mp_test" type="date" value="${esc(p.testDate)}"></label><label class="f">기준일 (출력일)<input id="mp_base" type="date" value="${esc(p.baseDate)}"></label></div>
+    <div class="muted">${esc(p.source)} · <b>${p.cows.length}두</b> · 기술분석표 ${p.hasTech?"있음":"<b style='color:var(--warn)'>없음 (수정횟수·초종부·305일 유량이 비어요)</b>"} · TMR ${esc(p.meta.tmr??"?")}kg</div>
+    <div id="mp_warn" class="stack"></div><div class="rec-act"><button class="btn primary" type="button" id="mp_save">이 목장 기록으로 저장</button><button class="btn" type="button" id="mp_cancel">취소</button></div></div>`;
+  const warn=()=>{const f=$("#mp_farm").value.trim(),w=[];if(p.farm&&f!==p.farm)w.push(`파일 이름의 목장은 '${p.farm}'입니다. 맞는지 확인하세요.`);
+    if(cur.farm.trim()&&f&&f!==cur.farm.trim())w.push(`저장하면 화면이 '${f}'의 새 점검으로 바뀝니다. 지금 점검은 저장되어 있습니다.`);
+    if(farmTests(f).some(t=>t.testDate===$("#mp_test").value))w.push("같은 검정일 자료가 이미 있어 새 파일로 바꿉니다.");
+    $("#mp_warn").innerHTML=w.map(x=>`<div class="notice">${esc(x)}</div>`).join("")};
+  warn();$("#mp_farm").oninput=warn;$("#mp_test").oninput=warn;$("#mp_cancel").onclick=()=>{pendingMilco=null;renderPreview()};$("#mp_save").onclick=saveMilco}
+async function saveMilco(){const p=pendingMilco,f=$("#mp_farm").value.trim();if(!f){toast("목장 이름을 넣으세요");return}if(!db||readOnly){toast("저장 권한이 없습니다");return}
+  const testDate=$("#mp_test").value||p.testDate,baseDate=$("#mp_base").value||p.baseDate;
+  const body={farm:f,testDate,baseDate,printDate:p.printDate,source:p.source,hasTech:p.hasTech,meta:p.meta,cows:p.cows,uploadedAt:Date.now()};
+  if(JSON.stringify(body).length>250000){toast("개체 수가 너무 많아 한 번에 저장할 수 없습니다");return}
+  const ex=farmTests(f).find(t=>t.testDate===testDate),btn=$("#mp_save");btn.disabled=true;
+  try{const id=ex?ex.id:mcolM.doc().id;await mcolM.doc(id).set(body);milcoDocs={...milcoDocs,[id]:body};selTest[f]=id;pendingMilco=null;renderPreview();
+    if(!cur.farm.trim()){cur.farm=f;$("#farm").value=f;paintHeader()}
+    else if(cur.farm.trim()!==f){await flushAll();const n=blank();n.farm=f;cur=n;curId=null;fillForm()}
+    if(!cur.herd.milking){cur.herd.milking=String(body.cows.length);$("#h_milking").value=cur.herd.milking;$("#p_cows").value=cur.herd.milking}
+    changed();renderMilco();toast(`${f} ${testDate} 검정자료 ${body.cows.length}두를 저장했습니다`)}
+  catch(e){toast("저장하지 못했습니다: "+errText(e))}finally{btn.disabled=false}}
+
+/* ---------- cow detail ---------- */
+function openOv(html){$("#ovIn").innerHTML=`<div style="display:flex;justify-content:flex-end"><button class="btn sm" type="button" data-ovclose>닫기</button></div>`+html;$("#ov").hidden=false;document.body.style.overflow="hidden"}
+function closeOv(){$("#ov").hidden=true;$("#ovIn").innerHTML="";document.body.style.overflow=""}
+function openCow(id){const f=cur.farm.trim(),ts=farmTests(f),hist=ts.map(t=>({t,c:(t.cows||[]).find(c=>c.id===id)})).filter(x=>x.c);
+  const phs=Object.entries(photoDocs).filter(([,p])=>p.farm===f&&p.cow===id);
+  if(!hist.length&&!phs.length){toast(id+"번 개체가 검정자료에 없습니다");return}
+  let h=`<h3>${esc(id)}번 개체 <span class="muted" style="font-weight:500">${esc(f)}</span></h3>`;
+  if(hist.length){const{t,c}=hist[0],F=factsOf(t),cat=ACTION_CATS.find(([k])=>F.actions[k].includes(id)),lists=CHECK_LISTS.filter(([k])=>(F.lists[k]||[]).includes(id)).map(x=>x[1]),sa=F.since(c),fp=F.fp(c);
+    const fl=[["산차",c.parity],["비유일",c.dim],["유량 kg",c.milk],["전월 대비",c.milk_diff],["체세포 천",c.scc],["유지방 %",c.fat],["유단백 %",c.prot],["지방/단백비",fp],["MUN",c.mun],["BCS",c.bcs],["번식상태",c.status],["최종수정일",c.last_ai?`${c.last_ai} (${sa}일 전)`:null],["수정횟수",c.services],["공태일수",c.open_days],["초종부일수",c.first_service],["예측 분만간격",c.ci_pred],["직전 분만간격",c.prev_ci],["305일 유량",c.m305],["최고유량",c.peak],["건유예정일",c.dry_date],["분만예정일",c.due_date],["정액",c.semen],["CP 판정",c.cp],["M.D 판정",c.md],["관리포인트",c.point]];
+    h+=`<div class="muted">${esc(t.testDate)} 검정 기준</div>${cat?`<div><span class="pill ${cat[1]==="상"?"b":cat[1]==="중"?"w":"n"}">${cat[1]}</span> <b>${cat[2]}</b><div class="muted">${cat[3]}</div></div>`:""}
+    ${lists.length?`<div class="chips">${lists.map(x=>`<span class="pill w">${esc(x)}</span>`).join("")}</div>`:""}
+    <div class="fields">${fl.map(([k,v])=>`<div><span>${k}</span><b>${v==null||v===""?"–":esc(v)}</b></div>`).join("")}</div>`;
+    if(hist.length>1)h+=`<h3 style="font-size:14px">검정 이력</h3><div class="tblwrap"><table class="t"><thead><tr><th>검정일</th><th>비유일</th><th>유량</th><th>체세포</th><th>지방</th><th>단백</th><th>MUN</th><th>상태</th><th>공태</th></tr></thead><tbody>${hist.map(({t,c})=>`<tr><td>${esc(t.testDate)}</td><td>${c.dim??"–"}</td><td>${fmt(c.milk)}</td><td>${fmt(c.scc,0)}</td><td>${fmt(c.fat,2)}</td><td>${fmt(c.prot,2)}</td><td>${fmt(c.mun)}</td><td style="font-family:var(--f-body)">${esc(c.status||"–")}</td><td>${c.open_days??"–"}</td></tr>`).join("")}</tbody></table></div>`;
+    h+=`<div class="rec-act"><button class="btn primary" type="button" data-obs="${esc(id)}" data-bcs="${c.bcs??""}">개체관찰에 추가</button><button class="btn" type="button" data-phcow="${esc(id)}">이 개체 사진 올리기</button></div>`}
+  if(phs.length)h+=`<h3 style="font-size:14px">사진 ${phs.length}장</h3><div class="phgrid">${phs.map(([pid,p])=>photoCard(pid,p,false)).join("")}</div>`;
+  openOv(h)}
+$("#ov").addEventListener("click",e=>{if(e.target.id==="ov"||e.target.closest("[data-ovclose]")){closeOv();return}
+  const ob=e.target.closest("[data-obs]");if(ob){const id=ob.dataset.obs,b=parseFloat(ob.dataset.bcs);if(cur.cows.some(c=>c.id===id)){toast(id+"번은 이미 개체관찰에 있습니다");return}
+    const bo=isNaN(b)?"":(BCS.find(o=>o&&Math.abs(parseFloat(o)-b)<.01)||"");cur.cows.unshift({k:uid(),id,bcs:bo,loco:"",hyg:"",rumen:"",flags:[],memo:""});renderCows();changed();closeOv();tab("cows");toast(id+"번을 개체관찰에 넣었습니다");return}
+  const pc=e.target.closest("[data-phcow]");if(pc){$("#ph_cow").value=pc.dataset.phcow;closeOv();$("#photoCard").scrollIntoView({block:"start"});return}
+  photoClick(e)});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("#ov").hidden)closeOv()});
+
+$("#milcoBody").addEventListener("click",async e=>{const cb=e.target.closest("[data-cow]");if(cb){openCow(cb.dataset.cow);return}
+  if(e.target.id==="cowGo"){const q=$("#cowQ").value.trim();if(q)openCow(q);return}
+  if(e.target.id==="aiBtn"){runAI();return}if(e.target.id==="aiPaste"){pasteAI();return}
+  if(e.target.id==="aiCopy"){const txt=$("#aiOut").textContent;navigator.clipboard.writeText(txt).then(()=>toast("복사했습니다"),()=>{const r=document.createRange();r.selectNodeContents($("#aiOut"));const s=getSelection();s.removeAllRanges();s.addRange(r);toast("글을 선택했습니다. 길게 눌러 복사하세요")});return}
+  if(e.target.id==="mDel"){const d=e.target;if(!d.classList.contains("armed")){d.classList.add("armed");d.textContent="정말 삭제";setTimeout(()=>{d.classList.remove("armed");d.textContent="이 회차 삭제"},3000);return}
+    const{t}=curTest();if(!t)return;try{await mcolM.doc(t.id).delete();const m={...milcoDocs};delete m[t.id];milcoDocs=m;delete selTest[cur.farm.trim()];renderMilcoBody();toast(t.testDate+" 검정자료를 삭제했습니다")}catch(err){toast("삭제하지 못했습니다")}}});
+$("#milcoBody").addEventListener("change",e=>{if(e.target.id==="testSel"){selTest[cur.farm.trim()]=e.target.value;renderMilcoBody()}});
+$("#milcoBody").addEventListener("keydown",e=>{if(e.target.id==="cowQ"&&e.key==="Enter"){const q=e.target.value.trim();if(q)openCow(q)}});
+
+/* ---------- photos ---------- */
+const okAsset=a=>/^[0-9a-f]{32}$/i.test(String(a||""));
+/* photo bytes live in the "blobs" collection (one small JPEG per doc) and load on demand */
+const blobCache={},blobWait={};
+function blobUrl(id){if(blobCache[id])return Promise.resolve(blobCache[id]);if(blobWait[id])return blobWait[id];
+  blobWait[id]=assets.get(id).then(u=>{blobCache[id]=u;delete blobWait[id];return u},e=>{delete blobWait[id];throw e});return blobWait[id]}
+function hydrate(root=document){if(!assets)return;root.querySelectorAll("img[data-blob]:not([src])").forEach(img=>{const id=img.dataset.blob;if(!okAsset(id))return;
+  blobUrl(id).then(u=>{img.src=u},()=>{img.alt="사진을 불러오지 못했습니다"})})}
+new MutationObserver(()=>hydrate()).observe(document.body,{childList:true,subtree:true});
+function photoCard(id,p,withCow=true){return`<div class="ph" data-ph="${esc(id)}">${okAsset(p.asset)?`<img data-blob="${p.asset}" alt="${esc(p.tag)} ${esc(p.cow||"")}" data-zoom>`:`<div style="aspect-ratio:4/3;background:var(--sunk)"></div>`}
+  <div class="ph-b"><div class="chips"><span class="pill n">${esc(p.tag||"기타")}</span>${p.cow&&withCow?`<button type="button" class="chip cowchip" data-cow="${esc(p.cow)}">${esc(p.cow)}</button>`:""}</div>
+  <span class="muted num">${esc(p.date||"")}</span>${p.note?`<span>${esc(p.note)}</span>`:""}
+  ${p.ai?`<details><summary>Claude 판독</summary><div class="ai-t">${esc(p.ai)}</div></details>`:""}
+  <div class="rec-act">${!readOnly&&assets?`<button class="btn sm" type="button" data-phai>판독 질문</button><button class="btn sm" type="button" data-phpaste>${p.ai?"판독 수정":"판독 저장"}</button><button class="btn sm danger" type="button" data-phdel>삭제</button>`:""}</div></div></div>`}
+function renderPhotos(){if(phRunning)return;const f=cur.farm.trim(),G=$("#phGrid"),N=$("#phNote");
+  if(!$("#ph_date").value)$("#ph_date").value=cur.date||today();
+  const can=!!(assets&&!readOnly&&f&&db);$("#phBtn").classList.toggle("disabled",!can);
+  N.hidden=can;N.textContent=!f?"점검표에 목장 이름을 먼저 넣으세요.":!db?"저장소에 연결되지 않아 사진을 올릴 수 없습니다.":"보기 전용 권한이라 사진을 올릴 수 없습니다.";
+  const list=Object.entries(photoDocs).filter(([,p])=>p.farm===f).sort((a,b)=>(b[1].date||"").localeCompare(a[1].date||"")||(b[1].createdAt||0)-(a[1].createdAt||0));
+  const tags=[...new Set(list.map(([,p])=>p.tag))];if(phFilter!=="전체"&&!tags.includes(phFilter))phFilter="전체";
+  $("#phFilter").innerHTML=list.length?["전체",...tags].map(t=>`<button type="button" class="chip${t===phFilter?" on":""}" data-phf="${esc(t)}">${esc(t)}${t==="전체"?` ${list.length}`:` ${list.filter(([,p])=>p.tag===t).length}`}</button>`).join(""):"";
+  const show=list.filter(([,p])=>phFilter==="전체"||p.tag===phFilter);
+  G.innerHTML=show.length?show.map(([id,p])=>photoCard(id,p)).join(""):`<div class="empty" style="grid-column:1/-1">${f?esc(f)+"의 사진이 아직 없습니다.":"목장을 정하면 사진이 여기에 모입니다."}</div>`}
+async function shrink(file,max=1280){for(const [m,q] of [[max,.72],[1024,.65],[800,.6]]){const b=await shrinkOnce(file,m,q);if(b.size<700000)return b}throw{code:"too_large"}}
+async function shrinkOnce(file,max,quality){const url=URL.createObjectURL(file);try{const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>rej({code:"decode"});i.src=url});
+  const s=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight)),c=document.createElement("canvas");c.width=Math.round(img.naturalWidth*s);c.height=Math.round(img.naturalHeight*s);c.getContext("2d").drawImage(img,0,0,c.width,c.height);
+  return await new Promise((res,rej)=>c.toBlob(b=>b?res(b):rej({code:"decode"}),"image/jpeg",quality))}finally{URL.revokeObjectURL(url)}}
+function photoErr(e){return{decode:"사진을 읽지 못했습니다. HEIC 사진은 JPEG로 바꿔 올리세요.",too_large:"사진이 너무 큽니다.",unsupported_type:"이 형식의 사진은 올릴 수 없습니다.",quota_or_state:"사진 저장 공간이 찼습니다. 안 쓰는 사진을 지워 주세요.","resource-exhausted":"오늘 무료 사용량을 넘었습니다. 내일 다시 올려 주세요.",rate_limited:"너무 자주 올렸습니다. 잠시 뒤 다시 하세요.",not_granted:"사진을 올릴 권한이 없습니다.","permission-denied":"사진을 올릴 권한이 없습니다."}[e?.code]||"사진을 저장하지 못했습니다."}
+$("#ph_file").addEventListener("change",async e=>{const files=[...e.target.files];e.target.value="";const f=cur.farm.trim();if(!files.length)return;
+  if(!f){toast("목장 이름을 먼저 넣으세요");return}if(!assets||readOnly){toast("사진을 올릴 권한이 없습니다");return}
+  let ok=0;for(const [n,file] of files.entries()){setStatus("",`사진 올리는 중 ${n+1}/${files.length}`);
+    try{const blob=await shrink(file),r=await assets.upload(blob,{farm:f});
+      await pcol.add({farm:f,date:$("#ph_date").value||cur.date,cow:$("#ph_cow").value.trim(),tag:$("#ph_tag").value,note:$("#ph_note").value.trim(),asset:r.id,createdAt:Date.now()});ok++}
+    catch(err){toast(photoErr(err));break}}
+  setStatus(ok?"ok":"err",ok?`사진 ${ok}장 저장됨`:"사진 저장 실패");if(ok){$("#ph_note").value="";toast(`사진 ${ok}장을 저장했습니다`)}});
+$("#phFilter").addEventListener("click",e=>{const b=e.target.closest("[data-phf]");if(b){phFilter=b.dataset.phf;renderPhotos()}});
+function photoPrompt(p){const tt=curTest(p.farm).t,c=tt?(tt.cows||[]).find(x=>x.id===p.cow):null;
+    const cl=c?`${tt.testDate} 검정: ${c.parity??"?"}산, 비유 ${c.dim??"?"}일, 유량 ${c.milk??"?"}kg, 체세포 ${c.scc??"?"}천, 번식상태 ${c.status||"?"}${c.last_ai?` (최종수정 ${c.last_ai})`:""}, BCS ${c.bcs??"?"}, 공태 ${c.open_days??"?"}일, 수정 ${c.services??"?"}회`:"";
+    const prompt=`젖소 목장 번식 컨설팅 현장 사진입니다.\n분류: ${p.tag}\n${p.cow?`개체 관리번호: ${p.cow}\n`:""}${cl?`최근 검정 기록: ${cl}\n`:""}${p.note?`현장 메모: ${p.note}\n`:""}\n사진에서 실제로 보이는 것만 근거로 한국어로 짧게 답하세요.\n1) 관찰 소견 (2~4줄)\n2) 의심되는 상태와 그 이유\n3) 현장에서 바로 확인하거나 조치할 것 (2~3개)\n마지막 줄에 확진과 치료는 수의사 진찰이 필요하다는 안내를 한 줄로 씁니다.\n사진으로 판단할 수 없으면 그렇다고 말하고 어떤 사진이 더 필요한지 적습니다. 마크다운 기호 없이 씁니다.`;
+  return prompt}
+async function photoAI(id){const p=photoDocs[id];if(!p)return;
+  openOv(`<h3>사진 판독 질문</h3><div class="muted">① <b>사진 내려받기</b>로 사진을 기기에 저장합니다. ② <b>질문 복사 · Claude 열기</b>를 누르고, Claude 입력창에 질문을 붙여넣은 뒤 저장한 사진을 첨부해 보냅니다. ③ 받은 답은 사진 카드의 <b>판독 저장</b>에 붙여넣습니다.</div>
+    <img class="full" data-blob="${esc(p.asset)}" alt="${esc(p.tag)}"><div class="rec-act"><a class="btn" id="phDl" download="${esc((p.farm||"")+"_"+(p.date||"")+"_"+(p.cow||p.tag||"사진"))}.jpg">사진 내려받기</a><button class="btn primary" type="button" id="phQ">질문 복사 · Claude 열기</button></div>`);
+  blobUrl(p.asset).then(u=>{const a=$("#phDl");if(a)a.href=u}).catch(()=>{});
+  $("#phQ").onclick=async()=>{window.open(CLAUDE_URL,"_blank");await copyText(photoPrompt(p),"질문을 복사했습니다. Claude에 붙여넣고 사진을 첨부하세요")}}
+async function photoClick(e){const card=e.target.closest("[data-ph]");if(!card)return false;const id=card.dataset.ph,p=photoDocs[id];
+  if(e.target.closest("[data-cow]")){openCow(e.target.closest("[data-cow]").dataset.cow);return true}
+  if(e.target.closest("[data-zoom]")&&p){openOv(`<img class="full" data-blob="${okAsset(p.asset)?p.asset:""}" alt="${esc(p.tag)}"><div><span class="pill n">${esc(p.tag)}</span> ${p.cow?esc(p.cow)+"번 · ":""}<span class="num">${esc(p.date)}</span></div>${p.note?`<div>${esc(p.note)}</div>`:""}${p.ai?`<div class="card ai-t">${esc(p.ai)}</div>`:""}`);return true}
+  if(e.target.closest("[data-phai]")){photoAI(id);return true}
+  if(e.target.closest("[data-phpaste]")&&p){pasteBox(`${p.date} ${p.tag}${p.cow?" "+p.cow+"번":""} 판독 저장`,p.ai,async v=>{await pcol.doc(id).update({ai:v,aiAt:Date.now()})});return true}
+  const d=e.target.closest("[data-phdel]");if(d&&p){if(!d.classList.contains("armed")){d.classList.add("armed");d.textContent="정말 삭제";setTimeout(()=>{d.classList.remove("armed");d.textContent="삭제"},3000);return true}
+    try{if(assets&&okAsset(p.asset))await assets.delete(p.asset);await pcol.doc(id).delete();toast("사진을 삭제했습니다");if(!$("#ov").hidden)closeOv()}catch(err){toast(err?.code==="not_uploader"?"다른 사람이 올린 사진은 지울 수 없습니다":"삭제하지 못했습니다")}return true}
+  return false}
+$("#phGrid").addEventListener("click",photoClick);
+function milcoChanged(){if(!$("#v-milco").hidden)renderMilcoBody();if(!$("#v-records").hidden)renderRecords();if(!$("#v-report").hidden)renderReport()}
+
+/* ================= 저장소 · 로그인 · 권한 ================= */
+/* ================= smaXtec 현황 ================= */
+const SX_GROUPS=[
+ ["herd","우군",[["total","전체"],["milking","착유우"],["dry","건유우"],["heifer","육성우"]]],
+ ["fert","번식 상태",[["fresh","분만우(30일↓)"],["open","공태우"],["preg","임신우"],["cycle","발정주기 이상"],["heat_delay","발정 지연"],["long_open","장기공태우"],["no_breed","번식 안 함"]]],
+ ["health","건강 알림",[["temp_hi","체온 상승"],["temp_lo","체온 저하"],["rum_lo","반추 감소"],["rum_floor","반추 하한선"],["act_lo","활동량 감소"],["drink","음수"]]],
+ ["todo","할 일",[["health_plus","건강 플러스"],["calv_abn","분만우 이상 의심"],["insem","수정"],["preg_check","임신감정"],["relapse","임신 후 재발 의심"],["dry_off","건유"],["calv_soon","분만 임박"],["upcoming","분만 예정"],["watch","관찰목록"]]]];
+let sxDocs={},sxcol=null,sxCur=null,sxDate=null,sxTimer=null,sxSaving=false,sxPend=false,sxIdCache={};
+const sxBlank=()=>Object.fromEntries(SX_GROUPS.map(([g,,f])=>[g,Object.fromEntries(f.map(([k])=>[k,""]))]));
+function sxNorm(x){const b=sxBlank();for(const[g,,f]of SX_GROUPS)for(const[k]of f){const v=x?.[g]?.[k];b[g][k]=v==null?"":String(v).replace(/[^0-9]/g,"")}return b}
+const sxHas=v=>SX_GROUPS.some(([g,,f])=>f.some(([k])=>v[g][k]!==""));
+function sxList(farm){const f=farm.trim();return Object.entries(sxDocs).filter(([,d])=>d.farm===f).map(([id,d])=>({id,...d})).sort((a,b)=>b.date.localeCompare(a.date))}
+function sxLatest(farm,date){return sxList(farm).find(d=>!date||d.date<=date)||null}
+function sxIdFor(farm,date){const f=farm.trim();const e=Object.entries(sxDocs).find(([,d])=>d.farm===f&&d.date===date);return e?e[0]:sxIdCache[f+"|"+date]||null}
+function buildSx(){
+  $("#sxCard").innerHTML=`<div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap"><div style="flex:1;min-width:180px"><h3>smaXtec 현황</h3><div class="muted">smaXtec 현황판 숫자를 옮겨 적으면 목장별로 쌓입니다. 칸 아래 작은 숫자는 지난 기록 대비 변화입니다.</div></div><label class="f" style="width:150px">현황 기준일<input id="sx_date" type="date"></label></div>
+  <details id="sxBox"><summary class="btn sm" style="display:inline-flex">숫자 넣기 · 고치기 (27칸)</summary><div class="stack" style="margin-top:10px">
+  ${SX_GROUPS.map(([g,t,f])=>`<div><div class="sx-t">${t}</div><div class="grid4">${f.map(([k,l])=>`<label class="f">${l}<input id="sx_${g}_${k}" data-g="${g}" data-k="${k}" inputmode="numeric" class="num"><span class="sx-d" id="sxd_${g}_${k}"></span></label>`).join("")}</div></div>`).join("")}</div></details>
+  <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" id="sxHerd" type="button">우군 숫자를 사육 두수에 넣기</button><a class="btn sm" href="https://web.smaxtec.com/" target="_blank" rel="noopener">smaXtec 열기</a></div>
+  <div id="sxHist"></div>`}
+function loadSx(){if(!sxDate)sxDate=cur.date||today();const d=cur.farm.trim()?sxDocs[sxIdFor(cur.farm,sxDate)]:null;sxCur=d?sxNorm(d):sxBlank();paintSx()}
+function paintSx(){if(!sxCur||!$("#sx_date"))return;$("#sx_date").value=sxDate||"";
+  const prev=cur.farm.trim()?sxList(cur.farm).find(d=>d.date<(sxDate||""))||null:null;
+  for(const[g,,f]of SX_GROUPS)for(const[k]of f){const el=$(`#sx_${g}_${k}`);if(document.activeElement!==el)el.value=sxCur[g][k];el.readOnly=readOnly;
+    const a=num(sxCur[g][k]),b=prev?num(prev[g]?.[k]):null;$(`#sxd_${g}_${k}`).textContent=a!=null&&b!=null&&a!==b?(a>b?"+":"")+(a-b):""}
+  renderSxHist(prev)}
+function renderSxHist(prev){const H=$("#sxHist"),n=cur.farm.trim(),L=n?sxList(n):[];
+  if(!L.length){H.innerHTML=`<div class="muted">${n?"이 목장의 smaXtec 기록이 아직 없습니다.":"목장 이름을 넣으면 그 목장의 smaXtec 기록이 여기에 보입니다."}</div>`;return}
+  const cols=[["herd","milking","착유"],["fert","open","공태"],["fert","preg","임신"],["fert","cycle","주기이상"],["fert","long_open","장기공태"],["health","temp_hi","체온↑"],["health","rum_lo","반추↓"]];
+  H.innerHTML=`<div class="muted" style="margin-bottom:6px">${esc(n)} smaXtec 기록 ${L.length}회${prev?` · 비교 기준 ${esc(prev.date)}`:""} · 줄을 누르면 그 날짜를 엽니다</div><div class="tblwrap"><table class="t"><thead><tr><th>기준일</th>${cols.map(c=>`<th>${c[2]}</th>`).join("")}</tr></thead><tbody>${L.slice(0,8).map(d=>`<tr class="${d.date===sxDate?"now":""}" data-sxd="${esc(d.date)}"><td>${esc(d.date)}</td>${cols.map(([g,k])=>`<td>${esc(d[g]?.[k]||"–")}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`}
+function sxFarmChanged(){const d=cur.farm.trim()?sxDocs[sxIdFor(cur.farm,sxDate)]:null;if(d){sxCur=sxNorm(d);paintSx()}else{paintSx();if(sxHas(sxCur))sxChanged()}}
+function sxChanged(){if(!db||readOnly)return;if(!cur.farm.trim()){setStatus("","목장 이름을 넣으면 저장됩니다");return}setStatus("","저장 대기…");clearTimeout(sxTimer);sxTimer=setTimeout(saveSx,1200)}
+async function saveSx(){sxTimer=null;if(sxSaving){sxPend=true;return}
+  const f=cur.farm.trim();if(!f||!db||readOnly||!sxDate)return;let id=sxIdFor(f,sxDate);if(!id&&!sxHas(sxCur))return;
+  sxSaving=true;setStatus("","저장 중…");
+  try{if(!id){id=sxcol.doc().id;sxIdCache[f+"|"+sxDate]=id}const old=sxDocs[id]||{};
+    const body={farm:f,date:sxDate,code:old.code||"",region:old.region||"",...clone(sxCur),updatedAt:Date.now()};sxDocs={...sxDocs,[id]:body};await sxcol.doc(id).set(body);setStatus("ok",savedText())}
+  catch(e){setStatus("err",errText(e))}
+  sxSaving=false;if(sxPend){sxPend=false;saveSx()}}
+async function flushSx(){if(sxTimer){clearTimeout(sxTimer);await saveSx()}while(sxSaving)await wait()}
+$("#sxCard").addEventListener("input",e=>{const t=e.target,g=t.dataset.g,k=t.dataset.k;if(!g)return;if(readOnly){paintSx();return}
+  t.value=t.value.replace(/[^0-9]/g,"");sxCur[g][k]=t.value;
+  if(g==="herd"&&k!=="total"){const s=["milking","dry","heifer"].map(x=>num(sxCur.herd[x])).filter(x=>x!=null);if(s.length===3){sxCur.herd.total=String(s.reduce((a,x)=>a+x,0))}}
+  paintSx();sxChanged()});
+$("#sxCard").addEventListener("change",async e=>{if(e.target.id!=="sx_date"||!e.target.value)return;await flushSx();sxDate=e.target.value;loadSx()});
+$("#sxCard").addEventListener("click",async e=>{
+  if(e.target.id==="sxHerd"){if(readOnly)return;const h=sxCur.herd;if(!h.milking&&!h.dry&&!h.heifer){toast("우군 숫자를 먼저 넣으세요");return}
+    for(const k of["milking","dry","heifer"])if(h[k]!==""){cur.herd[k]=h[k];$("#h_"+k).value=h[k]}$("#p_cows").value=cur.herd.milking;changed();toast("사육 두수에 넣었습니다");return}
+  const r=e.target.closest("[data-sxd]");if(r){await flushSx();sxDate=r.dataset.sxd;loadSx()}});
+
+const CFG=window.FARM_CONFIG||{};
+const configured=!!(CFG.firebase&&CFG.firebase.apiKey&&CFG.firebase.projectId&&CFG.ownerEmail);
+const DATA_COLS=["inspections","milk","milco","photos","sx","blobs"];
+let fb=null,me=null,myRole=null,demo=false,members={};
+const rid=()=>[...crypto.getRandomValues(new Uint8Array(16))].map(b=>b.toString(16).padStart(2,"0")).join("");
+function savedText(){return demo?"이 기기에 저장됨":navigator.onLine?"저장됨":"기기에 저장됨 · 연결되면 올라갑니다"}
+/* Firestore keeps writes in the phone's storage first; don't wait for the server so field work never stalls offline */
+function quick(p){p.catch(e=>{setStatus("err",errText(e))});return Promise.race([p,new Promise(r=>setTimeout(()=>r("queued"),2500))])}
+function fsCol(name){const c=fb.db.collection(name);return{
+  doc(id){const d=id?c.doc(id):c.doc();return{id:d.id,set:v=>quick(d.set(v)),update:v=>quick(d.update(v)),delete:()=>quick(d.delete()),get:()=>d.get()}},
+  add(v){return this.doc().set(v)},
+  onSnapshot(fn,err){return c.onSnapshot(fn,err)}}}
+const localCols={};
+function localCol(name){return localCols[name]||(localCols[name]=makeLocalCol(name))}
+function makeLocalCol(name){const K="farmcheck-demo-"+name,subs=[];
+  const read=()=>{try{return JSON.parse(localStorage.getItem(K)||"{}")}catch(e){return{}}};
+  const snap=()=>({docs:Object.entries(read()).map(([id,v])=>({id,data:()=>clone(v)})),metadata:{fromCache:false}});
+  const write=m=>{try{localStorage.setItem(K,JSON.stringify(m))}catch(e){throw{code:"quota_exceeded"}}setTimeout(()=>subs.forEach(f=>f(snap())),0)};
+  return{doc(id){id=id||rid().slice(0,20);return{id,
+      async set(v){const m=read();m[id]=clone(v);write(m)},
+      async update(v){const m=read();if(!m[id])throw{code:"not-found"};Object.assign(m[id],clone(v));write(m)},
+      async delete(){const m=read();delete m[id];write(m)},
+      async get(){const m=read();return{exists:!!m[id],data:()=>m[id]}}}},
+    add(v){return this.doc().set(v)},
+    onSnapshot(fn){subs.push(fn);setTimeout(()=>fn(snap()),0);return()=>{}}}}
+function makeAssets(colf){const bc=colf("blobs");return{
+  async upload(blob,meta={}){const data=await new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>rej({code:"decode"});r.readAsDataURL(blob)});
+    if(data.length>950000)throw{code:"too_large"};const id=rid();await bc.doc(id).set({data,farm:meta.farm||"",createdAt:Date.now(),by:me?.email||""});blobCache[id]=data;return{id}},
+  async get(id){const s=await bc.doc(id).get();if(!s.exists)throw{code:"not_found"};return s.data().data},
+  async delete(id){await bc.doc(id).delete();delete blobCache[id]}}}
+
+function startApp(colf){
+  db={colf};col=colf("inspections");mcol=colf("milk");mcolM=colf("milco");pcol=colf("photos");assets=makeAssets(colf);
+  readOnly=myRole==="viewer";hideGate();
+  const ab=$("#acctBtn");ab.hidden=false;ab.textContent=myRole==="owner"?"관리":"계정";
+  setStatus("",readOnly?"보기 전용":"목장 이름을 넣으면 저장됩니다");
+  const lt=setTimeout(()=>{if(!records.length)setStatus("err","기록을 아직 못 불러왔습니다")},10000);
+  col.onSnapshot(s=>{if(!s.metadata.fromCache)clearTimeout(lt);records=s.docs.map(d=>({id:d.id,data:normalize(d.data())}));refreshViews();
+    if(!curId&&!cur.farm&&records.length&&!readOnly)setStatus("","기록 "+records.length+"건")},
+   e=>{clearTimeout(lt);setStatus("err",e?.code==="permission-denied"?"권한이 없습니다":"기록을 불러오지 못했습니다")});
+  mcol.onSnapshot(s=>{const m={};s.docs.forEach(d=>{const x=d.data();m[d.id]={farm:String(x.farm||""),month:String(x.month||""),weeks:normWeeks(x.weeks),updatedAt:x.updatedAt||0}});milkDocs=m;
+    if(!mTimer&&!mSaving){const d=cur.farm.trim()?milkFor(cur.farm,selMonth):null;if(d&&JSON.stringify(d.weeks)!==JSON.stringify(mcur)){mcur=clone(d.weeks);paintWeeks()}}
+    refreshViews()},e=>{});
+  mcolM.onSnapshot(s=>{const m={};s.docs.forEach(d=>{m[d.id]=d.data()});milcoDocs=m;milcoChanged()},e=>{});
+  sxcol=colf("sx");
+  sxcol.onSnapshot(s=>{const m={};s.docs.forEach(d=>{const x=d.data();m[d.id]={farm:String(x.farm||""),date:String(x.date||""),code:String(x.code||""),region:String(x.region||""),...sxNorm(x),updatedAt:x.updatedAt||0}});sxDocs=m;
+    if(!sxTimer&&!sxSaving){const d=cur.farm.trim()?sxDocs[sxIdFor(cur.farm,sxDate)]:null;if(d)sxCur=sxNorm(d)}paintSx();refreshViews()},e=>{});
+  pcol.onSnapshot(s=>{const m={};s.docs.forEach(d=>{m[d.id]=d.data()});photoDocs=m;if(!$("#v-milco").hidden)renderPhotos();if(!$("#v-records").hidden)renderRecords()},e=>{});
+  if(myRole==="owner"&&!demo)colf("members").onSnapshot(s=>{const m={};s.docs.forEach(d=>{m[d.id]=d.data()});members=m;if($("#memList"))renderMembers()},e=>{});
+  if(!$("#v-milco").hidden)renderMilco();
+}
+addEventListener("online",()=>{if(db)setStatus("ok","연결됨 · 저장됨")});
+addEventListener("offline",()=>{if(db)setStatus("","오프라인 · 기기에 저장 중")});
+
+/* ---------- gate screens ---------- */
+const LOGO=`<svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#17624f"/><path d="M20 18h24v30a4 4 0 0 1-4 4H24a4 4 0 0 1-4-4z" fill="none" stroke="#fff" stroke-width="3.5" stroke-linejoin="round"/><path d="M26 30l4 4 8-8M26 42h12" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+function showGate(h){$("#gateIn").innerHTML=h;$("#gate").hidden=false;document.body.style.overflow="hidden"}
+function hideGate(){$("#gate").hidden=true;$("#gateIn").innerHTML="";document.body.style.overflow=""}
+const inAppUA=/KAKAOTALK|NAVER\(inapp|Instagram|FBAN|FBAV|Line\/|everytimeApp|DaumApps/i.test(navigator.userAgent);
+function showInApp(go){const kakao=/KAKAOTALK/i.test(navigator.userAgent);
+  showGate(`${LOGO}<h1>크롬이나 사파리에서 열어 주세요</h1><div class="card stack"><div>카카오톡·네이버 같은 앱 안의 브라우저에서는 구글 로그인이 막혀 있습니다.</div>
+   ${kakao?`<button class="btn primary gbtn" id="gOut" type="button">기본 브라우저로 열기</button>`:`<div class="muted">오른쪽 위 메뉴(⋮ 또는 공유)에서 <b>다른 브라우저로 열기</b>를 누르세요.</div>`}
+   <button class="btn gbtn" id="gCopy" type="button">주소 복사</button><button class="btn sm" id="gAny" type="button" style="align-self:flex-start">그래도 여기서 계속</button></div>`);
+  if(kakao)$("#gOut").onclick=()=>{location.href="kakaotalk://web/openExternal?url="+encodeURIComponent(location.href)};
+  $("#gCopy").onclick=()=>copyText(location.href,"주소를 복사했습니다. 크롬·사파리에 붙여넣으세요");$("#gAny").onclick=go}
+function showLogin(err){showGate(`${LOGO}<h1>목장 현장점검</h1><div class="muted">허락받은 사람만 쓸 수 있습니다. 관리자가 등록한 구글 계정으로 로그인하세요.</div>
+  <button class="btn primary gbtn" id="gLogin" type="button">Google 계정으로 로그인</button>
+  ${err?`<div class="notice">${esc(err)}</div>`:""}`);
+  $("#gLogin").onclick=login}
+async function login(){const p=new firebase.auth.GoogleAuthProvider();p.setCustomParameters({prompt:"select_account"});
+  try{await fb.auth.signInWithPopup(p)}catch(e){
+    if(["auth/popup-blocked","auth/operation-not-supported-in-this-environment","auth/cancelled-popup-request"].includes(e.code)){try{await fb.auth.signInWithRedirect(p)}catch(e2){showLogin(authErr(e2))}}
+    else if(e.code!=="auth/popup-closed-by-user")showLogin(authErr(e))}}
+function authErr(e){return{"auth/unauthorized-domain":"이 사이트 주소가 Firebase에 등록되지 않았습니다. 설치안내 5단계(승인된 도메인)를 확인하세요.","auth/network-request-failed":"인터넷 연결을 확인하세요.","auth/operation-not-allowed":"Firebase에서 Google 로그인이 켜져 있지 않습니다. 설치안내 2단계를 확인하세요."}[e?.code]||("로그인하지 못했습니다 ("+(e?.code||"알 수 없음")+")")}
+function showDenied(email,offline){showGate(`${LOGO}<h1>${offline?"연결을 확인하세요":"아직 권한이 없습니다"}</h1><div class="card stack">
+  ${offline?`<div>처음 로그인할 때는 인터넷 연결이 필요합니다.</div>`:`<div><b class="num">${esc(email)}</b> 계정은 등록되어 있지 않습니다.</div><div class="muted">관리자에게 이 이메일 주소를 알려 주면 바로 쓸 수 있게 됩니다.</div>
+  <button class="btn gbtn" id="dCopy" type="button">이메일 복사</button>`}
+  <button class="btn primary gbtn" id="dRetry" type="button">다시 확인</button><button class="btn sm" id="dOut" type="button" style="align-self:flex-start">다른 계정으로 로그인</button></div>`);
+  if(!offline)$("#dCopy").onclick=()=>copyText(email,"이메일을 복사했습니다");
+  $("#dRetry").onclick=()=>location.reload();$("#dOut").onclick=()=>fb.auth.signOut()}
+async function enter(u){const email=(u.email||"").toLowerCase();me={email,name:u.displayName||""};
+  if(email===String(CFG.ownerEmail).trim().toLowerCase())myRole="owner";
+  else{showGate(`${LOGO}<div class="muted">권한 확인 중…</div>`);
+    try{const s=await fb.db.collection("members").doc(email).get();myRole=s.exists?(s.data().role==="editor"?"editor":"viewer"):null}
+    catch(e){if(e.code==="unavailable"){showDenied(email,true);return}myRole=null}}
+  if(!myRole){showDenied(email);return}
+  startApp(fsCol)}
+
+/* ---------- setup helper (before config.js is filled) ---------- */
+const RULES=`rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null && request.auth.token.email_verified == true; }
+    function email() { return request.auth.token.email.lower(); }
+    function isOwner() { return signedIn() && email() == '__OWNER__'; }
+    function memberDoc() { return /databases/$(database)/documents/members/$(email()); }
+    function isMember() { return signedIn() && exists(memberDoc()); }
+    function canRead() { return isOwner() || isMember(); }
+    function canWrite() { return isOwner() || (isMember() && get(memberDoc()).data.role == 'editor'); }
+
+    // 사용자 명단: 관리자만 고칠 수 있고, 각자 자기 것만 볼 수 있습니다
+    match /members/{e} {
+      allow read: if isOwner() || (signedIn() && email() == e);
+      allow write: if isOwner();
+    }
+    // 점검·유성분·검정·사진 기록
+    match /{c}/{id} {
+      allow read: if c in ['inspections', 'milk', 'milco', 'photos', 'sx'] && canRead();
+      allow write: if c in ['inspections', 'milk', 'milco', 'photos', 'sx'] && canWrite();
+    }
+    // smaXtec 자동 연동 상태: 앱에서는 보기만, 쓰기는 GitHub 연동 프로그램(서비스 계정)만
+    match /sxmeta/{id} {
+      allow read: if isOwner();
+      allow write: if false;
+    }
+    // 사진 파일 (한 장 1MB 미만)
+    match /blobs/{id} {
+      allow read: if canRead();
+      allow create, update: if canWrite() && request.resource.data.data is string && request.resource.data.data.size() < 1000000;
+      allow delete: if canWrite();
+    }
+  }
+}`;
+function showSetup(){showGate(`${LOGO}<h1>목장 현장점검 설정</h1>
+  <div class="muted">이 사이트는 아직 저장소(Firebase)에 연결되지 않았습니다. 설치안내 순서대로 진행하면서 아래 도우미로 설정 글을 만드세요.</div>
+  <div class="card stack"><h3>설정 도우미</h3>
+   <label class="f">관리자(본인) 구글 이메일<input id="sOwner" placeholder="예: farmcheck@gmail.com" autocomplete="off" inputmode="email"></label>
+   <label class="f">Firebase 웹 앱 설정 (firebaseConfig 부분을 통째로 붙여넣기)<textarea id="sCfg" class="code" placeholder="const firebaseConfig = {&#10;  apiKey: &quot;...&quot;,&#10;  authDomain: &quot;...&quot;,&#10;  ..."></textarea></label>
+   <button class="btn primary" id="sMake" type="button">설정 글 만들기</button><div id="sOut" class="stack"></div></div>
+  <div class="card stack"><h3>먼저 둘러보기</h3><div class="muted">설정 없이 이 기기에만 저장되는 체험 모드로 화면을 써 볼 수 있습니다.</div><button class="btn" id="sDemo" type="button">체험 모드로 열기</button></div>`);
+  $("#sDemo").onclick=()=>{try{localStorage.setItem("farmcheck-demo","1")}catch(e){}location.reload()};
+  $("#sMake").onclick=()=>{const owner=$("#sOwner").value.trim().toLowerCase(),txt=$("#sCfg").value,o={};
+    for(const k of["apiKey","authDomain","projectId","storageBucket","messagingSenderId","appId"]){const m=txt.match(new RegExp(k+`["']?\\s*:\\s*["']([^"']+)["']`));if(m)o[k]=m[1]}
+    const O=$("#sOut");if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(owner)){O.innerHTML=`<div class="notice">관리자 이메일을 확인하세요.</div>`;return}
+    if(!o.apiKey||!o.projectId){O.innerHTML=`<div class="notice">firebaseConfig에서 apiKey·projectId를 찾지 못했습니다. Firebase 콘솔의 설정 글을 통째로 붙여넣으세요.</div>`;return}
+    const cfg=`// 목장 현장점검 연결 설정 (이 파일은 공개되어도 괜찮습니다. 권한은 보안 규칙이 지킵니다)\nwindow.FARM_CONFIG = ${JSON.stringify({ownerEmail:owner,firebase:o},null,2)};\n`;
+    const rules=RULES.replace("__OWNER__",owner);
+    O.innerHTML=`<div><b>① config.js</b> — GitHub의 config.js 내용을 이것으로 바꿉니다</div><textarea class="code" readonly>${esc(cfg)}</textarea><button class="btn sm" type="button" id="cCfg">config.js 글 복사</button>
+      <div><b>② 보안 규칙</b> — Firebase › Firestore › 규칙 탭에 붙여넣고 게시합니다</div><textarea class="code" readonly style="min-height:160px">${esc(rules)}</textarea><button class="btn sm" type="button" id="cRules">규칙 글 복사</button>`;
+    $("#cCfg").onclick=()=>copyText(cfg,"config.js 글을 복사했습니다");$("#cRules").onclick=()=>copyText(rules,"보안 규칙을 복사했습니다")}}
+
+/* ---------- 관리 · 계정 ---------- */
+const ROLE={owner:"관리자",editor:"편집",viewer:"보기 전용"};
+$("#acctBtn").addEventListener("click",openAdmin);
+function openAdmin(){
+  const owner=myRole==="owner";
+  let h=`<h3>${owner?"관리":"계정"}</h3><div class="card stack"><div>${demo?"<b>체험 모드</b> · 이 기기에만 저장됩니다":`<b class="num">${esc(me?.email||"")}</b> <span class="pill n">${ROLE[myRole]||""}</span>`}</div>
+    <div class="rec-act">${demo?`<button class="btn" type="button" id="aDemoOff">체험 모드 끝내기</button>`:`<button class="btn" type="button" id="aOut">로그아웃</button>`}<button class="btn" type="button" id="aLink">앱 주소 보내기</button></div></div>`;
+  if(owner&&!demo)h+=`<h2>사용자 관리</h2><div class="card stack"><div class="muted">여기에 등록한 구글 계정만 로그인할 수 있습니다. <b>편집</b>은 입력·사진 올리기까지, <b>보기 전용</b>은 보기만 됩니다.</div>
+    <div class="row"><label class="f">구글 이메일<input id="mEmail" inputmode="email" autocomplete="off" placeholder="name@gmail.com"></label><label class="f" style="flex:0 1 120px">이름·메모<input id="mName" autocomplete="off" placeholder="예: 김수의사"></label>
+     <label class="f" style="flex:0 0 110px">권한<select id="mRole"><option value="editor">편집</option><option value="viewer">보기 전용</option></select></label><button class="btn primary" type="button" id="mAdd">추가</button></div>
+    <div id="memList"></div></div>`;
+  if(owner&&!demo)h+=`<h2>smaXtec 자동 연동</h2><div class="card stack" id="sxSync"><div class="muted">불러오는 중…</div></div>`;
+  if(owner||myRole==="editor")h+=`<h2>자료 백업</h2><div class="card stack"><div class="muted">모든 점검·유성분·검정·사진 기록을 파일 하나로 내려받습니다. 한 달에 한 번 OneDrive 등에 보관해 두세요.</div>
+    <label style="display:flex;gap:8px;align-items:center;font-size:14px"><input type="checkbox" id="bPh"> 사진 파일까지 포함 (파일이 커집니다)</label>
+    <div class="rec-act"><button class="btn primary" type="button" id="bOut">백업 내려받기</button>${owner?`<label class="btn filebtn">백업 불러오기<input type="file" id="bIn" accept=".json,application/json" hidden></label>`:""}</div><div id="bMsg" class="muted"></div></div>`;
+  h+=`<div class="muted">기록 ${records.length}건 · 검정 ${Object.keys(milcoDocs).length}회 · 사진 ${Object.keys(photoDocs).length}장</div>`;
+  openOv(h);
+  if(demo)$("#aDemoOff").onclick=()=>{try{localStorage.removeItem("farmcheck-demo")}catch(e){}location.href=location.pathname};
+  else $("#aOut").onclick=async()=>{await flushAll();await fb.auth.signOut();location.reload()};
+  $("#aLink").onclick=()=>copyText(`[목장 현장점검] 아래 주소를 크롬(아이폰은 사파리)으로 열고, 등록된 구글 계정으로 로그인하세요.\n${location.origin+location.pathname}\n홈 화면에 추가하면 앱처럼 쓸 수 있습니다.`,"안내 글을 복사했습니다. 카톡으로 보내세요");
+  if(owner&&!demo){renderMembers();$("#mAdd").onclick=addMember;renderSxSync()}
+  if($("#bOut"))$("#bOut").onclick=exportBackup;if($("#bIn"))$("#bIn").onchange=importBackup;
+}
+async function renderSxSync(){const B=$("#sxSync");if(!B)return;
+  let s=null;try{const d=await db.colf("sxmeta").doc("status").get();s=d.exists?d.data():null}catch(e){B.innerHTML=`<div class="muted">상태를 읽지 못했습니다. 보안 규칙을 새로 게시했는지 확인하세요.</div>`;return}
+  if(!B.isConnected)return;
+  if(!s){B.innerHTML=`<div class="muted">아직 한 번도 실행되지 않았습니다. GitHub 저장소의 <b>Actions › smaXtec 자동 연동 › Run workflow</b>로 처음 실행하세요. 매일 아침 6시에 자동으로 돌아갑니다.</div>`;return}
+  const when=new Date(s.at||0).toLocaleString("ko-KR",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"});
+  B.innerHTML=`<div><span class="pill ${s.ok?"g":s.farms?"w":"b"}">${s.ok?"정상":s.farms?"일부 오류":"실패"}</span> <b>${esc(when)}</b> 실행 · 목장 ${+s.farms||0}곳 저장${(s.skipped||[]).length?` · 건너뜀 ${s.skipped.length}곳`:""}</div>
+   ${(s.errors||[]).length?`<ul class="issues">${s.errors.slice(0,5).map(e=>`<li><span class="pill b">오류</span><span>${esc(e)}</span></li>`).join("")}</ul>`:""}
+   <div class="muted">smaXtec 화면 숫자와 다르면 아래 진단 내용을 복사해 Claude에게 보내 주세요. 목장 이름·비밀번호는 들어 있지 않습니다.</div>
+   <div class="rec-act"><button class="btn sm" type="button" id="sxDiag">진단 내용 복사</button></div>`;
+  $("#sxDiag").onclick=()=>copyText(JSON.stringify({ok:s.ok,farms:s.farms,errors:s.errors,diag:s.diag},null,1),"진단 내용을 복사했습니다")}
+function renderMembers(){const L=$("#memList");if(!L)return;const list=Object.entries(members).sort((a,b)=>a[0].localeCompare(b[0]));
+  L.innerHTML=list.length?list.map(([e,m])=>`<div class="mem" data-mem="${esc(e)}"><div class="e"><b class="num">${esc(e)}</b>${m.name?`<small>${esc(m.name)}</small>`:""}</div>
+    <select data-mrole><option value="editor"${m.role==="editor"?" selected":""}>편집</option><option value="viewer"${m.role!=="editor"?" selected":""}>보기 전용</option></select><button class="btn sm danger" type="button" data-mdel>삭제</button></div>`).join(""):`<div class="muted">아직 등록한 사람이 없습니다. 지금은 관리자 본인만 쓸 수 있습니다.</div>`;
+  L.onchange=async e=>{const s=e.target.closest("[data-mrole]");if(!s)return;const id=s.closest("[data-mem]").dataset.mem;try{await fsCol("members").doc(id).update({role:s.value});toast("권한을 바꿨습니다")}catch(err){toast("바꾸지 못했습니다")}};
+  L.onclick=async e=>{const d=e.target.closest("[data-mdel]");if(!d)return;const id=d.closest("[data-mem]").dataset.mem;
+    if(!d.classList.contains("armed")){d.classList.add("armed");d.textContent="정말 삭제";setTimeout(()=>{d.classList.remove("armed");d.textContent="삭제"},3000);return}
+    try{await fsCol("members").doc(id).delete();toast(id+" 접근을 막았습니다")}catch(err){toast("삭제하지 못했습니다")}}}
+async function addMember(){const e=$("#mEmail").value.trim().toLowerCase(),name=$("#mName").value.trim(),role=$("#mRole").value;
+  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)){toast("이메일 주소를 확인하세요");return}
+  if(e===String(CFG.ownerEmail).toLowerCase()){toast("관리자 본인은 등록하지 않아도 됩니다");return}
+  try{await fsCol("members").doc(e).set({role,name,addedAt:Date.now(),by:me.email});$("#mEmail").value="";$("#mName").value="";toast(e+" 등록했습니다")}catch(err){toast("등록하지 못했습니다: "+errText(err))}}
+async function exportBackup(){const M=$("#bMsg"),withPh=$("#bPh").checked;await flushAll();
+  const c={inspections:Object.fromEntries(records.map(r=>[r.id,r.data])),milk:clone(milkDocs),milco:clone(milcoDocs),photos:clone(photoDocs),sx:clone(sxDocs)};
+  if(withPh){c.blobs={};const ps=Object.values(photoDocs).filter(p=>okAsset(p.asset));let n=0;
+    for(const p of ps){M.textContent=`사진 모으는 중 ${++n}/${ps.length}`;try{c.blobs[p.asset]={data:await blobUrl(p.asset),farm:p.farm||"",createdAt:p.createdAt||0}}catch(e){}}}
+  const body=JSON.stringify({app:"farm-check",version:1,exportedAt:Date.now(),collections:c});
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([body],{type:"application/json"}));a.download=`목장점검_백업_${today()}.json`;document.body.appendChild(a);a.click();a.remove();
+  M.textContent=`내려받았습니다 (${(body.length/1048576).toFixed(1)}MB)`}
+let pendingImport=null;
+async function importBackup(e){const file=e.target.files[0];e.target.value="";if(!file)return;const M=$("#bMsg");
+  try{const j=JSON.parse(await file.text());if(!j.collections)throw 0;pendingImport=j}catch(err){M.textContent="백업 파일이 아닙니다.";return}
+  const cnt=DATA_COLS.map(k=>[k,Object.keys(pendingImport.collections[k]||{}).length]).filter(x=>x[1]);
+  M.innerHTML=`${cnt.map(([k,n])=>`${{inspections:"점검",milk:"유성분",milco:"검정",photos:"사진 기록",sx:"smaXtec 현황",blobs:"사진 파일"}[k]} ${n}`).join(" · ")} — 같은 기록은 백업 내용으로 바뀝니다. <button class="btn sm primary" type="button" id="bGo">불러오기 시작</button>`;
+  $("#bGo").onclick=async()=>{const j=pendingImport;pendingImport=null;if(!j)return;let n=0,fail=0;const all=DATA_COLS.flatMap(k=>Object.entries(j.collections[k]||{}).map(([id,v])=>[k,id,v]));
+    for(const [k,id,v] of all){if(!/^[A-Za-z0-9_-]{1,64}$/.test(id)||typeof v!=="object"||!v){fail++;continue}
+      try{await db.colf(k).doc(id).set(v);n++}catch(err){fail++}M.textContent=`불러오는 중 ${n+fail}/${all.length}`}
+    M.textContent=`${n}건을 불러왔습니다${fail?` (${fail}건 실패)`:""}`;toast("백업을 불러왔습니다")}}
+
+/* ---------- boot ---------- */
+buildCats();buildSx();fillForm();
+(function boot(){
+  if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});
+  let demoOn=false;try{demoOn=new URLSearchParams(location.search).has("demo")||(!configured&&localStorage.getItem("farmcheck-demo")==="1")}catch(e){}
+  if(demoOn){demo=true;myRole="owner";$("#dbNotice").hidden=false;startApp(localCol);return}
+  if(!configured){showSetup();return}
+  const go=()=>{if(typeof firebase==="undefined"){showGate(`${LOGO}<h1>연결을 확인하세요</h1><div class="muted">처음 열 때는 인터넷 연결이 필요합니다.</div><button class="btn primary gbtn" type="button" onclick="location.reload()">다시 시도</button>`);return}
+    try{firebase.initializeApp(CFG.firebase)}catch(e){showGate(`<div class="notice">설정(config.js)을 읽지 못했습니다.</div>`);return}
+    const fdb=firebase.firestore();try{fdb.enablePersistence({synchronizeTabs:true}).catch(()=>{})}catch(e){}
+    fb={auth:firebase.auth(),db:fdb};showGate(`${LOGO}<div class="muted">불러오는 중…</div>`);
+    fb.auth.getRedirectResult().catch(e=>showLogin(authErr(e)));
+    fb.auth.onAuthStateChanged(u=>{if(!u){showLogin();return}enter(u)})};
+  if(inAppUA)showInApp(go);else go();
+})();
+</script>
+</body></html>

@@ -1,0 +1,370 @@
+# smaXtec → 목장 현장점검(Firebase) 자동 연동
+#
+# GitHub Actions가 매일 실행합니다 (.github/workflows/smaxtec-sync.yml).
+# 필요한 값은 모두 GitHub 저장소의 Secrets에서 받습니다. 이 파일에는 비밀번호가 없습니다.
+#   SMAXTEC_USER              smaXtec 로그인 이메일
+#   SMAXTEC_PASSWORD          smaXtec 비밀번호
+#   FIREBASE_SERVICE_ACCOUNT  Firebase 서비스 계정 키(JSON 전체)
+#   SMAXTEC_ORG_IDS           (선택) 목장 ID를 쉼표로. 비우면 계정에 연결된 목장을 모두 읽습니다
+#
+# 공개 저장소의 실행 기록(로그)은 누구나 볼 수 있습니다. 그래서 목장 이름이나 숫자는
+# 로그에 쓰지 않고, 결과와 진단 내용은 Firebase의 sxmeta/status 문서에만 저장합니다.
+# 앱의 '관리' 화면에서 그 내용을 볼 수 있습니다.
+
+import collections
+import datetime
+import json
+import os
+import re
+import sys
+import time
+import traceback
+
+API = "https://api.smaxtec.com/api/v2"
+KST = datetime.timezone(datetime.timedelta(hours=9))
+
+# 앱의 smaXtec 현황 칸 (index.html의 SX_GROUPS와 같은 이름)
+EMPTY = {
+    "herd": {"total": "", "milking": "", "dry": "", "heifer": ""},
+    "fert": {"fresh": "", "open": "", "preg": "", "cycle": "", "heat_delay": "", "long_open": "", "no_breed": ""},
+    "health": {"temp_hi": "", "temp_lo": "", "rum_lo": "", "rum_floor": "", "act_lo": "", "drink": ""},
+    "todo": {"health_plus": "", "calv_abn": "", "insem": "", "preg_check": "", "relapse": "", "dry_off": "", "calv_soon": "", "upcoming": "", "watch": ""},
+}
+
+# 할 일(todo) 종류 이름 → 앱 칸. 위에서부터 먼저 맞는 것 하나에만 넣습니다.
+TODO_RULES = [
+    (("todo", "health_plus"), r"health.?plus|health_check|sick|treatment"),
+    (("todo", "calv_abn"), r"calving.*(abnormal|issue|problem|complication)|after.?calving|post.?partum"),
+    (("todo", "relapse"), r"(heat|cycle).*(after|post).*(preg|insem)|re.?heat|abortion|relapse"),
+    (("todo", "preg_check"), r"preg(nancy)?.?(check|test|confirm|diag)"),
+    (("todo", "insem"), r"insem|heat|estrus|oestrus|breeding"),
+    (("todo", "dry_off"), r"dry.?off|drying"),
+    (("todo", "calv_soon"), r"calving.?(soon|imminent|alarm|alert)|labou?r|birth"),
+    (("todo", "upcoming"), r"upcoming|expected.?calving|calving"),
+    (("todo", "watch"), r"watch|observ"),
+    (("health", "temp_hi"), r"temp.*(inc|rise|high|up)|fever"),
+    (("health", "temp_lo"), r"temp.*(dec|drop|low|down)"),
+    (("health", "rum_floor"), r"rumin.*(limit|thresh|floor|min)"),
+    (("health", "rum_lo"), r"rumin.*(dec|drop|low|down)"),
+    (("health", "act_lo"), r"activ.*(dec|drop|low|down)"),
+    (("health", "drink"), r"drink|water"),
+]
+
+
+def log(msg):
+    print(msg, flush=True)
+
+
+def now_ms():
+    return int(time.time() * 1000)
+
+
+# ---------------------------------------------------------------- smaXtec API
+class Smaxtec:
+    def __init__(self, requests_mod):
+        self.rq = requests_mod
+        self.s = requests_mod.Session()
+        self.s.headers["Accept"] = "application/json"
+        self.auth_style = None
+        self.login_json = None
+
+    def login(self, user, password):
+        last = None
+        for kw in ({"json": {"user": user, "password": password}},
+                   {"data": {"user": user, "password": password}}):
+            r = self.s.post(API + "/users/credentials", timeout=40, **kw)
+            last = r.status_code
+            if r.status_code < 400:
+                self.login_json = r.json()
+                self.token = find_token(self.login_json)
+                if not self.token:
+                    raise RuntimeError("smaXtec 로그인 응답에서 토큰을 찾지 못했습니다")
+                return
+        raise RuntimeError(f"smaXtec 로그인 실패 (HTTP {last}). 이메일·비밀번호를 확인하세요")
+
+    def get(self, path, **params):
+        styles = [self.auth_style] if self.auth_style else ["Bearer ", ""]
+        for st in styles:
+            r = self.s.get(API + path, params=params or None, timeout=60,
+                           headers={"Authorization": st + self.token})
+            if r.status_code in (401, 403) and not self.auth_style:
+                continue
+            if r.status_code >= 400:
+                raise RuntimeError(f"HTTP {r.status_code} {path_shape(path)}")
+            self.auth_style = st
+            return r.json() if r.content else None
+        raise RuntimeError(f"권한 없음 {path_shape(path)}")
+
+
+def path_shape(p):
+    return re.sub(r"[0-9a-f]{24}", ":id", p)
+
+
+def find_token(o, depth=0):
+    if depth > 4:
+        return None
+    if isinstance(o, dict):
+        for k in ("token", "access_token", "accessToken", "session_token", "jwt", "id_token"):
+            v = o.get(k)
+            if isinstance(v, str) and len(v) > 20:
+                return v
+        for v in o.values():
+            t = find_token(v, depth + 1)
+            if t:
+                return t
+    if isinstance(o, list):
+        for v in o:
+            t = find_token(v, depth + 1)
+            if t:
+                return t
+    return None
+
+
+def find_orgs(o, depth=0, out=None):
+    """로그인 응답 안에서 {id, name} 모양의 목장 목록을 찾습니다."""
+    out = {} if out is None else out
+    if depth > 5:
+        return out
+    if isinstance(o, dict):
+        oid = o.get("organisation_id") or o.get("_id") or o.get("id")
+        name = o.get("organisation_name") or o.get("name")
+        if isinstance(oid, str) and re.fullmatch(r"[0-9a-f]{24}", oid) and isinstance(name, str):
+            out.setdefault(oid, name)
+        for v in o.values():
+            find_orgs(v, depth + 1, out)
+    elif isinstance(o, list):
+        for v in o:
+            find_orgs(v, depth + 1, out)
+    return out
+
+
+def parse_org_name(name):
+    """'693.대성우목장(김포)' → ('693', '대성우목장', '김포')"""
+    m = re.match(r"\s*(\d+)\s*[.\-_ ]\s*(.+?)\s*(?:\((.+)\))?\s*$", name or "")
+    if not m:
+        return None
+    return m.group(1), m.group(2).strip(), (m.group(3) or "").strip()
+
+
+def as_list(j):
+    if isinstance(j, list):
+        return j
+    if isinstance(j, dict):
+        for k in ("data", "items", "results", "animals", "todos", "reports"):
+            if isinstance(j.get(k), list):
+                return j[k]
+    return []
+
+
+def todo_type(t):
+    for k in ("todo_type", "type", "category", "event_type", "name"):
+        v = t.get(k) if isinstance(t, dict) else None
+        if isinstance(v, str):
+            return v
+    return "unknown"
+
+
+def map_todos(type_counts, snap):
+    used = {}
+    for typ, n in type_counts.items():
+        low = typ.lower()
+        for (grp, key), pat in TODO_RULES:
+            if re.search(pat, low):
+                cur = snap[grp][key]
+                snap[grp][key] = str((int(cur) if cur else 0) + n)
+                used[typ] = f"{grp}.{key}"
+                break
+    return used
+
+
+def value_counts(rows, limit_fields=40):
+    """동물 목록에서 값 종류가 적은 칸만 골라 값별 마리수를 셉니다 (번호·날짜 같은 칸은 뺌)."""
+    fields = collections.defaultdict(collections.Counter)
+    for a in rows:
+        if not isinstance(a, dict):
+            continue
+        flat = {}
+        for k, v in a.items():
+            if isinstance(v, dict):
+                for k2, v2 in v.items():
+                    flat[f"{k}.{k2}"] = v2
+            else:
+                flat[k] = v
+        for k, v in flat.items():
+            if isinstance(v, (str, bool)) or v is None:
+                fields[k][str(v)] += 1
+    out = {}
+    for k, c in fields.items():
+        # 소 이름·이표번호·날짜처럼 개체마다 다른 값은 진단에 넣지 않습니다
+        if re.search(r"name|_id$|^id$|tag|number|mark|date|time|_at$|official|device|serial", k.lower()):
+            continue
+        if len(c) >= max(3, len(rows) * 0.5):
+            continue
+        if 1 < len(c) <= 12 or (len(c) == 1 and len(rows) > 3):
+            out[k] = dict(c.most_common(12))
+        if len(out) >= limit_fields:
+            break
+    return out
+
+
+def count_where(rows, field_pats, value_pats):
+    """field 이름과 값이 정규식에 맞는 동물 수. 맞는 칸이 없으면 None."""
+    seen = False
+    n = 0
+    for a in rows:
+        if not isinstance(a, dict):
+            continue
+        flat = {}
+        for k, v in a.items():
+            if isinstance(v, dict):
+                for k2, v2 in v.items():
+                    flat[f"{k}.{k2}"] = v2
+            else:
+                flat[k] = v
+        hit = False
+        for k, v in flat.items():
+            if re.search(field_pats, k.lower()) and isinstance(v, str):
+                seen = True
+                if re.search(value_pats, v.lower()):
+                    hit = True
+        n += hit
+    return n if seen else None
+
+
+def from_animals(rows, snap):
+    pairs = [
+        (("herd", "milking"), r"lactation_status|group_type|animal_group|status", r"^(lactating|milking|in_milk|fresh|lact)"),
+        (("herd", "dry"), r"lactation_status|group_type|animal_group|status", r"^dry"),
+        (("herd", "heifer"), r"lactation_status|group_type|animal_group|status", r"heifer|young|calf|rearing"),
+        (("fert", "preg"), r"fertility|reproduct|pregnan|breeding", r"^pregnan|^preg$|confirmed"),
+        (("fert", "open"), r"fertility|reproduct|pregnan|breeding", r"^open|not.?pregnant|empty|inseminated|^cycling"),
+        (("fert", "no_breed"), r"fertility|reproduct|breeding", r"do.?not.?breed|no.?breed|culling"),
+    ]
+    for (g, k), fp, vp in pairs:
+        v = count_where(rows, fp, vp)
+        if v is not None:
+            snap[g][k] = str(v)
+    if rows:
+        h = snap["herd"]
+        parts = [h["milking"], h["dry"], h["heifer"]]
+        if all(parts):
+            h["total"] = str(sum(int(x) for x in parts))
+        else:
+            h["total"] = str(len(rows))
+
+
+def from_herd_dev(j, snap):
+    rows = as_list(j) if not isinstance(j, dict) or as_list(j) else [j]
+    if not rows:
+        return None
+    last = rows[-1] if isinstance(rows[-1], dict) else {}
+    nums = {k: v for k, v in last.items() if isinstance(v, (int, float))}
+    for k, v in nums.items():
+        lk = k.lower()
+        if re.search(r"lact|milk", lk) and not snap["herd"]["milking"]:
+            snap["herd"]["milking"] = str(int(v))
+        elif re.search(r"dry", lk) and not snap["herd"]["dry"]:
+            snap["herd"]["dry"] = str(int(v))
+        elif re.search(r"heifer|young|rear|calf", lk) and not snap["herd"]["heifer"]:
+            snap["herd"]["heifer"] = str(int(v))
+    return sorted(nums.keys())
+
+
+# ---------------------------------------------------------------- main
+def main():
+    import requests
+    import firebase_admin
+    from firebase_admin import credentials, firestore
+
+    sa = os.environ.get("FIREBASE_SERVICE_ACCOUNT", "").strip()
+    if not sa:
+        log("FIREBASE_SERVICE_ACCOUNT 비밀값이 없습니다")
+        return 2
+    firebase_admin.initialize_app(credentials.Certificate(json.loads(sa)))
+    db = firestore.client()
+    status_ref = db.collection("sxmeta").document("status")
+
+    status = {"at": now_ms(), "ok": False, "farms": 0, "skipped": [], "errors": [], "diag": {}}
+    try:
+        user = os.environ.get("SMAXTEC_USER", "").strip()
+        pw = os.environ.get("SMAXTEC_PASSWORD", "")
+        if not user or not pw:
+            raise RuntimeError("SMAXTEC_USER / SMAXTEC_PASSWORD 비밀값이 없습니다")
+        sx = Smaxtec(requests)
+        sx.login(user, pw)
+        log("smaXtec 로그인 성공")
+        status["diag"]["login_keys"] = sorted(sx.login_json.keys()) if isinstance(sx.login_json, dict) else str(type(sx.login_json))
+
+        orgs = find_orgs(sx.login_json)
+        ids = [x.strip() for x in os.environ.get("SMAXTEC_ORG_IDS", "").split(",") if x.strip()]
+        for oid in ids:
+            if oid not in orgs:
+                try:
+                    o = sx.get(f"/organisations/{oid}")
+                    orgs[oid] = (o or {}).get("name", oid)
+                except Exception as e:  # noqa: BLE001
+                    status["errors"].append(f"목장 ID 하나를 읽지 못함: {e}")
+        if ids:
+            orgs = {k: v for k, v in orgs.items() if k in ids}
+        if not orgs:
+            raise RuntimeError("계정에 연결된 목장을 찾지 못했습니다. SMAXTEC_ORG_IDS 비밀값에 목장 ID를 넣어 보세요")
+        log(f"목장 {len(orgs)}곳 확인")
+
+        today = datetime.datetime.now(KST).date().isoformat()
+        first_diag = True
+        for oid, name in orgs.items():
+            parsed = parse_org_name(name)
+            if not parsed:
+                status["skipped"].append(name)
+                continue
+            code, farm, region = parsed
+            snap = json.loads(json.dumps(EMPTY))
+            diag = {}
+            try:
+                try:
+                    animals = as_list(sx.get(f"/organisations/{oid}/animals", archived="false"))
+                    from_animals(animals, snap)
+                    diag["animals"] = len(animals)
+                    if first_diag:
+                        diag["animal_fields"] = value_counts(animals)
+                except Exception as e:  # noqa: BLE001
+                    diag["animals_error"] = str(e)
+                try:
+                    diag["herd_dev_keys"] = from_herd_dev(sx.get(f"/organisations/{oid}/herd_development"), snap)
+                except Exception as e:  # noqa: BLE001
+                    diag["herd_dev_error"] = str(e)
+                try:
+                    todos = as_list(sx.get(f"/organisations/{oid}/todos", done="false"))
+                    tc = collections.Counter(todo_type(t) for t in todos)
+                    diag["todo_types"] = dict(tc)
+                    diag["todo_map"] = map_todos(tc, snap)
+                except Exception as e:  # noqa: BLE001
+                    diag["todos_error"] = str(e)
+
+                doc = {"farm": farm, "date": today, "code": code, "region": region,
+                       **snap, "source": "api", "updatedAt": now_ms()}
+                db.collection("sx").document(f"sx{code}_{today.replace('-', '')}").set(doc)
+                status["farms"] += 1
+            except Exception as e:  # noqa: BLE001
+                status["errors"].append(f"{code}: {e}")
+            if first_diag:
+                status["diag"]["sample_farm"] = code
+                status["diag"]["sample"] = diag
+                first_diag = False
+            else:
+                status["diag"].setdefault("todo_types_all", {})
+                for k, v in (diag.get("todo_types") or {}).items():
+                    status["diag"]["todo_types_all"][k] = status["diag"]["todo_types_all"].get(k, 0) + v
+        status["ok"] = status["farms"] > 0 and not status["errors"]
+        log(f"완료: {status['farms']}곳 저장, 건너뜀 {len(status['skipped'])}, 오류 {len(status['errors'])}")
+    except Exception as e:  # noqa: BLE001
+        status["errors"].append(str(e))
+        log("실패: " + str(e).split("\n")[0])
+        traceback.print_exc(limit=0)
+    status["at"] = now_ms()
+    status_ref.set(status)
+    return 0 if status["farms"] else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

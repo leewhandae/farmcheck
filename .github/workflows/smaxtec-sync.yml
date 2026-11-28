@@ -1,0 +1,32 @@
+name: smaXtec 자동 연동
+
+on:
+  schedule:
+    - cron: "0 21 * * *"   # 매일 한국 시간 아침 6시
+  workflow_dispatch: {}      # Actions 화면의 'Run workflow' 버튼으로 바로 실행
+
+permissions:
+  contents: read
+
+concurrency:
+  group: smaxtec-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 준비
+        run: pip install --quiet requests==2.32.3 firebase-admin==6.5.0
+      - name: smaXtec 자료 가져오기
+        run: python sync/smaxtec_sync.py
+        env:
+          SMAXTEC_USER: ${{ secrets.SMAXTEC_USER }}
+          SMAXTEC_PASSWORD: ${{ secrets.SMAXTEC_PASSWORD }}
+          SMAXTEC_ORG_IDS: ${{ secrets.SMAXTEC_ORG_IDS }}
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
