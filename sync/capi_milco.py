@@ -139,21 +139,39 @@ class Intranet:
         diag["stars"] = sum(1 for tr in sp.select("tr[data-fcode]") if "star_full" in str(tr))
         return farms
 
-    def milco_excel(self, farm):
-        """목장을 고르고 MILCO → 개체 분석(예정일) → 엑셀 다운로드. (검정일, 파일이름, 바이트) 반환"""
+    def open_report(self, farm, year):
+        """목장을 고르고 MILCO → 개체 분석(예정일) 화면을 엽니다. (화면, 그 해 검정일 목록) 반환"""
         self.s.get(FARM_URL.format(fc=farm["fc"], fk=farm["fk"]), timeout=60)
         r = self.s.get(REPORT_URL, timeout=60)
         sp = self.soup(r.text)
+        ysel = sp.find("select", attrs={"name": re.compile(r"id_select_year$")})
+        if ysel:
+            yopt = ysel.find("option", selected=True)
+            if not yopt or yopt.get("value") != str(year):
+                sp = self.postback(sp, ysel["name"], {ysel["name"]: str(year)})
         link = sp.find("a", id=re.compile(r"id_link_report_003$"))
         if link:  # 개체 분석(예정일) 보고서 고르기
             m = re.search(r"__doPostBack\('([^']+)'", link.get("href", ""))
-            data = form_fields(sp)
-            data["__EVENTTARGET"], data["__EVENTARGUMENT"] = (m.group(1) if m else ""), ""
-            r = self.s.post(REPORT_URL, data=data, timeout=90)
-            sp = self.soup(r.text)
+            sp = self.postback(sp, m.group(1) if m else "")
         sel = sp.find("select", attrs={"name": re.compile(r"id_select_current_date$")})
-        opt = (sel.find("option", selected=True) or sel.find("option")) if sel else None
-        test = opt.get("value") if opt else ""
+        dates = [o.get("value") for o in sel.find_all("option")] if sel else []
+        return sp, [d for d in dates if d and d.startswith(str(year))]
+
+    def postback(self, sp, target, extra=None):
+        data = form_fields(sp)
+        if extra:
+            data.update(extra)
+        data["__EVENTTARGET"], data["__EVENTARGUMENT"] = target, ""
+        r = self.s.post(REPORT_URL, data=data, timeout=90)
+        return self.soup(r.text)
+
+    def milco_excel(self, sp, test):
+        """열린 보고서 화면에서 검정일(test)을 고르고 엑셀 다운로드. (화면, 파일이름, 형식, 바이트) 반환"""
+        sel = sp.find("select", attrs={"name": re.compile(r"id_select_current_date$")})
+        if sel:
+            cur = sel.find("option", selected=True)
+            if not cur or cur.get("value") != test:
+                sp = self.postback(sp, sel["name"], {sel["name"]: test})
         btn = sp.find("input", attrs={"name": re.compile(r"id_btn_excel$")})
         if not btn:
             raise RuntimeError("엑셀 다운로드 버튼을 찾지 못함")
@@ -166,12 +184,12 @@ class Intranet:
             raise RuntimeError("엑셀 대신 화면이 돌아옴 (검정 자료가 없거나 세션 만료)")
         cd = r.headers.get("content-disposition", "")
         m = re.search(r"filename\*?=(?:UTF-8'')?\"?([^\";]+)", cd, re.I)
-        fname = unquote(m.group(1)) if m else f"MILCO_{farm['name']}_{test}.xlsx"
+        fname = unquote(m.group(1)) if m else f"MILCO_{test}.xlsx"
         try:  # 일부 서버는 파일이름을 latin-1로 보냄
             fname = fname.encode("latin-1").decode("utf-8")
         except (UnicodeEncodeError, UnicodeDecodeError):
             pass
-        return test, fname, ctype, r.content
+        return sp, fname, ctype, r.content
 
 
 def main():
@@ -230,25 +248,33 @@ def main():
         farms = it.starred_farms(status["diag"])
         status["farms"] = len(farms)
         log(f"고정 목장 {len(farms)}곳")
+        year = int(os.environ.get("MILCO_YEAR") or now.year)  # 올해 검정 전부 (이미 받은 검정일은 건너뜀)
         for f in farms:
             try:
-                test, fname, ctype, content = it.milco_excel(f)
-                if not test:
-                    status["errors"].append(f"{f['name']}: 검정일 없음")
+                sp, dates = it.open_report(f, year)
+                if not dates:
+                    status["errors"].append(f"{f['name']}: {year}년 검정 없음")
                     continue
-                td = f"{test[:4]}-{test[4:6]}-{test[6:8]}"
-                key = re.sub(r"[^0-9A-Za-z_-]", "", f"{f['union'] or f['fc']}_{test}")[:60]
-                ref = db.collection("milcoraw").document(key)
-                if ref.get().exists:
-                    status["same"] += 1
-                    continue
-                if len(content) > 650_000:  # Firestore 문서 1MB 한도 (base64로 1.33배)
-                    status["errors"].append(f"{f['name']}: 파일이 너무 큼")
-                    continue
-                ref.set({"farm": f["name"], "testDate": td, "fname": fname, "ctype": ctype,
-                         "b64": base64.b64encode(content).decode(), "size": len(content),
-                         "at": int(time.time() * 1000), "done": False})
-                status["new"].append(f"{f['name']} {td}")
+                for test in dates:
+                    td = f"{test[:4]}-{test[4:6]}-{test[6:8]}"
+                    key = re.sub(r"[^0-9A-Za-z_-]", "", f"{f['union'] or f['fc'][:12]}_{test}")[:60]
+                    ref = db.collection("milcoraw").document(key)
+                    if ref.get().exists:
+                        status["same"] += 1
+                        continue
+                    try:
+                        sp, fname, ctype, content = it.milco_excel(sp, test)
+                    except Exception as e:  # noqa: BLE001
+                        status["errors"].append(f"{f['name']} {td}: {e}")
+                        continue
+                    if len(content) > 650_000:  # Firestore 문서 1MB 한도 (base64로 1.33배)
+                        status["errors"].append(f"{f['name']} {td}: 파일이 너무 큼")
+                        continue
+                    ref.set({"farm": f["name"], "testDate": td, "fname": fname, "ctype": ctype,
+                             "b64": base64.b64encode(content).decode(), "size": len(content),
+                             "at": int(time.time() * 1000), "done": False})
+                    status["new"].append(f"{f['name']} {td}")
+                    time.sleep(0.5)
             except Exception as e:  # noqa: BLE001
                 status["errors"].append(f"{f['name']}: {e}")
             time.sleep(1)
