@@ -447,7 +447,7 @@ def event_label(ev):
     for key, pat in HEALTH_RULES:
         if re.search(pat, low):
             return key, COND_KO[key]
-    return None, (EVENT_LABELS.get(et) or f"건강 알림({et})")
+    return None, "건강 알림"
 
 
 def ts_text(ts):
@@ -485,8 +485,9 @@ def load_event_names(sx, status):
         # 실제 모양: {"id": "temperature", "name": [104, 106, ...]} — 분류 이름과 그 안의 이벤트 번호들
         if isinstance(r, dict) and isinstance(r.get("id"), str) and isinstance(r.get("name"), list):
             groups[r["id"]] = [x for x in r["name"] if isinstance(x, int)]
-            for x in groups[r["id"]]:
-                names.setdefault(x, r["id"])
+            if r["id"] not in ("event_types", "all", "types"):  # 전체 목록은 이름이 아님
+                for x in groups[r["id"]]:
+                    names.setdefault(x, r["id"])
             continue
         if isinstance(r, dict):
             i = r.get("event_type", r.get("id", r.get("type")))
