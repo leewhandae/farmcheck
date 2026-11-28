@@ -454,7 +454,8 @@ def ts_text(ts):
     if isinstance(ts, (int, float)) and ts > 0:
         if ts > 1e12:
             ts /= 1000
-        return datetime.datetime.fromtimestamp(ts, KST).strftime("%m/%d %H:%M")
+        # smaXtec 이벤트 시각은 현지 시각을 그대로 숫자로 담고 있어 UTC로 읽어야 현황판과 같습니다
+        return datetime.datetime.fromtimestamp(ts, datetime.timezone.utc).strftime("%m/%d %H:%M")
     return ""
 
 
