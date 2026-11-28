@@ -251,6 +251,27 @@ table.t td{padding:9px 6px}
 .legend{font-size:13px}
 .sx-t{font-size:14px;color:var(--fg)}
 .sx-d{font-size:12.5px}
+/* 목장 한눈에 */
+.seg2{display:flex;background:var(--sunk);border-radius:12px;padding:4px;gap:4px}
+.seg2 button{flex:1;border:0;background:transparent;padding:10px;border-radius:9px;font-size:16px;font-weight:700;color:var(--muted);cursor:pointer}
+.seg2 button.on{background:var(--surface);color:var(--fg);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.ov-sum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.ov-sum div{background:var(--accent);color:var(--accent-fg);border-radius:var(--r);padding:10px 12px;display:flex;flex-direction:column}
+.ov-sum span{font-size:13px;opacity:.9}.ov-sum b{font-size:22px;font-weight:800}
+.ov-sort{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.ov-sort span{font-size:13.5px;color:var(--muted);font-weight:600}
+.ov-sort button{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 12px;font-size:14.5px;font-weight:700;cursor:pointer}
+.ov-sort button.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.ovc{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;display:flex;flex-direction:column;gap:8px;cursor:pointer;text-align:left;font:inherit;color:inherit;width:100%}
+.ovc:hover{border-color:var(--accent)}
+.ovc-h{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.ovc-h b{font-size:19px;font-weight:800}.ovc-h span{font-size:13.5px;color:var(--muted)}
+.ovc-h .rk{font-size:13px;font-weight:800;color:var(--accent);min-width:1.6em}
+.ovc-m{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.ovc-m div{display:flex;flex-direction:column;background:var(--sunk);border-radius:8px;padding:6px 8px;border-left:4px solid var(--line)}
+.ovc-m div.g{border-left-color:var(--good)}.ovc-m div.w{border-left-color:var(--warn)}.ovc-m div.b{border-left-color:var(--bad)}
+.ovc-m span{font-size:12px;color:var(--muted);font-weight:600}.ovc-m b{font-size:18px;font-weight:800;line-height:1.2}.ovc-m em{font-style:normal;font-size:12px;font-weight:700}
+.ovc-f{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13.5px;color:var(--muted)}
+.ovc-f svg{width:90px;height:26px;margin-left:auto}
+@media (max-width:480px){.ovc-m{grid-template-columns:repeat(2,minmax(0,1fr))}.ov-sum b{font-size:20px}}
 /* 목장 고르기 */
 .f-farm{display:flex;gap:8px;align-items:flex-end;grid-column:1/-1}.f-farm label{flex:1}.f-farm .btn{height:46px;padding:0 16px;font-size:16px}
 .fq{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.fq:empty{display:none}
@@ -392,6 +413,8 @@ textarea.code{font-family:ui-monospace,Consolas,monospace;font-size:12.5px;min-h
 
   <!-- 기록 -->
   <section class="view" id="v-records" hidden>
+    <div class="seg2" id="recMode"><button type="button" data-rm="ov" class="on">목장 한눈에</button><button type="button" data-rm="rec">점검 기록</button></div>
+    <div id="ovBox" class="stack"></div>
     <input class="search" id="recSearch" placeholder="목장 이름으로 찾기" autocomplete="off">
     <div id="recList" style="display:flex;flex-direction:column;gap:12px"></div>
   </section>
@@ -686,7 +709,7 @@ function reportText(data,id){
   return L.join("\n");
 }
 /* ---------- 새 버전 알림: 고칠 때마다 APP_VER를 올리면, 열려 있는 앱에 '새로고침' 안내가 뜹니다 ---------- */
-const APP_VER="2026-11-28.9";
+const APP_VER="2026-11-28.10";
 async function checkVersion(){try{const t=await fetch(location.pathname+"?vc="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=t.match(/const APP_VER="([^"]+)"/);if(m&&m[1]!==APP_VER)$("#verBanner").hidden=false}catch(e){}}
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")checkVersion()});setInterval(checkVersion,30*60*1000);
 
@@ -787,7 +810,36 @@ function renderReport(){
 }
 
 /* ---------- records (grouped by farm) ---------- */
-function renderRecords(){
+/* ---------- 목장 한눈에: 등록 목장의 최신 MILCO 생산성 성적 + smaXtec ---------- */
+let recMode="ov",ovSort="milk";
+const OV_SORTS=[["milk","유량",r=>-(r.i?.milk_avg??-1)],["scc","체세포",r=>r.i?.scc_ratio??9],["open","공태",r=>r.i?.days_open_avg??9999],["ci","분만간격",r=>r.i?.ci_pred_avg??99],["hp","건강+",r=>-(r.hp)],["name","이름",null]];
+function ovRows(){return allFarms().map(f=>{const ts=farmTests(f).filter(t=>(t.cows||[]).length),t=ts[0],p=ts[1];const i=t?factsOf(t).ind:null,pi=p?factsOf(p).ind:null;const sx=sxLatest(f,"");
+  const trend=ts.slice(0,9).reverse().map(x=>factsOf(x).ind.milk_avg);return{f,t,i,pi,hp:(sx?.hp||[]).length,ins:(sx?.ins||[]).length,trend}})}
+function spark(v){v=v.filter(x=>x!=null);if(v.length<2)return"";const mn=Math.min(...v),mx=Math.max(...v),r=mx-mn||1;const pts=v.map((x,i)=>`${(i/(v.length-1)*88+1).toFixed(1)},${(24-(x-mn)/r*22).toFixed(1)}`).join(" ");
+  return`<svg viewBox="0 0 90 26" aria-label="유량 추세"><polyline points="${pts}" fill="none" style="stroke:var(--accent)" stroke-width="2"/><circle cx="${pts.split(" ").pop().split(",")[0]}" cy="${pts.split(" ").pop().split(",")[1]}" r="2.6" style="fill:var(--accent)"/></svg>`}
+function ovMetric(label,val,unit,tone,delta,dtone){return`<div class="${tone}"><span>${label}</span><b class="num">${val}<small style="font-size:12px;color:var(--muted)">${unit}</small></b>${delta?`<em style="color:var(--${dtone})">${delta}</em>`:""}</div>`}
+function renderOverview(){const B=$("#ovBox");if(!B)return;const q=$("#recSearch").value.trim();let rows=ovRows().filter(r=>!q||r.f.includes(q));
+  const withT=rows.filter(r=>r.i);const cows=withT.reduce((a,r)=>a+r.i.herd,0);const milkW=cows?withT.reduce((a,r)=>a+(r.i.milk_avg||0)*r.i.herd,0)/cows:null;
+  const S=OV_SORTS.find(s=>s[0]===ovSort);rows.sort((a,b)=>{if(!a.i&&b.i)return 1;if(a.i&&!b.i)return-1;if(!S[2])return a.f.localeCompare(b.f,"ko");return S[2](a)-S[2](b)||a.f.localeCompare(b.f,"ko")});
+  const tone=(ok,warn)=>ok==null?"":ok?"g":warn?"w":"b";
+  B.innerHTML=`<div class="ov-sum"><div><span>목장</span><b class="num">${rows.length}</b></div><div><span>검정 착유우</span><b class="num">${cows.toLocaleString("ko-KR")}두</b></div><div><span>두당 평균 유량</span><b class="num">${milkW==null?"–":fmt(milkW,1)}<small style="font-size:13px">kg</small></b></div></div>
+   <div class="ov-sort"><span>정렬</span>${OV_SORTS.map(([k,l])=>`<button type="button" data-os="${k}" class="${k===ovSort?"on":""}">${l}${k==="milk"||k==="hp"?" ↓":k==="name"?"":" ↑"}</button>`).join("")}</div>
+   ${rows.map((r,n)=>{const i=r.i,pi=r.pi;const d=(k,dec=1,sfx="")=>i&&pi&&i[k]!=null&&pi[k]!=null?{t:(i[k]-pi[k]>=0?"+":"−")+fmt(Math.abs(i[k]-pi[k])*(sfx==="%p"?100:1),dec)+sfx,c:dTone(k,i[k],pi[k])}:null;
+     if(!i)return`<button type="button" class="ovc" data-ov="${esc(r.f)}"><div class="ovc-h"><b>${esc(r.f)}</b><span>MILCO 검정자료 없음</span></div>${r.hp||r.ins?`<div class="ovc-f">smaXtec ${r.hp?`<b style="color:var(--bad)">건강+ ${r.hp}</b>`:""} ${r.ins?`<b style="color:var(--good)">수정 ${r.ins}</b>`:""}</div>`:""}</button>`;
+     const dm=d("milk_avg"),ds=d("scc_ratio",0,"%p"),dd=d("days_open_avg",0),dc=d("ci_pred_avg");
+     return`<button type="button" class="ovc" data-ov="${esc(r.f)}"><div class="ovc-h">${S[2]?`<span class="rk">${n+1}</span>`:""}<b>${esc(r.f)}</b><span>검정 ${esc(r.t.testDate.slice(5).replace("-","/"))} · ${i.herd}두 · 비유 ${fmt(i.dim_avg,0)}일</span></div>
+      <div class="ovc-m">${ovMetric("평균 유량",fmt(i.milk_avg,1),"kg","",dm?.t,dm?.c)}
+       ${ovMetric("체세포 200천↑",i.scc_ratio==null?"–":fmt(i.scc_ratio*100,0),"%",tone(i.scc_ratio==null?null:i.scc_ratio<=.15,i.scc_ratio<=.25),ds?.t,ds?.c)}
+       ${ovMetric("평균 공태",fmt(i.days_open_avg,0),"일",tone(i.days_open_avg==null?null:i.days_open_avg<=130,i.days_open_avg<=150),dd?.t,dd?.c)}
+       ${ovMetric("분만간격",fmt(i.ci_pred_avg,1),"개월",tone(i.ci_pred_avg==null?null:i.ci_pred_avg<=13.5,i.ci_pred_avg<=14),dc?.t,dc?.c)}</div>
+      <div class="ovc-f"><span>MUN 이탈 ${i.mun_out_ratio==null?"–":fmt(i.mun_out_ratio*100,0)+"%"}</span>${r.hp?`<b style="color:var(--bad)">건강+ ${r.hp}</b>`:""}${r.ins?`<b style="color:var(--good)">수정 ${r.ins}</b>`:""}${spark(r.trend)}</div></button>`}).join("")}
+   <div class="muted">카드를 누르면 그 목장의 컨설팅 보고서가 열립니다. 왼쪽 색 띠: 초록 목표 달성 · 주황 주의 · 빨강 개선 필요. 작은 그래프는 최근 검정 유량 추세입니다.</div>`;
+  B.querySelectorAll("[data-os]").forEach(b=>b.onclick=()=>{ovSort=b.dataset.os;renderOverview()});
+  B.querySelectorAll("[data-ov]").forEach(b=>b.onclick=async()=>{await selectFarm(b.dataset.ov);tab("report")})}
+function setRecMode(m){recMode=m;document.querySelectorAll("#recMode button").forEach(b=>b.classList.toggle("on",b.dataset.rm===m));$("#ovBox").hidden=m!=="ov";$("#recList").hidden=m!=="rec";if(m==="ov")renderOverview();else renderRecords()}
+$("#recMode").addEventListener("click",e=>{const b=e.target.closest("[data-rm]");if(b)setRecMode(b.dataset.rm)});
+function renderRecords(){if(recMode==="ov"){$("#recList").hidden=true;$("#ovBox").hidden=false;renderOverview();return}
+  $("#recList").hidden=false;$("#ovBox").hidden=true;
   const L=$("#recList");const q=$("#recSearch").value.trim();
   if(!db){L.innerHTML=`<div class="empty">저장소에 연결되지 않아 기록을 볼 수 없습니다.</div>`;return}
   const groups={};records.forEach(r=>{const f=r.data.farm.trim();(groups[f]=groups[f]||[]).push(r)});
