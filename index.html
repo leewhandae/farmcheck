@@ -251,6 +251,17 @@ table.t td{padding:9px 6px}
 .legend{font-size:13px}
 .sx-t{font-size:14px;color:var(--fg)}
 .sx-d{font-size:12.5px}
+/* 목장 고르기 */
+.f-farm{display:flex;gap:8px;align-items:flex-end;grid-column:1/-1}.f-farm label{flex:1}.f-farm .btn{height:46px;padding:0 16px;font-size:16px}
+.fq{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.fq:empty{display:none}
+.fq .fqt{font-size:13.5px;color:var(--muted);font-weight:600;width:100%}
+.fq button{border:1px solid var(--line);background:var(--sunk);border-radius:999px;padding:8px 14px;font-size:15.5px;font-weight:700;cursor:pointer}
+.fq button.on{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+.fp-list{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:var(--r);overflow:hidden;max-height:62vh;overflow-y:auto}
+.fp-row{display:flex;align-items:center;gap:10px;padding:13px 14px;border-top:1px solid var(--line);background:var(--surface);cursor:pointer;text-align:left;border-left:0;border-right:0;border-bottom:0;width:100%;font:inherit;color:inherit}
+.fp-row:first-child{border-top:0}.fp-row:hover,.fp-row:focus-visible{background:var(--accent-soft)}
+.fp-row b{font-size:18px;flex:1;min-width:0}.fp-row span{font-size:13.5px;color:var(--muted);text-align:right;line-height:1.4}
+.fp-row.cur{background:var(--accent-soft)}
 /* 컨설팅 보고서 */
 .sec-h{font-size:20px;font-weight:800;margin:6px 0 -4px;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
 .sec-h small{font-size:13.5px;font-weight:500;color:var(--muted)}
@@ -298,11 +309,12 @@ textarea.code{font-family:ui-monospace,Consolas,monospace;font-size:12.5px;min-h
   <section class="view" id="v-check">
     <div class="card">
       <div class="grid">
-        <label class="f">목장 이름<input id="farm" placeholder="예: 대성우목장" autocomplete="off" list="farmNames"></label>
+        <div class="f-farm"><label class="f">목장 이름<input id="farm" placeholder="목장 고르기를 누르세요" autocomplete="off" list="farmNames"></label><button class="btn primary" type="button" id="farmPick">목장 고르기</button></div>
         <label class="f">점검일<input id="date" type="date"></label>
         <label class="f">점검자<input id="inspector" placeholder="이름" autocomplete="off"></label>
       </div>
       <datalist id="farmNames"></datalist>
+      <div id="farmQuick" class="fq"></div>
       <h2 style="margin-top:14px">사육 두수</h2>
       <div class="grid4" style="margin-top:6px">
         <label class="f">착유우<input id="h_milking" inputmode="numeric" class="num"></label>
@@ -523,7 +535,7 @@ $("#cats").addEventListener("input",e=>{
 $("#farm").addEventListener("input",e=>{cur.farm=e.target.value;paintHeader();changed();
   {const ct=curTest().t;$("#cowIds").innerHTML=ct?(ct.cows||[]).map(c=>`<option value="${esc(c.id)}"></option>`).join(""):""}
   const d=milkFor(cur.farm,selMonth);if(d){mcur=clone(d.weeks);paintWeeks()}else if(hasWeeks(mcur))milkChanged();
-  sxFarmChanged();});
+  sxFarmChanged();renderFarmQuick();});
 $("#date").addEventListener("input",async e=>{cur.date=e.target.value;paintHeader();changed();
   const m=(cur.date||"").slice(0,7);if(m&&m!==selMonth){await flushMilk();selMonth=m;loadMilk()}
   if(cur.date&&cur.date!==sxDate){await flushSx();sxDate=cur.date;loadSx()}});
@@ -674,7 +686,7 @@ function reportText(data,id){
   return L.join("\n");
 }
 /* ---------- 새 버전 알림: 고칠 때마다 APP_VER를 올리면, 열려 있는 앱에 '새로고침' 안내가 뜹니다 ---------- */
-const APP_VER="2026-11-28.8";
+const APP_VER="2026-11-28.9";
 async function checkVersion(){try{const t=await fetch(location.pathname+"?vc="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=t.match(/const APP_VER="([^"]+)"/);if(m&&m[1]!==APP_VER)$("#verBanner").hidden=false}catch(e){}}
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")checkVersion()});setInterval(checkVersion,30*60*1000);
 
@@ -859,7 +871,36 @@ function tab(n){document.querySelectorAll(".tabs button").forEach(b=>b.classList
 document.querySelectorAll(".tabs button").forEach(b=>b.addEventListener("click",()=>tab(b.dataset.tab)));
 let tt;function toast(m){const t=$("#toast");t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,2400)}
 let farmDocs={};
-function refreshViews(){$("#farmNames").innerHTML=[...new Set([...records.map(r=>r.data.farm.trim()),...Object.values(sxDocs).map(d=>d.farm),...Object.values(farmDocs).map(d=>d.name)].filter(Boolean))].sort((a,b)=>a.localeCompare(b,"ko")).map(f=>`<option value="${esc(f)}"></option>`).join("");
+/* ---------- 목장 고르기: 목록에서 눌러 고르기 + 최근 목장 한 번에 ---------- */
+function allFarms(){return[...new Set([...records.map(r=>r.data.farm.trim()),...Object.values(sxDocs).map(d=>d.farm),...Object.values(farmDocs).map(d=>d.name),...Object.values(milcoDocs).map(d=>d.farm)].filter(Boolean))]}
+function farmInfo(f){const ins=records.filter(r=>r.data.farm.trim()===f).map(r=>r.data.date||"").sort().pop()||"";const mt=farmTests(f)[0];const sx=sxLatest(f,"");
+  return{ins,milco:mt?.testDate||"",hp:(sx?.hp||[]).length,ins_n:(sx?.ins||[]).length}}
+function recentFarms(n){const m={};records.forEach(r=>{const f=r.data.farm.trim();const t=r.data.updatedAt||0;if(f&&(!m[f]||t>m[f]))m[f]=t});return Object.entries(m).sort((a,b)=>b[1]-a[1]).slice(0,n).map(x=>x[0])}
+function renderFarmQuick(){const B=$("#farmQuick");if(!B)return;if(readOnly){B.innerHTML="";return}const cf=cur.farm.trim();
+  let list=recentFarms(6);if(list.length<6)allFarms().sort((a,b)=>a.localeCompare(b,"ko")).forEach(f=>{if(list.length<6&&!list.includes(f))list.push(f)});
+  B.innerHTML=list.length?`<span class="fqt">${recentFarms(1).length?"최근 목장 — 누르면 바로 바뀝니다":"목장 — 누르면 바로 바뀝니다"}</span>`+list.map(f=>`<button type="button" class="${f===cf?"on":""}" data-qf="${esc(f)}">${esc(f)}</button>`).join(""):""}
+function openFarmPicker(){const cf=cur.farm.trim();
+  const rows=()=>{const q=($("#fpQ")?.value||"").trim();const fs=allFarms().filter(f=>!q||f.includes(q)).sort((a,b)=>a.localeCompare(b,"ko"));
+    return fs.length?fs.map(f=>{const i=farmInfo(f),bits=[i.ins?"점검 "+i.ins.slice(5).replace("-","/"):"",i.milco?"검정 "+i.milco.slice(5).replace("-","/"):"",i.hp?`<b style="color:var(--bad);font-size:13.5px">건강+ ${i.hp}</b>`:""].filter(Boolean);
+      return`<button type="button" class="fp-row ${f===cf?"cur":""}" data-pf="${esc(f)}"><b>${esc(f)}</b><span>${bits.join("<br>")||"기록 없음"}</span></button>`}).join(""):`<div class="muted" style="padding:14px">"${esc(q)}"에 맞는 목장이 없습니다. 아래 칸에 새 목장 이름을 넣고 추가하세요.</div>`};
+  openOv(`<h3>목장 고르기</h3><input class="search" id="fpQ" placeholder="목장 이름 찾기" autocomplete="off">
+    <div class="fp-list" id="fpList">${rows()}</div>
+    ${readOnly?"":`<div class="row" style="margin-top:12px"><label class="f">새 목장 추가<input id="fpNew" placeholder="새 목장 이름" autocomplete="off"></label><button class="btn" type="button" id="fpAdd">추가하고 고르기</button></div>`}`);
+  $("#fpQ").oninput=()=>{$("#fpList").innerHTML=rows()};
+  $("#fpList").onclick=e=>{const b=e.target.closest("[data-pf]");if(b){closeOv();selectFarm(b.dataset.pf)}};
+  if($("#fpAdd"))$("#fpAdd").onclick=async()=>{const n=$("#fpNew").value.trim();if(!n){$("#fpNew").focus();return}
+    if(!allFarms().includes(n)){try{await db.colf("farms").doc("u"+rid().slice(0,16)).set({name:n,source:"app",at:Date.now()})}catch(e){}}closeOv();selectFarm(n)}}
+async function selectFarm(name){name=(name||"").trim();if(!name)return;if(cur.farm.trim()===name){tab("check");return}
+  await flushAll();
+  const hasWork=curId||Object.keys(cur.checks).length||cur.cows.length||cur.notes||cur.prod.milk;
+  if(hasWork){const n=blank();n.inspector=cur.inspector;cur=n;curId=null}
+  cur.farm=name;
+  // 사육 두수가 비어 있으면 smaXtec 최근 우군 숫자로 채웁니다
+  const s=sxLatest(name,"");if(s&&!cur.herd.milking&&!cur.herd.dry&&!cur.herd.heifer)cur.herd={milking:s.herd.milking||"",dry:s.herd.dry||"",heifer:s.herd.heifer||"",calf:""};
+  fillForm();setStatus("","");tab("check");renderFarmQuick();toast(name+(hasWork?" 새 점검을 시작합니다":" 목장을 골랐습니다"))}
+$("#farmPick").addEventListener("click",openFarmPicker);
+$("#farmQuick").addEventListener("click",e=>{const b=e.target.closest("[data-qf]");if(b)selectFarm(b.dataset.qf)});
+function refreshViews(){renderFarmQuick();$("#farmNames").innerHTML=[...new Set([...records.map(r=>r.data.farm.trim()),...Object.values(sxDocs).map(d=>d.farm),...Object.values(farmDocs).map(d=>d.name)].filter(Boolean))].sort((a,b)=>a.localeCompare(b,"ko")).map(f=>`<option value="${esc(f)}"></option>`).join("");
   if(!$("#v-records").hidden)renderRecords();if(!$("#v-report").hidden)renderReport();if(!$("#v-prod").hidden){paintProd();paintMilkCalc();renderHistory()}}
 
 /* ================= MILCO 검정분석 ================= */
