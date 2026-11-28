@@ -674,7 +674,7 @@ function reportText(data,id){
   return L.join("\n");
 }
 /* ---------- 새 버전 알림: 고칠 때마다 APP_VER를 올리면, 열려 있는 앱에 '새로고침' 안내가 뜹니다 ---------- */
-const APP_VER="2026-11-28.5";
+const APP_VER="2026-11-28.6";
 async function checkVersion(){try{const t=await fetch(location.pathname+"?vc="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=t.match(/const APP_VER="([^"]+)"/);if(m&&m[1]!==APP_VER)$("#verBanner").hidden=false}catch(e){}}
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")checkVersion()});setInterval(checkVersion,30*60*1000);
 
@@ -1353,7 +1353,11 @@ async function enter(u){const email=(u.email||"").toLowerCase();me={email,name:u
     catch(e){if(e.code==="unavailable"){let c=null;try{c=localStorage.getItem(RK)}catch(_){}  // 인터넷이 없을 때는 지난번 확인한 권한으로 엽니다
         if(c==="editor"||c==="viewer")myRole=c;else{showDenied(email,true);return}}else myRole=null}}
   if(!myRole){showDenied(email);return}
-  startApp(fsCol);setTimeout(checkSxLogin,1500)}
+  startApp(fsCol);
+  // 바로가기 주소: ?pw=capi (인트라넷) · ?pw=sx (smaXtec) 로 열면 비밀번호 창을 바로 띄웁니다
+  let pwq=null;try{pwq=new URLSearchParams(location.search).get("pw")}catch(e){}
+  if(pwq&&PW_KIND[pwq]&&myRole==="owner"){setTimeout(()=>promptSxPassword(false,pwq),800);try{history.replaceState(null,"",location.pathname)}catch(e){}}
+  else setTimeout(checkSxLogin,1500)}
 
 /* ---------- setup helper (before config.js is filled) ---------- */
 const RULES=`rules_version = '2';
