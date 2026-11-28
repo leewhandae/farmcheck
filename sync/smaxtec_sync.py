@@ -393,6 +393,7 @@ def from_herd_dev(j, snap):
 # smaXtec 이벤트 종류 번호 → 이름. 실제 값은 진단(events_types)으로 확인해 채웁니다.
 EVENT_LABELS = {
     # 2026-11-28 smaXtec 현황판 '건강 플러스'와 같은 소를 맞춰 보며 확인한 번호
+    101: "water intake low",       # 음수 섭취 부족 (2026-11-29 신샘목장 현황판으로 확인)
     104: "temperature increase",   # 체온 상승
     106: "temperature decrease",   # 체온 저하
     305: "rumination decrease",    # 반추 감소
@@ -407,7 +408,7 @@ HEALTH_RULES = [  # 이벤트 이름/분류 글자 → 건강 알림 칸
     ("drink", r"drink|water"),
 ]
 COND_KO = {"temp_hi": "체온 상승", "temp_lo": "체온 저하", "rum_lo": "반추 감소",
-           "rum_floor": "반추 하한선", "act_lo": "활동량 감소", "drink": "음수 이상"}
+           "rum_floor": "반추 하한선", "act_lo": "활동량 감소", "drink": "음수 섭취 부족"}
 
 
 def animal_info(a):
@@ -601,7 +602,8 @@ def main():
     db = firestore.client()
     status_ref = db.collection("sxmeta").document("status")
 
-    # 언제 실제로 돌릴지: 직접 실행, 매일 아침 6시대 정기, 앱의 '지금 업데이트' 요청
+    # 언제 실제로 돌릴지: 직접 실행, 하루 3번(6·12·18시대) 정기, 앱의 '지금 업데이트' 요청
+    # (smaXtec은 밤사이 음수 알림 등을 아침 늦게 올리기도 해서 하루 한 번으론 현황판과 어긋납니다)
     now_k = datetime.datetime.now(KST)
     force = os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch"
     try:
@@ -611,8 +613,9 @@ def main():
         last_at = (prev.to_dict() or {}).get("at", 0) if prev.exists else 0
     except Exception:  # noqa: BLE001
         req_at, last_at = 0, 0
-    last_day = datetime.datetime.fromtimestamp(last_at / 1000, KST).date() if last_at else None
-    sched = now_k.hour >= 6 and last_day != now_k.date()  # 오늘 아직 안 돌았으면 6시 이후 첫 확인 때
+    slots = [h for h in (6, 12, 18) if now_k.hour >= h]
+    slot_ms = int(now_k.replace(hour=slots[-1], minute=0, second=0, microsecond=0).timestamp() * 1000) if slots else None
+    sched = slot_ms is not None and last_at < slot_ms  # 이번 시간대(6·12·18시)에 아직 안 돌았으면
     if not (force or sched or req_at > last_at):
         log("할 일 없음")
         return 0

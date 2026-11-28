@@ -2,7 +2,7 @@ name: smaXtec 자동 연동
 
 on:
   schedule:
-    # 20분마다 깨어나 확인만 합니다. 실제 연동은 매일 아침 6시 이후 첫 확인 때 한 번,
+    # 20분마다 깨어나 확인만 합니다. 실제 연동은 하루 3번(6·12·18시 이후 첫 확인 때),
     # 또는 앱에서 '지금 업데이트'를 눌렀을 때만 합니다 (sync/smaxtec_sync.py 참고).
     - cron: "2,22,42 * * * *"
   workflow_dispatch: {}      # Actions 화면의 'Run workflow' 버튼으로 바로 실행
