@@ -344,6 +344,45 @@ a.btn{text-decoration:none;color:inherit;display:inline-flex;align-items:center;
 textarea.code{font-family:ui-monospace,Consolas,monospace;font-size:12.5px;min-height:110px}
 @media (max-width:480px){.grid4{grid-template-columns:repeat(2,minmax(0,1fr))}.bar{grid-template-columns:88px 1fr 52px}.prod-row{grid-template-columns:1fr 1fr}.prod-row .kpi{grid-column:1/-1}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* 월별 성적 리포트 (A4 세로 3장) */
+#mrep{position:fixed;inset:0;z-index:200;overflow:auto;background:#dfe5e1;color:#17241d;font-size:13px}
+body.mr-on{overflow:hidden}
+.mr-bar{position:sticky;top:0;z-index:2;display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 16px;background:#fff;border-bottom:1px solid #c9d2cc;color:#17241d}
+.mr-bar select{font-size:15px;padding:6px 8px;border:1px solid #b9c4bd;border-radius:8px;background:#fff;color:#17241d}.mr-sp{flex:1}
+.mr-page{box-sizing:border-box;width:210mm;min-height:297mm;margin:16px auto;padding:12mm 13mm 10mm;background:#fff;color:#17241d;box-shadow:0 2px 12px rgba(0,0,0,.15);display:flex;flex-direction:column;position:relative}
+.mr-h{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:3px solid #1f6b45;padding-bottom:6px}
+.mr-h b{font-size:22px;margin-right:10px}.mr-h span{font-size:14px;color:#46554d}.mr-h2{text-align:right;display:flex;flex-direction:column;gap:2px}
+.mr-pg{font-weight:700;color:#1f6b45!important}
+.mr-t{font-size:18px;margin:10px 0 8px;color:#1f6b45}
+#mrep h3{font-size:14.5px;margin:14px 0 6px;padding-left:8px;border-left:4px solid #1f6b45}#mrep h3 small{font-weight:400;color:#5b6a62;margin-left:6px;font-size:12px}
+.mr-kg{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.mr-k{border:1px solid #cfd8d2;border-radius:8px;padding:7px 9px;display:flex;flex-direction:column;gap:1px;min-height:74px}
+.mr-k>span{font-size:12px;color:#46554d}.mr-k b{font-size:21px;font-variant-numeric:tabular-nums}.mr-k b small{font-size:12px;font-weight:500;margin-left:2px}
+.mr-k em,.mr-l em{font-style:normal;font-size:12px;font-weight:600}.mr-goal{font-size:11px;color:#5b6a62;margin-top:auto}
+.mr-g{color:#1d7a3f}.mr-b{color:#c0392b}.mr-z{color:#6b7a72;font-style:normal}
+.mr-ok,.mr-ng{font-style:normal;font-weight:700;padding:0 5px;border-radius:4px;margin-left:3px}.mr-ok{background:#dff2e5;color:#1d7a3f}.mr-ng{background:#fbe3df;color:#b03a2e}
+.mr-tb{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.mr-tb th,.mr-tb td{border:1px solid #d3dbd6;padding:4px 6px;text-align:center}.mr-tb th{background:#eef3f0;font-weight:600;font-size:12px}
+.mr-tb th small{display:block;font-weight:400;color:#6b7a72;font-size:10.5px}.mr-tb td:first-child{text-align:left}.mr-tb .mr-l{text-align:left}
+.mr-trend td.mr-now{background:#fff6dc;font-weight:700}.mr-sm{font-size:12px}.mr-sm td,.mr-sm th{padding:3px 5px}
+.mr-key{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px}.mr-key li span{color:#1f6b45}
+.mr-two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.mr-bar2{display:grid;grid-template-columns:76px 1fr 78px;gap:6px;align-items:center;margin:4px 0}.mr-bar2>div{background:#eef1ef;height:14px;border-radius:3px;overflow:hidden}
+.mr-bar2 i{display:block;height:100%}.mr-bar2 .b0{background:#3d8f5f}.mr-bar2 .b1{background:#8cc29f}.mr-bar2 .b2{background:#e0a03a}.mr-bar2 .b3{background:#c0392b}.mr-bar2 b{text-align:right}.mr-bar2 small{font-weight:400;color:#6b7a72}
+.mr-note{font-size:12px;color:#46554d;margin:6px 0 0}
+.mr-act td:nth-child(3){font-weight:700}.mr-act i{font-style:normal;font-weight:700;padding:1px 6px;border-radius:4px}.mr-ph{background:#fbe3df;color:#b03a2e}.mr-pm{background:#fff0d2;color:#9a6400}.mr-pl{background:#e8eef9;color:#36559a}
+.mr-chips{display:flex;flex-wrap:wrap;gap:5px}.mr-chips span{border:1px solid #cfd8d2;border-radius:6px;padding:2px 7px;font-size:12px}
+.mr-note-in{width:100%;box-sizing:border-box;font:inherit;font-size:13.5px;line-height:1.6;border:1px dashed #9fb0a6;border-radius:8px;padding:8px 10px;resize:none;background:#fbfdfb;color:#17241d;overflow:hidden}
+.mr-sign{display:flex;justify-content:space-between;margin-top:14px;font-size:13px;color:#2c3a33}
+.mr-f{margin-top:auto;padding-top:8px;border-top:1px solid #d3dbd6;font-size:10.5px;color:#6b7a72}
+@media (max-width:820px){.mr-page{width:auto;min-height:0;margin:10px;padding:14px}.mr-kg{grid-template-columns:repeat(2,1fr)}.mr-two{grid-template-columns:1fr}.mr-tb{font-size:11px}}
+@media print{@page{size:A4 portrait;margin:0}
+  body.mr-on>*:not(#mrep){display:none!important}body.mr-on{overflow:visible;background:#fff}
+  #mrep{position:static;overflow:visible;background:#fff}.mr-bar,.mr-noprint{display:none!important}
+  .mr-page{margin:0;box-shadow:none;width:210mm;height:297mm;min-height:0;overflow:hidden;break-after:page;page-break-after:always}
+  .mr-page:last-child{break-after:auto;page-break-after:auto}.mr-note-in{border-color:#bbb;background:#fff}
+  #mrep *{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 </style>
 
 <header class="top"><div class="top-in">
@@ -742,7 +781,7 @@ function reportText(data,id){
   return L.join("\n");
 }
 /* ---------- 새 버전 알림: 고칠 때마다 APP_VER를 올리면, 열려 있는 앱에 '새로고침' 안내가 뜹니다 ---------- */
-const APP_VER="2026-11-29.4";
+const APP_VER="2026-11-29.5";
 async function checkVersion(){try{const t=await fetch(location.pathname+"?vc="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=t.match(/const APP_VER="([^"]+)"/);if(m&&m[1]!==APP_VER)$("#verBanner").hidden=false}catch(e){}}
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")checkVersion()});setInterval(checkVersion,30*60*1000);
 
@@ -813,7 +852,7 @@ function renderReport(){
   const answered=CATS.reduce((a,c)=>a+catScore(c,d).n,0),all=CATS.reduce((a,c)=>a+c.items.length,0);
   const iss=issuesOf(d);const cows=d.cows,b=cows.map(c=>num(c.bcs)).filter(x=>x!=null),lame=cows.filter(c=>+c.loco>=3).length,fl=cows.filter(cowFlagged);
   const delta=pt!=null&&t!=null?t-pt:null;const pc=perCow(d),a=monthAvg(mcur),[gl,gt]=sccGrade(a.scc);
-  V.innerHTML=`<div class="sec-h">컨설팅 보고서 <small>최신 검정 기준 · 자동 갱신</small></div>${consultHtml(cur.farm)}
+  V.innerHTML=`<div class="sec-h">컨설팅 보고서 <small>최신 검정 기준 · 자동 갱신</small></div><div class="rec-act" style="margin:-4px 0 10px"><button class="btn primary" type="button" id="mrOpen">🖨 월별 성적 리포트 (PC·인쇄 3장)</button></div>${consultHtml(cur.farm)}
   <div class="sec-h">현장 점검 결과 <small>${esc(d.date||"")}</small></div>
   <div class="card"><div class="score"><span class="big num" style="color:var(--${toneVar(tone(t))})">${t??"–"}</span><div>
    <b>종합 점수</b><div class="muted">${answered}/${all}개 항목 점검 · 양호 2점, 주의 1점, 불량 0점 환산</div>
@@ -838,9 +877,107 @@ function renderReport(){
   <h2>카톡·문자로 보내기</h2>
   <div class="card stack"><pre class="out" id="repText"></pre><button class="btn primary" id="copyRep" type="button">리포트 글 복사</button></div>`;
   $("#repText").textContent=reportText(d,curId);
+  $("#mrOpen").onclick=()=>openMonthlyReport(cur.farm,selTest[(cur.farm||"").trim()]);
   if($("#cCopy"))$("#cCopy").onclick=()=>copyText(consultText(cur.farm),"보고서를 복사했습니다. 카톡에 붙여넣으세요");
   $("#copyRep").onclick=()=>{const txt=reportText(d,curId);navigator.clipboard.writeText(txt).then(()=>toast("복사했습니다. 카톡에 붙여넣으세요"),()=>{const r=document.createRange();r.selectNodeContents($("#repText"));const s=getSelection();s.removeAllRanges();s.addRange(r);toast("글을 선택했습니다. 길게 눌러 복사하세요")})};
 }
+
+
+/* ================= 월별 성적 리포트 (PC·인쇄용 A4 3장): MILCO 검정 월별 추이 + 유생산 + 번식·조치 ================= */
+function mrStats(t){const cs=t.cows||[],avg=xs=>{xs=xs.filter(x=>x!=null);return xs.length?xs.reduce((a,x)=>a+x,0)/xs.length:null};
+  const F=factsOf(t),i=F.ind,sum=cs.reduce((a,c)=>a+(c.milk||0),0);
+  return{t,F,i,n:cs.length,sum,fat:avg(cs.map(c=>c.fat)),prot:avg(cs.map(c=>c.prot)),mun:avg(cs.map(c=>c.mun)),scc:avg(cs.map(c=>c.scc)),snf:avg(cs.map(c=>c.snf)),
+    fp:avg(cs.map(c=>c.fat&&c.prot?c.fat/c.prot:null))}}
+function openMonthlyReport(farm,testId){
+  const farms=[...new Set(Object.values(milcoDocs).map(d=>d.farm).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"ko"));
+  let f=(farm||"").trim();if(!farms.includes(f))f=farms[0]||"";
+  let el=$("#mrep");if(!el){el=document.createElement("div");el.id="mrep";document.body.appendChild(el)}
+  const ts=farmTests(f).filter(t=>(t.cows||[]).length);
+  if(!ts.length){el.innerHTML=`<div class="mr-bar"><b>월별 성적 리포트</b><span></span><button class="btn" type="button" data-mr="x">닫기</button></div><div class="mr-page"><p>MILCO 검정자료가 있는 목장이 없습니다.</p></div>`;el.hidden=false;document.body.classList.add("mr-on");el.onclick=e=>{if(e.target.closest('[data-mr="x"]'))closeMonthlyReport()};return}
+  const t=ts.find(x=>x.id===testId)||ts[0],k=ts.indexOf(t),p=ts[k+1]||null;
+  const S=mrStats(t),P=p?mrStats(p):null,i=S.i,pi=P?.i,F=S.F;
+  const hist=ts.slice(k,k+8).reverse().map(mrStats);
+  const fd=farmDocOf(f)[1]||{},quota=num(String(fd.quota||"").replace(/,/g,""));
+  const sx=sxLatest(f,"");
+  const ym=s=>s?`${s.slice(0,4)}년 ${+s.slice(5,7)}월`:"",md=s=>s?`${+s.slice(5,7)}/${+s.slice(8,10)}`:"";
+  const pp=x=>x==null?null:x*100;const P1=x=>x==null?"–":fmt(x*100,0)+"%";
+  /* 비교(전월) 표시: higher=true면 오를수록 좋음 */
+  const dlt=(v,pv,dg,higher,unit="")=>{if(v==null||pv==null)return"";const d=v-pv;if(Math.abs(d)<Math.pow(10,-dg)/2)return`<em class="mr-z">전월과 같음</em>`;
+    const good=higher==null?null:(d>0)===higher;return`<em class="${good==null?"mr-z":good?"mr-g":"mr-b"}">${d>0?"▲":"▼"} ${fmt(Math.abs(d),dg)}${unit}</em>`};
+  const judge=(ok)=>ok==null?"":ok?`<i class="mr-ok">양호</i>`:`<i class="mr-ng">개선</i>`;
+  const tile=(lab,val,unit,delta,goal,ok)=>`<div class="mr-k"><span>${lab}</span><b>${val}<small>${unit}</small></b><div>${delta||""}</div><small class="mr-goal">${goal?"기준 "+goal:""} ${judge(ok)}</small></div>`;
+  const head=(no,title)=>`<header class="mr-h"><div><b>${esc(f)}</b><span>${ym(t.testDate)} 검정 성적 리포트</span></div><div class="mr-h2"><span>검정일 ${esc(t.testDate)} · 검정 ${S.n}두</span><span class="mr-pg">${no} / 3</span></div></header><h2 class="mr-t">${title}</h2>`;
+  const foot=`<footer class="mr-f">자료: MILCO 개체분석(검정일 ${esc(t.testDate)})${p?` · 비교: 전월 검정 ${esc(p.testDate)}`:""}${sx?` · smaXtec ${esc(sx.date)}`:""} · 만든 날 ${today()}</footer>`;
+  /* ---------- 1장: 요약 + 월별 추이 + 핵심 ---------- */
+  const qr=quota&&S.sum?S.sum/quota:null;
+  let h1=head(1,"이달의 성적 요약")+`<div class="mr-kg">
+    ${tile("검정 두수",S.n,"두",P?dlt(S.n,P.n,0,null,"두"):"","","")}
+    ${tile("평균 유량",fmt(i.milk_avg,1),"kg",P?dlt(i.milk_avg,pi.milk_avg,1,true,"kg"):"","",null)}
+    ${tile("검정일 총 유량",fmt(S.sum,0),"kg",P?dlt(S.sum,P.sum,0,true,"kg"):"",quota?`쿼터 ${fmt(quota,0)}kg`:"",null)}
+    ${tile("쿼터 대비",qr==null?"–":fmt(qr*100,0),qr==null?"":"%","",quota?"95~105%":"목장 정보에 쿼터 입력",qr==null?null:qr>=.95&&qr<=1.05)}
+    ${tile("평균 비유일",fmt(i.dim_avg,0),"일",P?dlt(i.dim_avg,pi.dim_avg,0,false,"일"):"","170일↓",i.dim_avg==null?null:i.dim_avg<=170)}
+    ${tile("유지방 / 유단백",`${fmt(S.fat,2)} / ${fmt(S.prot,2)}`,"%",P?`${dlt(S.fat,P.fat,2,true)} ${dlt(S.prot,P.prot,2,true)}`:"","3.5 / 3.2↑",S.fat==null?null:S.fat>=3.5&&S.prot>=3.2)}
+    ${tile("체세포 200천↑",P1(i.scc_ratio),"",P?dlt(pp(i.scc_ratio),pp(pi.scc_ratio),0,false,"%p"):"","15%↓",i.scc_ratio==null?null:i.scc_ratio<=.15)}
+    ${tile("MUN 평균 (이탈)",`${fmt(S.mun,1)}`,` (${P1(i.mun_out_ratio)})`,P?dlt(S.mun,P.mun,1,null):"","11~15 · 이탈 30%↓",i.mun_out_ratio==null?null:i.mun_out_ratio<=.3)}</div>`;
+  const TR=[["검정 두수",s=>s.n,0,""],["평균 유량 (kg)",s=>s.i.milk_avg,1,""],["총 유량 (kg)",s=>s.sum,0,""],["평균 비유일",s=>s.i.dim_avg,0,""],["유지방 (%)",s=>s.fat,2,""],["유단백 (%)",s=>s.prot,2,""],
+    ["지방/단백비",s=>s.fp,2,""],["MUN (mg/dl)",s=>s.mun,1,""],["체세포 200천↑",s=>s.i.scc_ratio,0,"p"],["임신우 비율",s=>s.i.preg_ratio,0,"p"],["평균 공태일",s=>s.i.days_open_avg,0,""]];
+  const cell=(v,dg,pc)=>v==null?"–":pc?fmt(v*100,dg)+"%":fmt(v,dg);
+  h1+=`<h3>월별 추이 <small>최근 ${hist.length}회 검정</small></h3><table class="mr-tb mr-trend"><thead><tr><th>항목</th>${hist.map(s=>`<th>${+s.t.testDate.slice(5,7)}월<small>${md(s.t.testDate)}</small></th>`).join("")}</tr></thead><tbody>
+    ${TR.map(([l,g,dg,pc])=>`<tr><td>${l}</td>${hist.map((s,j)=>`<td${j===hist.length-1?' class="mr-now"':""}>${cell(g(s),dg,pc)}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+  const dg=diagnoses(F).slice(0,3);
+  h1+=`<h3>이번 달 핵심 ${dg.length||""}</h3>${dg.length?`<ol class="mr-key">${dg.map(d=>`<li><b>${esc(d.p)}</b> ${esc(d.e)}<br><span>→ ${esc(d.a)}</span></li>`).join("")}</ol>`:`<p class="mr-z">기준을 벗어난 지표가 없습니다. 지금 관리를 유지하세요.</p>`}`;
+  /* ---------- 2장: 유생산·유성분 ---------- */
+  const cs=t.cows||[],avg=xs=>{xs=xs.filter(x=>x!=null);return xs.length?xs.reduce((a,x)=>a+x,0)/xs.length:null};
+  const grp=(lab,arr)=>`<tr><td>${lab}</td><td>${arr.length}</td><td>${cs.length?fmt(arr.length/cs.length*100,0)+"%":"–"}</td><td>${fmt(avg(arr.map(c=>c.milk)),1)}</td><td>${fmt(avg(arr.map(c=>c.dim)),0)}</td><td>${fmt(avg(arr.map(c=>c.fat)),2)}</td><td>${fmt(avg(arr.map(c=>c.prot)),2)}</td><td>${fmt(avg(arr.map(c=>c.mun)),1)}</td><td>${arr.filter(c=>(c.scc||0)>200).length}</td></tr>`;
+  const gh=`<thead><tr><th>구분</th><th>두수</th><th>비율</th><th>유량 kg</th><th>비유일</th><th>지방 %</th><th>단백 %</th><th>MUN</th><th>체세포200↑</th></tr></thead>`;
+  let h2=head(2,"유생산 · 유성분")+`<h3>비유 단계별</h3><table class="mr-tb">${gh}<tbody>
+    ${grp("초기 (~100일)",cs.filter(c=>(c.dim||0)<=100))}${grp("중기 (101~200일)",cs.filter(c=>(c.dim||0)>100&&(c.dim||0)<=200))}${grp("말기 (200일 초과)",cs.filter(c=>(c.dim||0)>200))}${grp("<b>전체</b>",cs)}</tbody></table>
+    <h3>산차별</h3><table class="mr-tb">${gh}<tbody>${grp("초산 (1산)",cs.filter(c=>c.parity===1))}${grp("2산",cs.filter(c=>c.parity===2))}${grp("3산 이상",cs.filter(c=>(c.parity||0)>=3))}</tbody></table>`;
+  const bands=[["100천 이하",c=>(c.scc??0)<=100],["101~200천",c=>c.scc>100&&c.scc<=200],["201~500천",c=>c.scc>200&&c.scc<=500],["500천 초과",c=>c.scc>500]];
+  const withScc=cs.filter(c=>c.scc!=null).length||1;
+  h2+=`<div class="mr-two"><div><h3>체세포 분포</h3>${bands.map(([l,fn],j)=>{const n=cs.filter(c=>c.scc!=null&&fn(c)).length,w=n/withScc*100;return`<div class="mr-bar2"><span>${l}</span><div><i class="b${j}" style="width:${w.toFixed(1)}%"></i></div><b>${n}두 <small>${fmt(w,0)}%</small></b></div>`}).join("")}
+    <p class="mr-note">평균 ${fmt(S.scc,0)}천 · 200천↑ ${P1(i.scc_ratio)} (기준 15%↓)</p></div>
+    <div><h3>유성분 판정</h3><table class="mr-tb mr-sm"><tbody>
+      <tr><td>유지방 3.5% 미만</td><td>${F.lists["10"].length}두</td><td>${P1(i.fat_low_ratio)}</td></tr>
+      <tr><td>유단백 3.2% 미만</td><td>${F.lists["9"].length}두</td><td>${P1(i.prot_low_ratio)}</td></tr>
+      <tr><td>지방/단백비 1.5 초과</td><td>${F.lists["5"].length}두</td><td>${cs.length?P1(F.lists["5"].length/cs.length):"–"}</td></tr>
+      <tr><td>MUN 11~15 이탈</td><td>${F.lists["7"].length}두</td><td>${P1(i.mun_out_ratio)}</td></tr>
+      <tr><td>BCS 2.5 이하</td><td>${F.lists["6"].length}두</td><td></td></tr></tbody></table></div></div>`;
+  const prevMap={};(p?.cows||[]).forEach(c=>prevMap[normId(c.id)]=c);
+  const why=c=>{const r=[],pc=prevMap[normId(c.id)];if((c.scc||0)>200&&pc&&(pc.scc||0)>200)r.push("체세포 2회 연속 200천↑");else if((c.scc||0)>300)r.push("체세포 300천↑");
+    if((c.milk_diff||0)<=-5)r.push(`유량 ${fmt(c.milk_diff,1)}kg`);else if(pc&&c.milk!=null&&pc.milk!=null&&c.milk-pc.milk<=-5)r.push(`유량 −${fmt(pc.milk-c.milk,1)}kg`);
+    if((c.dim||999)<=100&&c.fat&&c.prot&&c.fat/c.prot>1.5)r.push("초기 지방/단백 1.5↑");if(c.mun!=null&&(c.mun<9||c.mun>17))r.push("MUN "+fmt(c.mun,1));return r};
+  const watch=cs.map(c=>({c,r:why(c)})).filter(x=>x.r.length).sort((a,b)=>b.r.length-a.r.length||(b.c.scc||0)-(a.c.scc||0));
+  h2+=`<h3>주의 개체 <small>${watch.length}두${watch.length>14?" 중 14두":""}</small></h3>${watch.length?`<table class="mr-tb mr-sm"><thead><tr><th>이표</th><th>산차</th><th>비유일</th><th>유량</th><th>체세포</th><th>지방/단백</th><th>확인할 내용</th></tr></thead><tbody>
+    ${watch.slice(0,14).map(({c,r})=>`<tr><td><b>${esc(c.id)}</b></td><td>${c.parity??"–"}</td><td>${c.dim??"–"}</td><td>${fmt(c.milk,1)}</td><td>${c.scc??"–"}</td><td>${fmt(c.fat,2)} / ${fmt(c.prot,2)}</td><td class="mr-l">${esc(r.join(" · "))}</td></tr>`).join("")}</tbody></table>`:`<p class="mr-z">특별히 볼 개체가 없습니다.</p>`}`;
+  /* ---------- 3장: 번식 · 조치 계획 ---------- */
+  const st=F.status||{};
+  let h3=head(3,"번식 · 이달의 조치 계획")+`<div class="mr-kg">
+    ${tile("임신우 비율",P1(i.preg_ratio),"",P?dlt(pp(i.preg_ratio),pp(pi.preg_ratio),0,true,"%p"):"","",null)}
+    ${tile("평균 공태일",fmt(i.days_open_avg,0),"일",P?dlt(i.days_open_avg,pi.days_open_avg,0,false,"일"):"","130일↓",i.days_open_avg==null?null:i.days_open_avg<=130)}
+    ${tile("공태 150일↑",P1(i.days_open_150_ratio),"",P?dlt((i.days_open_150_ratio||0)*100,(pi.days_open_150_ratio||0)*100,0,false,"%p"):"","25%↓",i.days_open_150_ratio==null?null:i.days_open_150_ratio<=.25)}
+    ${tile("예측 분만간격",fmt(i.ci_pred_avg,1),"개월",P?dlt(i.ci_pred_avg,pi.ci_pred_avg,1,false,"개월"):"","13.5↓",i.ci_pred_avg==null?null:i.ci_pred_avg<=13.5)}
+    ${tile("분만 후 60일↑ 미수정",i.open60,"두",P?dlt(i.open60,pi.open60,0,false,"두"):"","0두",i.open60===0)}
+    ${tile("수정 후 미확인",i.bred_unconfirmed,"두",P?dlt(i.bred_unconfirmed,pi.bred_unconfirmed,0,false,"두"):"","",null)}
+    ${tile("번식 상태",`${st["분만"]||0} · ${st["수정"]||0} · ${st["임신"]||0}`,"","<em class='mr-z'>분만 · 수정 · 임신</em>","",null)}
+    ${sx?tile("smaXtec 임신 / 공태",`${esc(sx.fert?.preg||"–")} / ${esc(sx.fert?.open||"–")}`,"두",`<em class="mr-z">${md(sx.date)} 기준</em>`,"",null):tile("평균 수정횟수",fmt(i.services_avg,2),"회","","2.5↓",i.services_avg==null?null:i.services_avg<=2.5)}</div>`;
+  const acts=ACTION_CATS.filter(([kk])=>F.actions[kk].length);
+  h3+=`<h3>번식 조치 대상</h3>${acts.length?`<table class="mr-tb mr-sm mr-act"><thead><tr><th>우선</th><th>구분</th><th>두수</th><th>개체</th><th>할 일</th></tr></thead><tbody>
+    ${acts.map(([kk,pr,lab,act])=>{const ids=F.actions[kk];return`<tr><td><i class="mr-p${pr==="상"?"h":pr==="중"?"m":"l"}">${pr}</i></td><td><b>${lab}</b></td><td>${ids.length}</td><td class="mr-l">${esc(ids.slice(0,12).join(", "))}${ids.length>12?` 외 ${ids.length-12}`:""}</td><td class="mr-l">${esc(act.split(". ")[0])}</td></tr>`}).join("")}</tbody></table>`:`<p class="mr-z">조치 대상이 없습니다.</p>`}`;
+  const base=dnum(t.baseDate||t.testDate),soon=cs.filter(c=>c.status==="임신"&&((c.dry_date&&dnum(c.dry_date)<=base+30)||(c.due_date&&dnum(c.due_date)<=base+30))).sort((a,b)=>(a.dry_date||a.due_date||"").localeCompare(b.dry_date||b.due_date||""));
+  h3+=`<h3>30일 안 건유 · 분만 예정 <small>${soon.length}두</small></h3>${soon.length?`<div class="mr-chips">${soon.slice(0,18).map(c=>`<span><b>${esc(c.id)}</b> ${c.dry_date&&dnum(c.dry_date)<=base+30?"건유 "+md(c.dry_date):""}${c.due_date&&dnum(c.due_date)<=base+30?" 분만 "+md(c.due_date):""}</span>`).join("")}</div>`:`<p class="mr-z">없음</p>`}`;
+  const nk="mrnote:"+t.id;let note="";try{note=localStorage.getItem(nk)||""}catch(e){}
+  if(!note)note=dg.map((d,j)=>`${j+1}. ${d.p}: ${d.a}`).join("\n");
+  h3+=`<h3>이달 합의 사항 · 다음 방문까지 할 일 <small class="mr-noprint">(눌러서 고칠 수 있습니다 · 이 PC에 저장)</small></h3><textarea class="mr-note-in" id="mrNote" rows="6">${esc(note)}</textarea><div class="mr-sign"><span>목장주 확인 ____________</span><span>컨설턴트 ____________</span><span>다음 방문 ____ 월 ____ 일</span></div>`;
+  const opt=(arr,sel,lab)=>arr.map(([v,l])=>`<option value="${esc(v)}"${v===sel?" selected":""}>${esc(l)}</option>`).join("");
+  el.innerHTML=`<div class="mr-bar"><b>월별 성적 리포트</b><select id="mrFarm">${opt(farms.map(x=>[x,x]),f)}</select><select id="mrTest">${opt(ts.map(x=>[x.id,ym(x.testDate)+" ("+md(x.testDate)+")"]),t.id)}</select><span class="mr-sp"></span><button class="btn primary" type="button" data-mr="p">인쇄 · PDF 저장</button><button class="btn" type="button" data-mr="x">닫기</button></div>
+    <section class="mr-page">${h1}${foot}</section><section class="mr-page">${h2}${foot}</section><section class="mr-page">${h3}${foot}</section>`;
+  el.hidden=false;document.body.classList.add("mr-on");el.scrollTop=0;
+  $("#mrFarm").onchange=e=>openMonthlyReport(e.target.value);$("#mrTest").onchange=e=>openMonthlyReport(f,e.target.value);
+  const ta=$("#mrNote"),fit=()=>{ta.style.height="auto";ta.style.height=ta.scrollHeight+"px"};fit();ta.oninput=()=>{fit();try{localStorage.setItem(nk,ta.value)}catch(e){}};
+  el.onclick=e=>{const b=e.target.closest("[data-mr]");if(!b)return;if(b.dataset.mr==="x")closeMonthlyReport();else window.print()}}
+function closeMonthlyReport(){const el=$("#mrep");if(el)el.hidden=true;document.body.classList.remove("mr-on")}
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&document.body.classList.contains("mr-on"))closeMonthlyReport()});
 
 /* ---------- records (grouped by farm) ---------- */
 /* ---------- 목장 한눈에: 등록 목장의 최신 MILCO 생산성 성적 + smaXtec ---------- */
