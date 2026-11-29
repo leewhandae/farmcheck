@@ -283,6 +283,18 @@ table.t td{padding:9px 6px}
 .fp-row:first-child{border-top:0}.fp-row:hover,.fp-row:focus-visible{background:var(--accent-soft)}
 .fp-row b{font-size:18px;flex:1;min-width:0}.fp-row span{font-size:13.5px;color:var(--muted);text-align:right;line-height:1.4}
 .fp-row.cur{background:var(--accent-soft)}
+.fm-row .fm-main{display:flex;flex-direction:column;gap:3px;flex:1;min-width:0;text-align:left;color:var(--fg)}
+.fm-row .fm-main b{font-size:17px}.fm-row .fm-main .fm-sub{text-align:left;font-size:14px;color:var(--muted)}
+.fm-row .fm-tags{display:flex;flex-wrap:wrap;gap:4px;text-align:left}.fm-row .fm-tags .pill{font-style:normal;font-size:12.5px}
+.fm-go{font-size:24px;color:var(--muted);flex:0 0 auto;line-height:1}
+.fm-row.off{opacity:.55}
+.fm-entry{display:flex;align-items:center;gap:10px;width:100%;text-align:left;cursor:pointer;font:inherit;color:inherit}
+.fm-entry>span:first-child{display:flex;flex-direction:column;gap:3px;flex:1;min-width:0}.fm-entry b{font-size:17px}
+.fm-auto{display:flex;flex-direction:column;gap:6px}.fm-auto>div{display:flex;gap:10px;align-items:baseline}
+.fm-auto span{flex:0 0 92px;color:var(--muted);font-size:14px}.fm-auto b{font-size:15px;min-width:0}
+.fm-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:12px}
+.fm-grid .fm-wide{grid-column:1/-1}
+.fm-off{display:flex;gap:10px;align-items:flex-start;margin-top:12px;font-size:14.5px;line-height:1.45}.fm-off input{width:20px;height:20px;flex:0 0 auto;margin-top:2px}
 /* 컨설팅 보고서 */
 .sec-h{font-size:20px;font-weight:800;margin:6px 0 -4px;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
 .sec-h small{font-size:13.5px;font-weight:500;color:var(--muted)}
@@ -709,7 +721,7 @@ function reportText(data,id){
   return L.join("\n");
 }
 /* ---------- 새 버전 알림: 고칠 때마다 APP_VER를 올리면, 열려 있는 앱에 '새로고침' 안내가 뜹니다 ---------- */
-const APP_VER="2026-11-28.10";
+const APP_VER="2026-11-29.1";
 async function checkVersion(){try{const t=await fetch(location.pathname+"?vc="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=t.match(/const APP_VER="([^"]+)"/);if(m&&m[1]!==APP_VER)$("#verBanner").hidden=false}catch(e){}}
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")checkVersion()});setInterval(checkVersion,30*60*1000);
 
@@ -813,7 +825,7 @@ function renderReport(){
 /* ---------- 목장 한눈에: 등록 목장의 최신 MILCO 생산성 성적 + smaXtec ---------- */
 let recMode="ov",ovSort="milk";
 const OV_SORTS=[["milk","유량",r=>-(r.i?.milk_avg??-1)],["scc","체세포",r=>r.i?.scc_ratio??9],["open","공태",r=>r.i?.days_open_avg??9999],["ci","분만간격",r=>r.i?.ci_pred_avg??99],["hp","건강+",r=>-(r.hp)],["name","이름",null]];
-function ovRows(){return allFarms().map(f=>{const ts=farmTests(f).filter(t=>(t.cows||[]).length),t=ts[0],p=ts[1];const i=t?factsOf(t).ind:null,pi=p?factsOf(p).ind:null;const sx=sxLatest(f,"");
+function ovRows(){return activeFarms().map(f=>{const ts=farmTests(f).filter(t=>(t.cows||[]).length),t=ts[0],p=ts[1];const i=t?factsOf(t).ind:null,pi=p?factsOf(p).ind:null;const sx=sxLatest(f,"");
   const trend=ts.slice(0,9).reverse().map(x=>factsOf(x).ind.milk_avg);return{f,t,i,pi,hp:(sx?.hp||[]).length,ins:(sx?.ins||[]).length,trend}})}
 function spark(v){v=v.filter(x=>x!=null);if(v.length<2)return"";const mn=Math.min(...v),mx=Math.max(...v),r=mx-mn||1;const pts=v.map((x,i)=>`${(i/(v.length-1)*88+1).toFixed(1)},${(24-(x-mn)/r*22).toFixed(1)}`).join(" ");
   return`<svg viewBox="0 0 90 26" aria-label="유량 추세"><polyline points="${pts}" fill="none" style="stroke:var(--accent)" stroke-width="2"/><circle cx="${pts.split(" ").pop().split(",")[0]}" cy="${pts.split(" ").pop().split(",")[1]}" r="2.6" style="fill:var(--accent)"/></svg>`}
@@ -929,10 +941,10 @@ function farmInfo(f){const ins=records.filter(r=>r.data.farm.trim()===f).map(r=>
   return{ins,milco:mt?.testDate||"",hp:(sx?.hp||[]).length,ins_n:(sx?.ins||[]).length}}
 function recentFarms(n){const m={};records.forEach(r=>{const f=r.data.farm.trim();const t=r.data.updatedAt||0;if(f&&(!m[f]||t>m[f]))m[f]=t});return Object.entries(m).sort((a,b)=>b[1]-a[1]).slice(0,n).map(x=>x[0])}
 function renderFarmQuick(){const B=$("#farmQuick");if(!B)return;if(readOnly){B.innerHTML="";return}const cf=cur.farm.trim();
-  let list=recentFarms(6);if(list.length<6)allFarms().sort((a,b)=>a.localeCompare(b,"ko")).forEach(f=>{if(list.length<6&&!list.includes(f))list.push(f)});
+  let list=recentFarms(12).filter(f=>!farmOff(f)).slice(0,6);if(list.length<6)activeFarms().sort((a,b)=>a.localeCompare(b,"ko")).forEach(f=>{if(list.length<6&&!list.includes(f))list.push(f)});
   B.innerHTML=list.length?`<span class="fqt">${recentFarms(1).length?"최근 목장 — 누르면 바로 바뀝니다":"목장 — 누르면 바로 바뀝니다"}</span>`+list.map(f=>`<button type="button" class="${f===cf?"on":""}" data-qf="${esc(f)}">${esc(f)}</button>`).join(""):""}
 function openFarmPicker(){const cf=cur.farm.trim();
-  const rows=()=>{const q=($("#fpQ")?.value||"").trim();const fs=allFarms().filter(f=>!q||f.includes(q)).sort((a,b)=>a.localeCompare(b,"ko"));
+  const rows=()=>{const q=($("#fpQ")?.value||"").trim();const fs=activeFarms().filter(f=>!q||f.includes(q)).sort((a,b)=>a.localeCompare(b,"ko"));
     return fs.length?fs.map(f=>{const i=farmInfo(f),bits=[i.ins?"점검 "+i.ins.slice(5).replace("-","/"):"",i.milco?"검정 "+i.milco.slice(5).replace("-","/"):"",i.hp?`<b style="color:var(--bad);font-size:13.5px">건강+ ${i.hp}</b>`:""].filter(Boolean);
       return`<button type="button" class="fp-row ${f===cf?"cur":""}" data-pf="${esc(f)}"><b>${esc(f)}</b><span>${bits.join("<br>")||"기록 없음"}</span></button>`}).join(""):`<div class="muted" style="padding:14px">"${esc(q)}"에 맞는 목장이 없습니다. 아래 칸에 새 목장 이름을 넣고 추가하세요.</div>`};
   openOv(`<h3>목장 고르기</h3><input class="search" id="fpQ" placeholder="목장 이름 찾기" autocomplete="off">
@@ -954,6 +966,59 @@ $("#farmPick").addEventListener("click",openFarmPicker);
 $("#farmQuick").addEventListener("click",e=>{const b=e.target.closest("[data-qf]");if(b)selectFarm(b.dataset.qf)});
 function refreshViews(){renderFarmQuick();$("#farmNames").innerHTML=[...new Set([...records.map(r=>r.data.farm.trim()),...Object.values(sxDocs).map(d=>d.farm),...Object.values(farmDocs).map(d=>d.name)].filter(Boolean))].sort((a,b)=>a.localeCompare(b,"ko")).map(f=>`<option value="${esc(f)}"></option>`).join("");
   if(!$("#v-records").hidden)renderRecords();if(!$("#v-report").hidden)renderReport();if(!$("#v-prod").hidden){paintProd();paintMilkCalc();renderHistory()}}
+
+/* ---------- 목장 정보 관리 (관리 › 목장 정보): farms 컬렉션에 목장 이름 + 기본 정보 ---------- */
+const FARM_FIELDS=[["owner","대표자","text","예: 홍길동"],["phone","연락처","tel","010-0000-0000"],["region","지역","text","예: 김포"],["addr","주소","text","도로명 주소"],
+  ["code","농가 코드","text","조합·검정 번호"],["parlor","착유 방식","select",["","파이프라인","헤링본·텐덤","패러렐","로터리","로봇"]],["feed","사료·TMR","text","예: ○○사료 TMR"],
+  ["vet","담당 수의사","text",""],["visit","방문 주기","select",["","매주","격주","매월","두 달","분기","필요할 때"]],["since","관리 시작일","date",""],["memo","메모","area","목장 특이사항, 요청사항 등"]];
+function farmDocOf(f){for(const[id,d]of Object.entries(farmDocs))if(d.name===f)return[id,d];return[null,null]}
+function farmOff(f){const d=farmDocOf(f)[1];return!!(d&&d.active===false)}
+function activeFarms(){return allFarms().filter(f=>!farmOff(f))}
+function openFarmAdmin(){const can=!readOnly;
+  const rows=()=>{const q=($("#fmQ")?.value||"").trim();
+    const fs=allFarms().filter(f=>{if(!q||f.includes(q))return true;const d=farmDocOf(f)[1]||{};return["owner","region","addr","phone","code"].some(k=>String(d[k]||"").includes(q))})
+      .sort((a,b)=>(farmOff(a)-farmOff(b))||a.localeCompare(b,"ko"));
+    return fs.map(f=>{const d=farmDocOf(f)[1]||{},i=farmInfo(f),sx=sxLatest(f,""),off=farmOff(f);const sub=[d.owner,d.region,d.phone].filter(Boolean).map(esc).join(" · ");
+      const tags=[off?`<i class="pill w">관리 중단</i>`:"",sx?`<i class="pill g">smaXtec</i>`:"",i.milco?`<i class="pill n">검정 ${i.milco.slice(2).replace(/-/g,".")}</i>`:"",!(d.owner||d.phone||d.region)?`<i class="pill b">정보 없음</i>`:""].join("");
+      return`<button type="button" class="fp-row fm-row${off?" off":""}" data-fm="${esc(f)}"><span class="fm-main"><b>${esc(f)}</b><span class="fm-sub">${sub||"대표자·연락처를 넣어 주세요"}</span><span class="fm-tags">${tags}</span></span><span class="fm-go">›</span></button>`}).join("")
+      ||`<div class="muted" style="padding:14px">맞는 목장이 없습니다.</div>`};
+  const all=allFarms(),filled=all.filter(f=>{const d=farmDocOf(f)[1];return d&&(d.owner||d.phone||d.region)}).length,off=all.filter(farmOff).length;
+  openOv(`<h3>목장 정보 <span class="muted" style="font-weight:500;font-size:14px">${all.length}곳 · 정보 입력 ${filled}곳${off?` · 관리 중단 ${off}곳`:""}</span></h3>
+    <div class="muted" style="margin-bottom:8px">점검·smaXtec·검정 자료에 나오는 목장이 모두 모여 있습니다. 누르면 정보를 넣고 고칠 수 있습니다.</div>
+    <input class="search" id="fmQ" placeholder="목장·대표자·지역·연락처 찾기" autocomplete="off">
+    <div class="fp-list" id="fmList">${rows()}</div>
+    ${can?`<div class="row" style="margin-top:12px"><label class="f">새 목장 추가<input id="fmNew" placeholder="새 목장 이름" autocomplete="off"></label><button class="btn" type="button" id="fmAdd">추가</button></div>`:""}`);
+  $("#fmQ").oninput=()=>{$("#fmList").innerHTML=rows()};
+  $("#fmList").onclick=e=>{const b=e.target.closest("[data-fm]");if(b)openFarmEdit(b.dataset.fm)};
+  if($("#fmAdd"))$("#fmAdd").onclick=async()=>{const n=$("#fmNew").value.trim();if(!n){$("#fmNew").focus();return}
+    if(!allFarms().includes(n)){const id="u"+rid().slice(0,16);try{await db.colf("farms").doc(id).set({name:n,source:"app",at:Date.now()});farmDocs[id]={name:n,source:"app"}}catch(e){toast("저장하지 못했습니다 ("+(e.code||"오류")+")");return}}
+    openFarmEdit(n)}}
+function openFarmEdit(f){const can=!readOnly;const[id,d0]=farmDocOf(f);const d=d0||{};const i=farmInfo(f),sx=sxLatest(f,""),mt=farmTests(f).find(t=>(t.cows||[]).length);
+  const md=s=>s?s.slice(2).replace(/-/g,"."):"";
+  const auto=[sx?["smaXtec 우군",`착유 ${sx.herd.milking||"-"} · 건유 ${sx.herd.dry||"-"} · 육성 ${sx.herd.heifer||"-"}  (${md(sx.date)})`]:["smaXtec","연결 안 됨"],
+    mt?["최근 검정",`${md(mt.testDate)} · ${mt.cows.length}두`]:["최근 검정","없음"],["최근 점검",i.ins?md(i.ins):"없음"],
+    id&&/^dc/.test(id)?["인트라넷","고정★ 목장"]:null].filter(Boolean);
+  const dis=can?"":" disabled";
+  const fld=([k,l,t,p])=>{const v=String(d[k]??"");
+    if(t==="select")return`<label class="f">${l}<select data-fk="${k}"${dis}>${p.map(o=>`<option value="${esc(o)}"${o===v?" selected":""}>${o||"고르기"}</option>`).join("")}${v&&!p.includes(v)?`<option selected value="${esc(v)}">${esc(v)}</option>`:""}</select></label>`;
+    if(t==="area")return`<label class="f fm-wide">${l}<textarea data-fk="${k}" rows="3" placeholder="${esc(p)}"${dis}>${esc(v)}</textarea></label>`;
+    return`<label class="f">${l}<input data-fk="${k}" type="${t}" value="${esc(v)}" placeholder="${esc(p)}" autocomplete="off"${t==="tel"?' inputmode="tel"':""}${dis}></label>`};
+  const tel=String(d.phone||"").replace(/[^0-9+]/g,"");
+  openOv(`<div style="margin:-6px 0 8px"><button class="btn sm" type="button" id="fmBack">‹ 목장 목록</button></div>
+    <h3>${esc(f)}${d.active===false?` <i class="pill w">관리 중단</i>`:""}</h3>
+    <div class="card fm-auto">${auto.map(([a,b])=>`<div><span>${a}</span><b>${esc(b)}</b></div>`).join("")}</div>
+    ${tel?`<div class="rec-act" style="margin:10px 0"><a class="btn" href="tel:${esc(tel)}">📞 ${esc(d.phone)} 전화</a>${d.addr?`<a class="btn" target="_blank" rel="noopener" href="https://map.naver.com/p/search/${encodeURIComponent(d.addr)}">🗺 지도</a>`:""}</div>`:""}
+    <div class="fm-grid">${FARM_FIELDS.map(fld).join("")}</div>
+    ${can?`<label class="fm-off"><input type="checkbox" id="fmOff"${d.active===false?" checked":""}> <span><b>관리 중단</b> — 목장 고르기와 '목장 한눈에'에서 숨깁니다. 기록은 그대로 남습니다.</span></label>`:""}
+    <div class="rec-act" style="margin-top:12px">${can?`<button class="btn primary" type="button" id="fmSave">저장</button>`:""}<button class="btn" type="button" id="fmGo">이 목장 보고서 보기</button></div>
+    <div class="muted" style="margin-top:8px">목장 이름은 smaXtec·검정 자료와 이름으로 연결되므로 여기서 바꾸지 않습니다.</div>`);
+  $("#fmBack").onclick=openFarmAdmin;
+  $("#fmGo").onclick=async()=>{closeOv();await selectFarm(f);tab("report")};
+  if($("#fmSave"))$("#fmSave").onclick=async()=>{const b=$("#fmSave");b.disabled=true;
+    const o={...d,name:f,at:Date.now(),by:me?.email||""};document.querySelectorAll("#ovIn [data-fk]").forEach(el=>{o[el.dataset.fk]=el.value.trim().slice(0,500)});o.active=!$("#fmOff").checked;
+    const did=id||"u"+rid().slice(0,16);
+    try{await db.colf("farms").doc(did).set(o);farmDocs[did]=o;toast(f+" 정보를 저장했습니다");refreshViews();openFarmAdmin()}
+    catch(e){b.disabled=false;toast("저장하지 못했습니다 ("+(e.code||e.message||"오류")+")")}}}
 
 /* ================= MILCO 검정분석 ================= */
 const TH={scc:200,mun_lo:11,mun_hi:15,prot_lo:3.2,fat_lo:3.5,fp_hi:1.5,early:100,late:200,repeat:4,open:150,pd:28};
@@ -1406,7 +1471,7 @@ function startApp(colf){
     refreshViews()},e=>{});
   mcolM.onSnapshot(s=>{const m={};s.docs.forEach(d=>{m[d.id]=d.data()});milcoDocs=m;milcoLoaded=true;milcoChanged();showUpdates()},e=>{});
   if(!readOnly&&!demo)watchMilcoRaw(colf);
-  colf("farms").onSnapshot(s=>{const m={};s.docs.forEach(d=>{const x=d.data();if(typeof x.name==="string"&&x.name.trim())m[d.id]={name:x.name.trim()}});farmDocs=m;refreshViews()},e=>{});
+  colf("farms").onSnapshot(s=>{const m={};s.docs.forEach(d=>{const x=d.data();if(typeof x.name==="string"&&x.name.trim())m[d.id]={...x,name:x.name.trim()}});farmDocs=m;refreshViews()},e=>{});
   sxcol=colf("sx");
   sxcol.onSnapshot(s=>{const m={};s.docs.forEach(d=>{const x=d.data();m[d.id]={farm:String(x.farm||""),date:String(x.date||""),code:String(x.code||""),region:String(x.region||""),...sxNorm(x),hp:sxRows(x.hp),ins:sxRows(x.ins),source:String(x.source||""),updatedAt:x.updatedAt||0}});sxDocs=m;
     if(!sxTimer&&!sxSaving){const d=cur.farm.trim()?sxDocs[sxIdFor(cur.farm,sxDate)]:null;if(d)sxCur=sxNorm(d)}paintSx();refreshViews();showUpdates()},e=>{});
@@ -1535,6 +1600,8 @@ function openAdmin(){
   const owner=myRole==="owner";
   let h=`<h3>${owner?"관리":"계정"}</h3><div class="card stack"><div>${demo?"<b>체험 모드</b> · 이 기기에만 저장됩니다":`<b class="num">${esc(me?.email||"")}</b> <span class="pill n">${ROLE[myRole]||""}</span>`}</div>
     <div class="rec-act">${demo?`<button class="btn" type="button" id="aDemoOff">체험 모드 끝내기</button>`:`<button class="btn" type="button" id="aOut">로그아웃</button>`}<button class="btn" type="button" id="aLink">앱 주소 보내기</button></div></div>`;
+  {const all=allFarms(),filled=all.filter(f=>{const d=farmDocOf(f)[1];return d&&(d.owner||d.phone||d.region)}).length;
+   h+=`<h2>목장 정보</h2><button type="button" class="card fm-entry" id="aFarms"><span><b>모든 목장 ${all.length}곳</b><span class="muted">대표자·연락처·주소·착유 방식·방문 주기·메모 · 정보 입력 ${filled}곳</span></span><span class="fm-go">›</span></button>`}
   if(owner&&!demo)h+=`<h2>사용자 관리</h2><div class="card stack"><div class="muted">여기에 등록한 구글 계정만 로그인할 수 있습니다. <b>편집</b>은 입력·사진 올리기까지, <b>보기 전용</b>은 보기만 됩니다.</div>
     <div class="row"><label class="f">구글 이메일<input id="mEmail" inputmode="email" autocomplete="off" placeholder="name@gmail.com"></label><label class="f" style="flex:0 1 120px">이름·메모<input id="mName" autocomplete="off" placeholder="예: 김수의사"></label>
      <label class="f" style="flex:0 0 110px">권한<select id="mRole"><option value="editor">편집</option><option value="viewer">보기 전용</option></select></label><button class="btn primary" type="button" id="mAdd">추가</button></div>
@@ -1548,6 +1615,7 @@ function openAdmin(){
   if(demo)$("#aDemoOff").onclick=()=>{try{localStorage.removeItem("farmcheck-demo")}catch(e){}location.href=location.pathname};
   else $("#aOut").onclick=async()=>{await flushAll();await fb.auth.signOut();location.reload()};
   $("#aLink").onclick=()=>copyText(`[목장 현장점검] 아래 주소를 크롬(아이폰은 사파리)으로 열고, 등록된 구글 계정으로 로그인하세요.\n${location.origin+location.pathname}\n홈 화면에 추가하면 앱처럼 쓸 수 있습니다.`,"안내 글을 복사했습니다. 카톡으로 보내세요");
+  $("#aFarms").onclick=openFarmAdmin;
   if(owner&&!demo){renderMembers();$("#mAdd").onclick=addMember}
   if((owner||myRole==="editor")&&!demo){renderSxSync();renderCapiSync()}
   if($("#bOut"))$("#bOut").onclick=exportBackup;if($("#bIn"))$("#bIn").onchange=importBackup;
@@ -1556,9 +1624,9 @@ async function renderSxSync(){const B=$("#sxSync");if(!B)return;
   let s=null;try{const d=await db.colf("sxmeta").doc("status").get();s=d.exists?d.data():null}catch(e){B.innerHTML=`<div class="muted">상태를 읽지 못했습니다. 보안 규칙을 새로 게시했는지 확인하세요.</div>`;return}
   if(!B.isConnected)return;
   const req=await reqInfo("smaxtec",s);
-  if(!s){B.innerHTML=`<h3>smaXtec 현황 (매일 아침 6시)</h3><div class="muted">아직 한 번도 실행되지 않았습니다.</div>${req}`;bindReq("smaxtec",renderSxSync);return}
+  if(!s){B.innerHTML=`<h3>smaXtec 현황 (하루 3번 6·12·18시)</h3><div class="muted">아직 한 번도 실행되지 않았습니다.</div>${req}`;bindReq("smaxtec",renderSxSync);return}
   const when=new Date(s.at||0).toLocaleString("ko-KR",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"});
-  B.innerHTML=`<h3>smaXtec 현황 <span class="muted" style="font-weight:500">매일 아침 6시</span></h3>
+  B.innerHTML=`<h3>smaXtec 현황 <span class="muted" style="font-weight:500">하루 3번 6·12·18시</span></h3>
    <div><span class="pill ${s.ok?"g":s.farms?"w":"b"}">${s.ok?"정상":s.farms?"일부 오류":"실패"}</span> <b>${esc(when)}</b> 실행 · 목장 ${+s.farms||0}곳 저장${(s.skipped||[]).length?` · 건너뜀 ${s.skipped.length}곳`:""}</div>${req}
    ${(s.errors||[]).length?`<ul class="issues">${s.errors.slice(0,5).map(e=>`<li><span class="pill b">오류</span><span>${esc(e)}</span></li>`).join("")}</ul>`:""}
    <div class="muted">smaXtec 화면 숫자와 다르면 아래 진단 내용을 복사해 Claude에게 보내 주세요. 목장 이름·비밀번호는 들어 있지 않습니다.</div>
