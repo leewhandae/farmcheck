@@ -558,12 +558,12 @@ def cow_lists(sx, animals, todos, want_diag):
 
 
 def health_events(sx, oid, snap, want_diag):
-    """최근 48시간 건강 알림 수 (현황판 '건강 알림' 칸)"""
+    """최근 24시간 건강 알림 수 (2026-11-29 신샘목장 현황판 음수 3·반추 1과 맞춰 확인) (현황판 '건강 알림' 칸)"""
     now = int(time.time()) + 9 * 3600  # 이벤트 시각은 현지 시각을 UTC처럼 담고 있어 9시간 당겨 맞춥니다
     j, last_err = None, None
-    for params in ({"from_date": now - 48 * 3600, "to_date": now, "limit": 100, "categories": "health"},
-                   {"from_date": now - 48 * 3600, "to_date": now, "limit": 100},
-                   {"from_date": (now - 48 * 3600) * 1000, "to_date": now * 1000, "limit": 100},
+    for params in ({"from_date": now - 24 * 3600, "to_date": now, "limit": 100, "categories": "health"},
+                   {"from_date": now - 24 * 3600, "to_date": now, "limit": 100},
+                   {"from_date": (now - 24 * 3600) * 1000, "to_date": now * 1000, "limit": 100},
                    {"limit": 100}):
         try:
             j = sx.get("/events", organisation_id=oid, **params)
@@ -574,7 +574,7 @@ def health_events(sx, oid, snap, want_diag):
         raise last_err
     evs = [e for e in as_list(j) if isinstance(e, dict)]
     evs = [e for e in evs if not isinstance(e.get("timestamp"), (int, float)) or
-           (e["timestamp"] / (1000 if e["timestamp"] > 1e12 else 1)) >= now - 48 * 3600]
+           (e["timestamp"] / (1000 if e["timestamp"] > 1e12 else 1)) >= now - 24 * 3600]
     evs = [e for e in evs if not e.get("categories") or "health" in e.get("categories")]
     counts = collections.Counter()
     types = collections.Counter()
