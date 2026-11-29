@@ -1,7 +1,7 @@
 // 앱 화면을 휴대폰에 보관해 인터넷이 약한 우사에서도 열리게 합니다.
 // 사이트 파일은 '새 것 먼저, 안 되면 보관본', 외부 도구(엑셀·Firebase·글꼴)는 '보관본 먼저'.
-const CACHE = "farmcheck-v1";
-const SHELL = ["./", "index.html", "config.js", "manifest.webmanifest", "icon.svg", "icon-192.png"];
+const CACHE = "farmcheck-v2";
+const SHELL = ["./", "index.html", "config.js", "manifest.webmanifest", "icon.svg", "icon-192.png", "apple-touch-icon.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 const STATIC = /^https:\/\/(cdnjs\.cloudflare\.com|www\.gstatic\.com\/firebasejs|fonts\.googleapis\.com|fonts\.gstatic\.com)\//;

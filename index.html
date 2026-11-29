@@ -3,11 +3,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Best Farm Build-Up · 목장 성적·점검·컨설팅</title>
-<meta name="theme-color" content="#17624f">
+<meta name="theme-color" content="#2f6b2a" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#12160f" media="(prefers-color-scheme: dark)">
 <meta name="robots" content="noindex,nofollow">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="BestFarm">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -20,21 +21,21 @@
 <style>
 /* Layout: phone-first field tool — sticky farm header, one scrolling column (max 760px), fixed bottom tab bar */
 :root{
-  --bg:#eef2ee; --surface:#ffffff; --sunk:#e3e9e4; --fg:#17211c; --muted:#5a6a61; --line:#d3dcd5;
-  --accent:#17624f; --accent-fg:#ffffff; --accent-soft:#d6ebe3; --accent2:#3d5fa8;
-  --good:#2b7a4b; --good-soft:#dcefe2; --warn:#a86a0c; --warn-soft:#f8ead0; --bad:#b8352a; --bad-soft:#f7dcd8;
+  --bg:#f5f2e9; --surface:#ffffff; --sunk:#ebe6d8; --fg:#1b2417; --muted:#4f5a47; --line:#d9d2bf;
+  --accent:#2f6b2a; --accent-fg:#ffffff; --accent-soft:#e2eed6; --accent2:#2e5f8f;
+  --good:#2a7a3a; --good-soft:#dcefdc; --warn:#a4620a; --warn-soft:#f8e8c8; --bad:#b3362b; --bad-soft:#f8ddd8;
   --f-body:"Noto Sans KR",system-ui,-apple-system,"Malgun Gothic",sans-serif;
   --f-num:"Space Grotesk","Noto Sans KR",ui-monospace,monospace;
   --r:10px;
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
-  --bg:#101613; --surface:#18201c; --sunk:#0c110e; --fg:#e4ece7; --muted:#97a89f; --line:#2c3832;
-  --accent:#5cc2a3; --accent-fg:#06231b; --accent-soft:#183a31; --accent2:#8fa9e8;
-  --good:#6cc98f; --good-soft:#173524; --warn:#e5b25a; --warn-soft:#3a2c12; --bad:#f08a7e; --bad-soft:#3f1d19; color-scheme:dark}}
+  --bg:#12160f; --surface:#1b2117; --sunk:#0c0f0a; --fg:#ecefe4; --muted:#a8b39c; --line:#2f3828;
+  --accent:#93cf72; --accent-fg:#10230a; --accent-soft:#22361a; --accent2:#8fb5e2;
+  --good:#7fcf8a; --good-soft:#173520; --warn:#e8b65c; --warn-soft:#3b2c12; --bad:#f08a7e; --bad-soft:#3f1d19; color-scheme:dark}}
 :root[data-theme="dark"]{
-  --bg:#101613; --surface:#18201c; --sunk:#0c110e; --fg:#e4ece7; --muted:#97a89f; --line:#2c3832;
-  --accent:#5cc2a3; --accent-fg:#06231b; --accent-soft:#183a31; --accent2:#8fa9e8;
-  --good:#6cc98f; --good-soft:#173524; --warn:#e5b25a; --warn-soft:#3a2c12; --bad:#f08a7e; --bad-soft:#3f1d19; color-scheme:dark}
+  --bg:#12160f; --surface:#1b2117; --sunk:#0c0f0a; --fg:#ecefe4; --muted:#a8b39c; --line:#2f3828;
+  --accent:#93cf72; --accent-fg:#10230a; --accent-soft:#22361a; --accent2:#8fb5e2;
+  --good:#7fcf8a; --good-soft:#173520; --warn:#e8b65c; --warn-soft:#3b2c12; --bad:#f08a7e; --bad-soft:#3f1d19; color-scheme:dark}
 
 *{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -48,7 +49,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .num{font-family:var(--f-num);font-variant-numeric:tabular-nums}
 .muted{color:var(--muted);font-size:13px}
 
-header.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);padding-block:12px 10px;border-bottom:1px solid var(--line);margin:0 calc(-1*max(16px,env(safe-area-inset-left,0px))) 0;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+header.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);box-shadow:inset 0 3px 0 var(--accent);padding-block:12px 10px;border-bottom:1px solid var(--line);margin:0 calc(-1*max(16px,env(safe-area-inset-left,0px))) 0;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 .top-in{max-width:760px;margin:0 auto;display:flex;align-items:center;gap:10px}
 .brand{display:flex;flex-direction:column;min-width:0;flex:1}
 .brand small{font-size:11px;letter-spacing:.08em;color:var(--muted);font-weight:700}
@@ -226,9 +227,9 @@ html,body{margin:0}
 .sx-d{font-size:11px;font-weight:600;color:var(--accent);min-height:13px}
 #sxHist tr[data-sxd]{cursor:pointer}
 /* ---- 가독성: 현장에서 휴대폰으로 읽기 쉽게 글자 키우고 대비 높임 ---- */
-:root{--muted:#46554d}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--muted:#b3c2ba}}
-:root[data-theme="dark"]{--muted:#b3c2ba}
+:root{--muted:#4a5543}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--muted:#b4bea8}}
+:root[data-theme="dark"]{--muted:#b4bea8}
 body{font-size:16px;line-height:1.6}
 .muted{font-size:14px}
 h2{font-size:15px;letter-spacing:.02em;color:var(--fg);margin-top:14px}
@@ -351,11 +352,11 @@ body.mr-on{overflow:hidden}
 .mr-bar{position:sticky;top:0;z-index:2;display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 16px;background:#fff;border-bottom:1px solid #c9d2cc;color:#17241d}
 .mr-bar select{font-size:15px;padding:6px 8px;border:1px solid #b9c4bd;border-radius:8px;background:#fff;color:#17241d}.mr-sp{flex:1}
 .mr-page{box-sizing:border-box;width:210mm;min-height:297mm;margin:16px auto;padding:12mm 13mm 10mm;background:#fff;color:#17241d;box-shadow:0 2px 12px rgba(0,0,0,.15);display:flex;flex-direction:column;position:relative}
-.mr-h{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:3px solid #1f6b45;padding-bottom:6px}
+.mr-h{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:3px solid #2f6b2a;padding-bottom:6px}
 .mr-h b{font-size:22px;margin-right:10px}.mr-h span{font-size:14px;color:#46554d}.mr-h2{text-align:right;display:flex;flex-direction:column;gap:2px}
-.mr-brand{display:block;font-size:11px;color:#1f6b45;font-weight:700;letter-spacing:.04em;margin-top:2px}.mr-pg{font-weight:700;color:#1f6b45!important}
-.mr-t{font-size:18px;margin:10px 0 8px;color:#1f6b45}
-#mrep h3{font-size:14.5px;margin:14px 0 6px;padding-left:8px;border-left:4px solid #1f6b45}#mrep h3 small{font-weight:400;color:#5b6a62;margin-left:6px;font-size:12px}
+.mr-brand{display:block;font-size:11px;color:#2f6b2a;font-weight:700;letter-spacing:.04em;margin-top:2px}.mr-pg{font-weight:700;color:#2f6b2a!important}
+.mr-t{font-size:18px;margin:10px 0 8px;color:#2f6b2a}
+#mrep h3{font-size:14.5px;margin:14px 0 6px;padding-left:8px;border-left:4px solid #2f6b2a}#mrep h3 small{font-weight:400;color:#5b6a62;margin-left:6px;font-size:12px}
 .mr-kg{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 .mr-k{border:1px solid #cfd8d2;border-radius:8px;padding:7px 9px;display:flex;flex-direction:column;gap:1px;min-height:74px}
 .mr-k>span{font-size:12px;color:#46554d}.mr-k b{font-size:21px;font-variant-numeric:tabular-nums}.mr-k b small{font-size:12px;font-weight:500;margin-left:2px}
@@ -366,7 +367,7 @@ body.mr-on{overflow:hidden}
 .mr-tb th,.mr-tb td{border:1px solid #d3dbd6;padding:4px 6px;text-align:center}.mr-tb th{background:#eef3f0;font-weight:600;font-size:12px}
 .mr-tb th small{display:block;font-weight:400;color:#6b7a72;font-size:10.5px}.mr-tb td:first-child{text-align:left}.mr-tb .mr-l{text-align:left}
 .mr-trend td.mr-now{background:#fff6dc;font-weight:700}.mr-sm{font-size:12px}.mr-sm td,.mr-sm th{padding:3px 5px}
-.mr-key{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px}.mr-key li span{color:#1f6b45}
+.mr-key{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px}.mr-key li span{color:#2f6b2a}
 .mr-two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 .mr-bar2{display:grid;grid-template-columns:76px 1fr 78px;gap:6px;align-items:center;margin:4px 0}.mr-bar2>div{background:#eef1ef;height:14px;border-radius:3px;overflow:hidden}
 .mr-bar2 i{display:block;height:100%}.mr-bar2 .b0{background:#3d8f5f}.mr-bar2 .b1{background:#8cc29f}.mr-bar2 .b2{background:#e0a03a}.mr-bar2 .b3{background:#c0392b}.mr-bar2 b{text-align:right}.mr-bar2 small{font-weight:400;color:#6b7a72}
@@ -781,7 +782,7 @@ function reportText(data,id){
   return L.join("\n");
 }
 /* ---------- 새 버전 알림: 고칠 때마다 APP_VER를 올리면, 열려 있는 앱에 '새로고침' 안내가 뜹니다 ---------- */
-const APP_VER="2026-11-29.8";
+const APP_VER="2026-11-29.9";
 async function checkVersion(){try{const t=await fetch(location.pathname+"?vc="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=t.match(/const APP_VER="([^"]+)"/);if(m&&m[1]!==APP_VER)$("#verBanner").hidden=false}catch(e){}}
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")checkVersion()});setInterval(checkVersion,30*60*1000);
 
@@ -1667,7 +1668,7 @@ addEventListener("online",()=>{if(db)setStatus("ok","연결됨 · 저장됨")});
 addEventListener("offline",()=>{if(db)setStatus("","오프라인 · 기기에 저장 중")});
 
 /* ---------- gate screens ---------- */
-const LOGO=`<svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#17624f"/><path d="M20 18h24v30a4 4 0 0 1-4 4H24a4 4 0 0 1-4-4z" fill="none" stroke="#fff" stroke-width="3.5" stroke-linejoin="round"/><path d="M26 30l4 4 8-8M26 42h12" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const LOGO=`<svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="bfgL" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3f8a35"/><stop offset="1" stop-color="#1f4d1b"/></linearGradient><clipPath id="bfcL"><rect width="64" height="64" rx="14"/></clipPath></defs><g clip-path="url(#bfcL)"><rect width="64" height="64" fill="url(#bfgL)"/><g transform="translate(0.0 0.0) scale(1.0)"><path d="M-2 53 C14 45 26 48 36 51 S56 46 66 49 V66 H-2Z" fill="#6aa843"/><path d="M17 31 L32 19 L47 31 V52 H17 Z" fill="#fbf6e8"/><path d="M13 32 L32 16 L51 32" fill="none" stroke="#f4b738" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><rect x="21.5" y="42" width="5.5" height="10" rx="1" fill="#2f6b2a"/><rect x="29.3" y="37" width="5.5" height="15" rx="1" fill="#2f6b2a"/><rect x="37" y="31.5" width="5.5" height="20.5" rx="1" fill="#2f6b2a"/></g></g></svg>`;
 function showGate(h){$("#gateIn").innerHTML=h;$("#gate").hidden=false;document.body.style.overflow="hidden"}
 function hideGate(){$("#gate").hidden=true;$("#gateIn").innerHTML="";document.body.style.overflow=""}
 const inAppUA=/KAKAOTALK|NAVER\(inapp|Instagram|FBAN|FBAV|Line\/|everytimeApp|DaumApps/i.test(navigator.userAgent);
