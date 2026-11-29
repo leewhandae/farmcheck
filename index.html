@@ -2,14 +2,14 @@
 <html lang="ko"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>목장 현장점검</title>
+<title>Best Farm Build-Up · 목장 성적·점검·컨설팅</title>
 <meta name="theme-color" content="#17624f">
 <meta name="robots" content="noindex,nofollow">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="목장점검">
+<meta name="apple-mobile-web-app-title" content="BestFarm">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800&family=Space+Grotesk:wght@500;600;700&display=swap">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
@@ -353,7 +353,7 @@ body.mr-on{overflow:hidden}
 .mr-page{box-sizing:border-box;width:210mm;min-height:297mm;margin:16px auto;padding:12mm 13mm 10mm;background:#fff;color:#17241d;box-shadow:0 2px 12px rgba(0,0,0,.15);display:flex;flex-direction:column;position:relative}
 .mr-h{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:3px solid #1f6b45;padding-bottom:6px}
 .mr-h b{font-size:22px;margin-right:10px}.mr-h span{font-size:14px;color:#46554d}.mr-h2{text-align:right;display:flex;flex-direction:column;gap:2px}
-.mr-pg{font-weight:700;color:#1f6b45!important}
+.mr-brand{display:block;font-size:11px;color:#1f6b45;font-weight:700;letter-spacing:.04em;margin-top:2px}.mr-pg{font-weight:700;color:#1f6b45!important}
 .mr-t{font-size:18px;margin:10px 0 8px;color:#1f6b45}
 #mrep h3{font-size:14.5px;margin:14px 0 6px;padding-left:8px;border-left:4px solid #1f6b45}#mrep h3 small{font-weight:400;color:#5b6a62;margin-left:6px;font-size:12px}
 .mr-kg{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
@@ -386,7 +386,7 @@ body.mr-on{overflow:hidden}
 </style>
 
 <header class="top"><div class="top-in">
-  <div class="brand"><small>축우 현장점검</small><strong id="hdrFarm">새 점검</strong></div>
+  <div class="brand"><small>Best Farm Build-Up</small><strong id="hdrFarm">새 점검</strong></div>
   <span class="status" id="status">불러오는 중…</span>
   <button class="btn sm" id="newBtn" type="button">새 점검</button>
   <button class="btn sm" id="acctBtn" type="button" hidden>관리</button>
@@ -781,7 +781,7 @@ function reportText(data,id){
   return L.join("\n");
 }
 /* ---------- 새 버전 알림: 고칠 때마다 APP_VER를 올리면, 열려 있는 앱에 '새로고침' 안내가 뜹니다 ---------- */
-const APP_VER="2026-11-29.7";
+const APP_VER="2026-11-29.8";
 async function checkVersion(){try{const t=await fetch(location.pathname+"?vc="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=t.match(/const APP_VER="([^"]+)"/);if(m&&m[1]!==APP_VER)$("#verBanner").hidden=false}catch(e){}}
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")checkVersion()});setInterval(checkVersion,30*60*1000);
 
@@ -906,7 +906,7 @@ function openMonthlyReport(farm,testId){
     const good=higher==null?null:(d>0)===higher;return`<em class="${good==null?"mr-z":good?"mr-g":"mr-b"}">${d>0?"▲":"▼"} ${fmt(Math.abs(d),dg)}${unit}</em>`};
   const judge=(ok)=>ok==null||ok===""?"":ok?`<i class="mr-ok">양호</i>`:`<i class="mr-ng">개선</i>`;
   const tile=(lab,val,unit,delta,goal,ok)=>`<div class="mr-k"><span>${lab}</span><b>${val}<small>${unit}</small></b><div>${delta||""}</div><small class="mr-goal">${goal?"기준 "+goal:""} ${judge(ok)}</small></div>`;
-  const head=(no,title)=>`<header class="mr-h"><div><b>${esc(f)}</b><span>${ym(t.testDate)} 검정 성적 리포트</span></div><div class="mr-h2"><span>검정일 ${esc(t.testDate)} · 검정 ${S.n}두</span><span class="mr-pg">${no} / 3</span></div></header><h2 class="mr-t">${title}</h2>`;
+  const head=(no,title)=>`<header class="mr-h"><div><b>${esc(f)}</b><span>${ym(t.testDate)} 검정 성적 리포트</span><small class="mr-brand">Best Farm Build-Up</small></div><div class="mr-h2"><span>검정일 ${esc(t.testDate)} · 검정 ${S.n}두</span><span class="mr-pg">${no} / 3</span></div></header><h2 class="mr-t">${title}</h2>`;
   const foot=`<footer class="mr-f">자료: MILCO 개체분석(검정일 ${esc(t.testDate)})${p?` · 비교: 전월 검정 ${esc(p.testDate)}`:""}${sx?` · smaXtec ${esc(sx.date)}`:""} · 만든 날 ${today()}</footer>`;
   /* ---------- 1장: 요약 + 월별 추이 + 핵심 ---------- */
   const qr=quota&&S.sum?S.sum/quota:null;
@@ -1677,7 +1677,7 @@ function showInApp(go){const kakao=/KAKAOTALK/i.test(navigator.userAgent);
    <button class="btn gbtn" id="gCopy" type="button">주소 복사</button><button class="btn sm" id="gAny" type="button" style="align-self:flex-start">그래도 여기서 계속</button></div>`);
   if(kakao)$("#gOut").onclick=()=>{location.href="kakaotalk://web/openExternal?url="+encodeURIComponent(location.href)};
   $("#gCopy").onclick=()=>copyText(location.href,"주소를 복사했습니다. 크롬·사파리에 붙여넣으세요");$("#gAny").onclick=go}
-function showLogin(err){showGate(`${LOGO}<h1>목장 현장점검</h1><div class="muted">허락받은 사람만 쓸 수 있습니다. 관리자가 등록한 구글 계정으로 로그인하세요.</div>
+function showLogin(err){showGate(`${LOGO}<h1>Best Farm Build-Up</h1><div class="muted" style="margin-top:-4px;margin-bottom:6px">목장 성적·점검·컨설팅</div><div class="muted">허락받은 사람만 쓸 수 있습니다. 관리자가 등록한 구글 계정으로 로그인하세요.</div>
   <button class="btn primary gbtn" id="gLogin" type="button">Google 계정으로 로그인</button>
   <label style="display:flex;gap:8px;align-items:center;font-size:15px"><input type="checkbox" id="gKeep" style="width:20px;height:20px"> 로그인 유지 (이 기기에서 다음에 바로 열기)</label>
   ${err?`<div class="notice">${esc(err)}</div>`:""}`);
@@ -1759,7 +1759,7 @@ service cloud.firestore {
     }
   }
 }`;
-function showSetup(){showGate(`${LOGO}<h1>목장 현장점검 설정</h1>
+function showSetup(){showGate(`${LOGO}<h1>Best Farm Build-Up 설정</h1>
   <div class="muted">이 사이트는 아직 저장소(Firebase)에 연결되지 않았습니다. 설치안내 순서대로 진행하면서 아래 도우미로 설정 글을 만드세요.</div>
   <div class="card stack"><h3>설정 도우미</h3>
    <label class="f">관리자(본인) 구글 이메일<input id="sOwner" placeholder="예: farmcheck@gmail.com" autocomplete="off" inputmode="email"></label>
@@ -1771,7 +1771,7 @@ function showSetup(){showGate(`${LOGO}<h1>목장 현장점검 설정</h1>
     for(const k of["apiKey","authDomain","projectId","storageBucket","messagingSenderId","appId"]){const m=txt.match(new RegExp(k+`["']?\\s*:\\s*["']([^"']+)["']`));if(m)o[k]=m[1]}
     const O=$("#sOut");if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(owner)){O.innerHTML=`<div class="notice">관리자 이메일을 확인하세요.</div>`;return}
     if(!o.apiKey||!o.projectId){O.innerHTML=`<div class="notice">firebaseConfig에서 apiKey·projectId를 찾지 못했습니다. Firebase 콘솔의 설정 글을 통째로 붙여넣으세요.</div>`;return}
-    const cfg=`// 목장 현장점검 연결 설정 (이 파일은 공개되어도 괜찮습니다. 권한은 보안 규칙이 지킵니다)\nwindow.FARM_CONFIG = ${JSON.stringify({ownerEmail:owner,firebase:o},null,2)};\n`;
+    const cfg=`// Best Farm Build-Up 연결 설정 (이 파일은 공개되어도 괜찮습니다. 권한은 보안 규칙이 지킵니다)\nwindow.FARM_CONFIG = ${JSON.stringify({ownerEmail:owner,firebase:o},null,2)};\n`;
     const rules=RULES.replace("__OWNER__",owner);
     O.innerHTML=`<div><b>① config.js</b> — GitHub의 config.js 내용을 이것으로 바꿉니다</div><textarea class="code" readonly>${esc(cfg)}</textarea><button class="btn sm" type="button" id="cCfg">config.js 글 복사</button>
       <div><b>② 보안 규칙</b> — Firebase › Firestore › 규칙 탭에 붙여넣고 게시합니다</div><textarea class="code" readonly style="min-height:160px">${esc(rules)}</textarea><button class="btn sm" type="button" id="cRules">규칙 글 복사</button>`;
@@ -1798,7 +1798,7 @@ function openAdmin(){
   openOv(h);
   if(demo)$("#aDemoOff").onclick=()=>{try{localStorage.removeItem("farmcheck-demo")}catch(e){}location.href=location.pathname};
   else $("#aOut").onclick=async()=>{await flushAll();await fb.auth.signOut();location.reload()};
-  $("#aLink").onclick=()=>copyText(`[목장 현장점검] 아래 주소를 크롬(아이폰은 사파리)으로 열고, 등록된 구글 계정으로 로그인하세요.\n${location.origin+location.pathname}\n홈 화면에 추가하면 앱처럼 쓸 수 있습니다.`,"안내 글을 복사했습니다. 카톡으로 보내세요");
+  $("#aLink").onclick=()=>copyText(`[Best Farm Build-Up · 목장 성적·점검·컨설팅] 아래 주소를 크롬(아이폰은 사파리)으로 열고, 등록된 구글 계정으로 로그인하세요.\n${location.origin+location.pathname}\n홈 화면에 추가하면 앱처럼 쓸 수 있습니다.`,"안내 글을 복사했습니다. 카톡으로 보내세요");
   $("#aFarms").onclick=openFarmAdmin;
   if(owner&&!demo){renderMembers();$("#mAdd").onclick=addMember}
   if((owner||myRole==="editor")&&!demo){renderSxSync();renderCapiSync()}

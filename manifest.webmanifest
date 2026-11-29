@@ -1,12 +1,13 @@
 {
-  "name": "목장 현장점검",
-  "short_name": "목장점검",
+  "name": "Best Farm Build-Up",
+  "short_name": "BestFarm",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "background_color": "#eef2ee",
   "theme_color": "#17624f",
   "lang": "ko",
+  "description": "목장 성적·점검·컨설팅",
   "icons": [
     { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
     { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
