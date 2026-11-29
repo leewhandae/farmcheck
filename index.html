@@ -371,7 +371,7 @@ body.mr-on{overflow:hidden}
 .mr-bar2{display:grid;grid-template-columns:76px 1fr 78px;gap:6px;align-items:center;margin:4px 0}.mr-bar2>div{background:#eef1ef;height:14px;border-radius:3px;overflow:hidden}
 .mr-bar2 i{display:block;height:100%}.mr-bar2 .b0{background:#3d8f5f}.mr-bar2 .b1{background:#8cc29f}.mr-bar2 .b2{background:#e0a03a}.mr-bar2 .b3{background:#c0392b}.mr-bar2 b{text-align:right}.mr-bar2 small{font-weight:400;color:#6b7a72}
 .mr-note{font-size:12px;color:#46554d;margin:6px 0 0}
-.mr-act td:nth-child(3){font-weight:700}.mr-act i{font-style:normal;font-weight:700;padding:1px 6px;border-radius:4px}.mr-ph{background:#fbe3df;color:#b03a2e}.mr-pm{background:#fff0d2;color:#9a6400}.mr-pl{background:#e8eef9;color:#36559a}
+.mr-act{table-layout:fixed}.mr-act th:nth-child(1){width:34px}.mr-act th:nth-child(2){width:27%}.mr-act th:nth-child(3){width:38px;white-space:nowrap}.mr-act th:nth-child(5){width:30%}.mr-act td:nth-child(3){font-weight:700}.mr-act i{font-style:normal;font-weight:700;padding:1px 6px;border-radius:4px}.mr-ph{background:#fbe3df;color:#b03a2e}.mr-pm{background:#fff0d2;color:#9a6400}.mr-pl{background:#e8eef9;color:#36559a}
 .mr-chips{display:flex;flex-wrap:wrap;gap:5px}.mr-chips span{border:1px solid #cfd8d2;border-radius:6px;padding:2px 7px;font-size:12px}
 .mr-note-in{width:100%;box-sizing:border-box;font:inherit;font-size:13.5px;line-height:1.6;border:1px dashed #9fb0a6;border-radius:8px;padding:8px 10px;resize:none;background:#fbfdfb;color:#17241d;overflow:hidden}
 .mr-sign{display:flex;justify-content:space-between;margin-top:14px;font-size:13px;color:#2c3a33}
@@ -781,7 +781,7 @@ function reportText(data,id){
   return L.join("\n");
 }
 /* ---------- 새 버전 알림: 고칠 때마다 APP_VER를 올리면, 열려 있는 앱에 '새로고침' 안내가 뜹니다 ---------- */
-const APP_VER="2026-11-29.6";
+const APP_VER="2026-11-29.7";
 async function checkVersion(){try{const t=await fetch(location.pathname+"?vc="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=t.match(/const APP_VER="([^"]+)"/);if(m&&m[1]!==APP_VER)$("#verBanner").hidden=false}catch(e){}}
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")checkVersion()});setInterval(checkVersion,30*60*1000);
 
