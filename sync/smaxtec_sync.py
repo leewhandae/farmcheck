@@ -737,7 +737,7 @@ def main():
                 except Exception as e:  # noqa: BLE001
                     diag["events_error"] = str(e)
 
-                doc = {"farm": farm, "date": today, "code": code, "region": region,
+                doc = {"farm": farm, "date": today, "code": code, "region": region, "oid": str(oid),  # oid: 앱의 '원본 열기'가 그 목장 현황판으로 바로 가게
                        **snap, **lists, "source": "api", "updatedAt": now_ms()}
                 db.collection("sx").document(f"sx{code}_{today.replace('-', '')}").set(doc)
                 status["farms"] += 1

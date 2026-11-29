@@ -310,6 +310,26 @@ ol.key3 li b{display:block;font-size:17px}ol.key3 li span{display:block;font-siz
 table.cmp{min-width:0}table.cmp td:nth-child(2),table.cmp td:nth-child(3){font-weight:800;font-size:18px;width:76px}
 table.cmp td:first-child{white-space:normal;font-family:var(--f-body)}table.cmp td .pill{margin-top:3px}
 @media (max-width:480px){.kgrid{grid-template-columns:repeat(2,minmax(0,1fr))}.kc b{font-size:24px}}
+/* smaXtec 현황판 (휴대폰용) */
+.sb{display:flex;flex-direction:column;gap:14px}
+.sb-todo{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.sb-t{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:10px 10px 9px;display:flex;flex-direction:column;gap:2px;min-width:0;color:inherit;text-decoration:none;position:relative}
+.sb-t span{font-size:13px;color:var(--muted);font-weight:600;line-height:1.25;min-height:2.5em}
+.sb-t b{font-size:28px;font-weight:800;line-height:1.1}
+.sb-t.on-b{border-color:var(--bad);background:var(--bad-soft)}.sb-t.on-b b{color:var(--bad)}
+.sb-t.on-g{border-color:var(--good);background:var(--good-soft)}.sb-t.on-g b{color:var(--good)}
+.sb-t.on-w{border-color:var(--warn);background:var(--warn-soft)}.sb-t.on-w b{color:var(--warn)}
+a.sb-t::after{content:"목록 ›";position:absolute;right:9px;bottom:9px;font-size:12px;color:var(--muted);font-weight:600}
+.sb-d{font-style:normal;font-size:12.5px;font-weight:700;color:var(--muted)}.sb-d.up-g{color:var(--good)}.sb-d.up-b{color:var(--bad)}
+.sb-list{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.sb-r{display:flex;align-items:center;gap:10px;padding:12px 14px;border-top:1px solid var(--line);font-size:16px}.sb-r:first-child{border-top:0}
+.sb-r span{flex:1;min-width:0}.sb-r b{font-size:20px;font-weight:800;min-width:2.2em;text-align:right}
+.sb-r.hot{background:var(--bad-soft)}.sb-r.hot b{color:var(--bad)}
+.sb-herd{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.sb-herd div{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:10px;text-align:center;display:flex;flex-direction:column;gap:2px}
+.sb-herd span{font-size:13px;color:var(--muted);font-weight:600}.sb-herd b{font-size:22px;font-weight:800}
+.sb .cl{scroll-margin-top:10px}
+@media (max-width:360px){.sb-todo{grid-template-columns:repeat(2,minmax(0,1fr))}}
 /* smaXtec 개체 목록 */
 .cl{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:var(--r);overflow:hidden;background:var(--surface)}
 .cl-h{display:flex;align-items:center;gap:8px;padding:10px 12px;background:var(--sunk);font-weight:800;font-size:16px}
@@ -721,7 +741,7 @@ function reportText(data,id){
   return L.join("\n");
 }
 /* ---------- 새 버전 알림: 고칠 때마다 APP_VER를 올리면, 열려 있는 앱에 '새로고침' 안내가 뜹니다 ---------- */
-const APP_VER="2026-11-29.1";
+const APP_VER="2026-11-29.2";
 async function checkVersion(){try{const t=await fetch(location.pathname+"?vc="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=t.match(/const APP_VER="([^"]+)"/);if(m&&m[1]!==APP_VER)$("#verBanner").hidden=false}catch(e){}}
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")checkVersion()});setInterval(checkVersion,30*60*1000);
 
@@ -1383,7 +1403,7 @@ function buildSx(){
   $("#sxCard").innerHTML=`<div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap"><div style="flex:1;min-width:180px"><h3>smaXtec 현황</h3><div class="muted">smaXtec 현황판 숫자를 옮겨 적으면 목장별로 쌓입니다. 칸 아래 작은 숫자는 지난 기록 대비 변화입니다.</div></div><label class="f" style="width:150px">현황 기준일<input id="sx_date" type="date"></label></div>
   <details id="sxBox"><summary class="btn sm" style="display:inline-flex">숫자 넣기 · 고치기 (27칸)</summary><div class="stack" style="margin-top:10px">
   ${SX_GROUPS.map(([g,t,f])=>`<div><div class="sx-t">${t}</div><div class="grid4">${f.map(([k,l])=>`<label class="f">${l}<input id="sx_${g}_${k}" data-g="${g}" data-k="${k}" inputmode="numeric" class="num"><span class="sx-d" id="sxd_${g}_${k}"></span></label>`).join("")}</div></div>`).join("")}</div></details>
-  <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" id="sxHerd" type="button">우군 숫자를 사육 두수에 넣기</button><a class="btn sm" href="https://web.smaxtec.com/" target="_blank" rel="noopener">smaXtec 열기</a></div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" id="sxHerd" type="button">우군 숫자를 사육 두수에 넣기</button><button class="btn sm primary" id="sxBoard" type="button">smaXtec 현황판 보기</button></div>
   <div id="sxCows"></div>
   <div id="sxHist"></div>`}
 const SXROW_KEYS=["no","lact","dim","group","cond","at","n"];
@@ -1395,6 +1415,31 @@ function sxCowTables(d){if(!d||d.source!=="api"&&!(d.hp||[]).length&&!(d.ins||[]
   const insRows=ins.length?ins.map(r=>`<div class="cl-row"><span class="cl-no num">${esc(r.no||"?")}</span><span class="cl-main">${r.at?`<span class="pill g">발정 ${esc(r.at)}</span>`:`<span class="pill g">수정 대상</span>`}</span><span class="cl-at"></span><span class="cl-meta">${cowMeta(r,[r.n?"수정 후 "+r.n+"일":"",r.cond])}</span></div>`).join(""):`<div class="cl-empty">해당 개체 없음</div>`;
   return`<div class="cl"><div class="cl-h">건강 플러스 <span class="pill ${hp.length?"b":"n"}">${hp.length}두</span><small>smaXtec ${day}</small></div>${hpRows}</div>
    <div class="cl"><div class="cl-h">수정 대상 <span class="pill ${ins.length?"g":"n"}">${ins.length}두</span><small>smaXtec ${day}</small></div>${insRows}</div>`}
+/* smaXtec 현황판 (휴대폰용): smaXtec 웹은 PC 화면이라 같은 내용을 앱 안에서 크게 보여 줍니다 */
+const SB_TODO=[["health_plus","건강 플러스","b"],["insem","수정","g"],["calv_soon","분만 임박","w"],["calv_abn","분만우 이상 의심","b"],["preg_check","임신감정","n"],["relapse","임신 후 재발 의심","w"],["dry_off","건유","n"],["upcoming","분만 예정","n"],["watch","관찰목록","n"]];
+const SB_HEALTH=[["temp_hi","체온 상승"],["temp_lo","체온 저하"],["rum_lo","반추 감소"],["rum_floor","반추 하한선"],["act_lo","활동량 감소"],["drink","음수 섭취 부족"]];
+const SB_FERT=[["fresh","분만우 (30일↓)"],["open","공태우"],["preg","임신우"],["cycle","발정주기 이상"],["heat_delay","발정 지연"],["long_open","장기공태우"],["no_breed","번식 안 함"]];
+function openSxBoard(farm){farm=(farm||cur.farm||"").trim();const L=farm?sxList(farm):[];const d=L[0],p=L[1];
+  if(!d){openOv(`<h3>smaXtec 현황판</h3><div class="muted">${farm?esc(farm)+"의 smaXtec 자료가 아직 없습니다. smaXtec을 쓰지 않는 목장일 수 있습니다.":"점검표에서 목장을 먼저 고르세요."}</div>`);return}
+  const v=(g,k)=>d[g]?.[k]??"",pv=(g,k)=>p?.[g]?.[k]??"";
+  const dl=(g,k,good)=>{const a=num(v(g,k)),b=num(pv(g,k));if(a==null||b==null||a===b)return"";const up=a>b;return`<em class="sb-d ${good==null?"":(up===good?"up-g":"up-b")}">${up?"▲":"▼"}${Math.abs(a-b)}</em>`};
+  const when=d.updatedAt?new Date(d.updatedAt).toLocaleString("ko-KR",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"}):d.date;
+  const todo=SB_TODO.map(([k,l,t])=>{const n=v("todo",k);const on=+n>0;return`<${k==="health_plus"||k==="insem"?`a href="#sb_${k}"`:"div"} class="sb-t ${on?"on-"+t:""}"><span>${l}</span><b class="num">${n===""?"–":esc(n)}</b>${dl("todo",k,null)}</${k==="health_plus"||k==="insem"?"a":"div"}>`}).join("");
+  const health=SB_HEALTH.map(([k,l])=>{const n=v("health",k);return`<div class="sb-r ${+n>0?"hot":""}"><span>${l}</span>${dl("health",k,false)}<b class="num">${n===""?"–":esc(n)}</b></div>`}).join("");
+  const op=num(v("fert","open")),pg=num(v("fert","preg"));const rate=op!=null&&pg!=null&&op+pg?Math.round(pg/(op+pg)*100):null;
+  const fert=SB_FERT.map(([k,l])=>{const n=v("fert",k);return`<div class="sb-r"><span>${l}</span>${dl("fert",k,k==="preg"?true:k==="fresh"?null:false)}<b class="num">${n===""?"–":esc(n)}</b></div>`}).join("");
+  const herd=[["total","전체"],["milking","착유"],["dry","건유"],["heifer","육성"]].map(([k,l])=>`<div><span>${l}</span><b class="num">${esc(v("herd",k)||"–")}</b></div>`).join("");
+  const link=d.oid?`https://web.smaxtec.com/dashboard?orgId=${encodeURIComponent(d.oid)}`:"https://web.smaxtec.com/";
+  openOv(`<div class="sb">
+    <div class="ch"><b>${esc(farm)}</b><span>smaXtec 현황판 · <b>${esc(when)}</b> 기준${p?` · ▲▼는 ${esc(p.date.slice(5).replace("-","/"))} 대비`:""}</span></div>
+    <div class="sec-h">오늘 할 일</div><div class="sb-todo">${todo}</div>
+    <div class="sec-h">건강 알림 <small>최근 24시간</small></div><div class="sb-list">${health}</div>
+    <div class="sec-h">번식 상태${rate!=null?` <small>임신우 비율 <b>${rate}%</b></small>`:""}</div><div class="sb-list">${fert}</div>
+    <div class="sec-h">우군</div><div class="sb-herd">${herd}</div>
+    ${sxCowTables(d)}
+    <div class="muted">자동 연동은 하루 3번(6·12·18시)입니다. 지금 이 순간의 숫자는 smaXtec 원본과 조금 다를 수 있습니다.</div>
+    <a class="btn" href="${esc(link)}" target="_blank" rel="noopener">smaXtec 원본 열기 (PC용 화면)</a></div>`);
+  const B=$("#ovIn");B.querySelectorAll('a[href^="#sb_"]').forEach(a=>a.onclick=e=>{e.preventDefault();const t=B.querySelectorAll(".cl")[a.getAttribute("href")==="#sb_insem"?1:0];if(t)t.scrollIntoView({behavior:"smooth",block:"start"})})}
 function renderSxCows(){const B=$("#sxCows");if(!B)return;const n=cur.farm.trim();const d=n?(sxDocs[sxIdFor(n,sxDate)]||sxLatest(n,sxDate||"")):null;B.innerHTML=sxCowTables(d)}
 function loadSx(){if(!sxDate)sxDate=cur.date||today();const d=cur.farm.trim()?sxDocs[sxIdFor(cur.farm,sxDate)]:null;sxCur=d?sxNorm(d):sxBlank();paintSx()}
 function paintSx(){if(!sxCur||!$("#sx_date"))return;$("#sx_date").value=sxDate||"";
@@ -1422,6 +1467,7 @@ $("#sxCard").addEventListener("input",e=>{const t=e.target,g=t.dataset.g,k=t.dat
   paintSx();sxChanged()});
 $("#sxCard").addEventListener("change",async e=>{if(e.target.id!=="sx_date"||!e.target.value)return;await flushSx();sxDate=e.target.value;loadSx()});
 $("#sxCard").addEventListener("click",async e=>{
+  if(e.target.id==="sxBoard"){openSxBoard(cur.farm);return}
   if(e.target.id==="sxHerd"){if(readOnly)return;const h=sxCur.herd;if(!h.milking&&!h.dry&&!h.heifer){toast("우군 숫자를 먼저 넣으세요");return}
     for(const k of["milking","dry","heifer"])if(h[k]!==""){cur.herd[k]=h[k];$("#h_"+k).value=h[k]}$("#p_cows").value=cur.herd.milking;changed();toast("사육 두수에 넣었습니다");return}
   const r=e.target.closest("[data-sxd]");if(r){await flushSx();sxDate=r.dataset.sxd;loadSx()}});
@@ -1473,7 +1519,7 @@ function startApp(colf){
   if(!readOnly&&!demo)watchMilcoRaw(colf);
   colf("farms").onSnapshot(s=>{const m={};s.docs.forEach(d=>{const x=d.data();if(typeof x.name==="string"&&x.name.trim())m[d.id]={...x,name:x.name.trim()}});farmDocs=m;refreshViews()},e=>{});
   sxcol=colf("sx");
-  sxcol.onSnapshot(s=>{const m={};s.docs.forEach(d=>{const x=d.data();m[d.id]={farm:String(x.farm||""),date:String(x.date||""),code:String(x.code||""),region:String(x.region||""),...sxNorm(x),hp:sxRows(x.hp),ins:sxRows(x.ins),source:String(x.source||""),updatedAt:x.updatedAt||0}});sxDocs=m;
+  sxcol.onSnapshot(s=>{const m={};s.docs.forEach(d=>{const x=d.data();m[d.id]={farm:String(x.farm||""),date:String(x.date||""),code:String(x.code||""),oid:String(x.oid||""),region:String(x.region||""),...sxNorm(x),hp:sxRows(x.hp),ins:sxRows(x.ins),source:String(x.source||""),updatedAt:x.updatedAt||0}});sxDocs=m;
     if(!sxTimer&&!sxSaving){const d=cur.farm.trim()?sxDocs[sxIdFor(cur.farm,sxDate)]:null;if(d)sxCur=sxNorm(d)}paintSx();refreshViews();showUpdates()},e=>{});
   pcol.onSnapshot(s=>{const m={};s.docs.forEach(d=>{m[d.id]=d.data()});photoDocs=m;if(!$("#v-milco").hidden)renderPhotos();if(!$("#v-records").hidden)renderRecords()},e=>{});
   if(myRole==="owner"&&!demo)colf("members").onSnapshot(s=>{const m={};s.docs.forEach(d=>{m[d.id]=d.data()});members=m;if($("#memList"))renderMembers()},e=>{});
