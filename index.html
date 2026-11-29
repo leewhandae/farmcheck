@@ -329,6 +329,7 @@ a.sb-t::after{content:"목록 ›";position:absolute;right:9px;bottom:9px;font-s
 .sb-herd div{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:10px;text-align:center;display:flex;flex-direction:column;gap:2px}
 .sb-herd span{font-size:13px;color:var(--muted);font-weight:600}.sb-herd b{font-size:22px;font-weight:800}
 .sb .cl{scroll-margin-top:10px}
+a.btn{text-decoration:none;color:inherit;display:inline-flex;align-items:center;justify-content:center}
 @media (max-width:360px){.sb-todo{grid-template-columns:repeat(2,minmax(0,1fr))}}
 /* smaXtec 개체 목록 */
 .cl{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:var(--r);overflow:hidden;background:var(--surface)}
@@ -741,7 +742,7 @@ function reportText(data,id){
   return L.join("\n");
 }
 /* ---------- 새 버전 알림: 고칠 때마다 APP_VER를 올리면, 열려 있는 앱에 '새로고침' 안내가 뜹니다 ---------- */
-const APP_VER="2026-11-29.2";
+const APP_VER="2026-11-29.3";
 async function checkVersion(){try{const t=await fetch(location.pathname+"?vc="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=t.match(/const APP_VER="([^"]+)"/);if(m&&m[1]!==APP_VER)$("#verBanner").hidden=false}catch(e){}}
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")checkVersion()});setInterval(checkVersion,30*60*1000);
 
