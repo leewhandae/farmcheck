@@ -589,6 +589,21 @@ def health_events(sx, oid, snap, want_diag):
     return {"events_48h": len(evs), "events_types": dict(types.most_common(25))} if want_diag or evs else {}
 
 
+def beh_probe(sx, oid):
+    """smaXtec 'Behaviour'(누움·서기·이동·반추 자세, 체험 기능)를 공개 API가 주는지 확인 — 응답 모양만 남깁니다."""
+    out = {}
+    for path in (f"/organisations/{oid}/behaviour", f"/organisations/{oid}/behavior",
+                 f"/organisations/{oid}/behaviour/summary", f"/organisations/{oid}/herd_behaviour",
+                 f"/organisations/{oid}/lying_time", f"/organisations/{oid}/group_behaviour",
+                 f"/organisations/{oid}/groups"):
+        key = path_shape(path).replace("/organisations/:id", "org")
+        try:
+            out[key] = shape(sx.get(path))
+        except Exception as e:  # noqa: BLE001
+            out[key] = str(e)[:60]
+    return out
+
+
 # ---------------------------------------------------------------- main
 def main():
     import requests
@@ -739,7 +754,10 @@ def main():
 
                 doc = {"farm": farm, "date": today, "code": code, "region": region, "oid": str(oid),  # oid: 앱의 '원본 열기'가 그 목장 현황판으로 바로 가게
                        **snap, **lists, "source": "api", "updatedAt": now_ms()}
-                db.collection("sx").document(f"sx{code}_{today.replace('-', '')}").set(doc)
+                if first_diag:  # 행동(Behaviour, 체험 기능) 자료가 공개 API에 있는지 모양만 살펴봅니다
+                    diag["beh_probe"] = beh_probe(sx, oid)
+                # merge: 앱에서 직접 넣은 행동(beh) 칸은 지우지 않고 남깁니다
+                db.collection("sx").document(f"sx{code}_{today.replace('-', '')}").set(doc, merge=True)
                 status["farms"] += 1
             except Exception as e:  # noqa: BLE001
                 status["errors"].append(f"{code}: {e}")
