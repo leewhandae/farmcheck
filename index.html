@@ -531,6 +531,8 @@ input.in-b{background:var(--bad-soft)!important;color:var(--bad)!important;font-
 .cow.flag{background:color-mix(in srgb,var(--warn) 7%,var(--surface))}
 .cow-why{font-weight:800;color:var(--warn);font-size:14px}
 .cow-sum{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:2px}
+.lg-row{display:flex;align-items:center;gap:8px;padding:7px 2px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.lg-row:last-child{border-bottom:0}.lg-row b{font-size:14.5px}.lg-row .gw{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lg-row .at{margin-left:auto;color:var(--muted);font-size:13px}
 .rep-seg{position:sticky;top:58px;z-index:5;margin:6px 0 2px}.rep-pane{display:flex;flex-direction:column;gap:12px}.rep-pane[hidden]{display:none}
 .brand-mark{width:32px;height:32px;border-radius:var(--r-sm);flex:0 0 auto}
 .hdr-farm{display:flex;align-items:center;gap:4px;min-width:0;max-width:100%;margin:-4px 0 -4px -6px;padding:4px 6px;border:0;border-radius:var(--r-sm);background:none;color:inherit;font:inherit;cursor:pointer;text-align:left}
@@ -647,10 +649,11 @@ input.in-b{background:var(--bad-soft)!important;color:var(--bad)!important;font-
 
   <!-- 기록 -->
   <section class="view" id="v-records" hidden>
-    <div class="seg2" id="recMode"><button type="button" data-rm="ov" class="on">목장 한눈에</button><button type="button" data-rm="rec">점검 기록</button></div>
+    <div class="seg2" id="recMode"><button type="button" data-rm="ov" class="on">목장 한눈에</button><button type="button" data-rm="rec">점검 기록</button><button type="button" data-rm="log">입력·접속 기록</button></div>
     <div id="ovBox" class="stack"></div>
     <input class="search" id="recSearch" placeholder="목장 이름으로 찾기" autocomplete="off">
     <div id="recList" style="display:flex;flex-direction:column;gap:12px"></div>
+    <div id="logBox" class="stack" hidden></div>
   </section>
 </main></div>
 
@@ -956,7 +959,7 @@ function reportText(data,id){
   return L.join("\n");
 }
 /* ---------- 새 버전 알림: 고칠 때마다 APP_VER를 올리면, 열려 있는 앱에 '새로고침' 안내가 뜹니다 ---------- */
-const APP_VER="2026-12-01.2";
+const APP_VER="2026-12-01.3";
 async function checkVersion(){try{const t=await fetch(location.pathname+"?vc="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=t.match(/const APP_VER="([^"]+)"/);if(m&&m[1]!==APP_VER)$("#verBanner").hidden=false}catch(e){}}
 /* 휴대폰에서 앱을 오래 뒤에 두면 서버 연결이 끊긴 채 화면이 예전 자료에 머무를 수 있어, 돌아올 때 다시 연결합니다 */
 let hidAt=0;
@@ -1216,9 +1219,22 @@ function renderOverview(){const B=$("#ovBox");if(!B)return;const q=$("#recSearch
    <div class="muted">카드를 누르면 그 목장의 컨설팅 보고서가 열립니다. 왼쪽 색 띠: 초록 목표 달성 · 주황 주의 · 빨강 개선 필요. 작은 그래프는 최근 검정 유량 추세입니다.</div>`;
   B.querySelectorAll("[data-os]").forEach(b=>b.onclick=()=>{ovSort=b.dataset.os;renderOverview()});
   B.querySelectorAll("[data-ov]").forEach(b=>b.onclick=async()=>{await selectFarm(b.dataset.ov);tab("report")})}
-function setRecMode(m){recMode=m;document.querySelectorAll("#recMode button").forEach(b=>b.classList.toggle("on",b.dataset.rm===m));$("#ovBox").hidden=m!=="ov";$("#recList").hidden=m!=="rec";if(m==="ov")renderOverview();else renderRecords()}
+function setRecMode(m){recMode=m;document.querySelectorAll("#recMode button").forEach(b=>b.classList.toggle("on",b.dataset.rm===m));
+  $("#ovBox").hidden=m!=="ov";$("#recList").hidden=m!=="rec";const lb=$("#logBox");if(lb)lb.hidden=m!=="log";const sr=$("#recSearch");if(sr)sr.style.display=m==="rec"?"":"none";
+  if(m==="ov")renderOverview();else if(m==="log")renderActivity();else renderRecords()}
+function renderActivity(){const B=$("#logBox");if(!B)return;
+  const dt=ts=>{const d=new Date(ts),p=n=>String(n).padStart(2,"0");return `${p(d.getMonth()+1)}/${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`};
+  const vals=Object.values(activityDocs);
+  const logins=vals.filter(v=>v.kind==="login").sort((a,b)=>b.at-a.at);
+  const acts=vals.filter(v=>v.kind==="act").sort((a,b)=>b.at-a.at);
+  const who=v=>esc(v.name||v.who||"?");
+  B.innerHTML=`<div class="sec-h">접속한 사람 <small>최근 접속 시각</small></div>
+   <div class="card">${logins.length?logins.slice(0,40).map(v=>`<div class="lg-row"><b>${who(v)}</b><span class="muted gw">${esc(v.who)}</span><span class="at num">${dt(v.at)}</span></div>`).join(""):`<span class="muted">접속 기록이 아직 없습니다.</span>`}</div>
+   <div class="sec-h" style="margin-top:12px">누가 · 어떤 목장 · 언제 입력 <small>최근순</small></div>
+   <div class="card">${acts.length?acts.slice(0,100).map(v=>`<div class="lg-row"><b>${who(v)}</b><span class="pill n">${ACTLABEL[v.type]||esc(v.type)}</span><span class="gw">${esc(v.farm)}</span><span class="at num">${dt(v.at)}</span></div>`).join(""):`<span class="muted">입력 기록이 아직 없습니다.</span>`}</div>
+   <div class="muted" style="font-size:12px;margin-top:8px">· 사람·목장·유형별 '가장 최근 입력 시각'을 보여 줍니다. · 인트라넷·smaXtec 자동 수집 자료는 사람 입력이 아니라 표시되지 않습니다. · 보기 전용(열람) 접속은 기록되지 않습니다.</div>`}
 $("#recMode").addEventListener("click",e=>{const b=e.target.closest("[data-rm]");if(b)setRecMode(b.dataset.rm)});
-function renderRecords(){if(recMode==="ov"){$("#recList").hidden=true;$("#ovBox").hidden=false;renderOverview();return}
+function renderRecords(){if(recMode==="log"){renderActivity();return}if(recMode==="ov"){$("#recList").hidden=true;$("#ovBox").hidden=false;renderOverview();return}
   $("#recList").hidden=false;$("#ovBox").hidden=true;
   const L=$("#recList");const q=$("#recSearch").value.trim();
   if(!db){L.innerHTML=`<div class="empty">저장소에 연결되지 않아 기록을 볼 수 없습니다.</div>`;return}
@@ -1270,7 +1286,7 @@ function changed(){
 async function save(){
   timer=null;if(saving){pending=true;return}
   saving=true;setStatus("","저장 중…");
-  try{if(!curId)curId=col.doc().id;cur.updatedAt=Date.now();await col.doc(curId).set(clone(cur));setStatus("ok",savedText())}
+  try{if(!curId)curId=col.doc().id;cur.updatedAt=Date.now();await col.doc(curId).set(clone(cur));logAct("chk",cur.farm.trim());setStatus("ok",savedText())}
   catch(e){if(e.code==="invalid_argument"||e.code==="permission-denied")readOnly=true;setStatus("err",errText(e));if(e.code==="unavailable")setTimeout(save,1500+Math.random()*1500)}
   saving=false;if(pending){pending=false;save()}
 }
@@ -1287,7 +1303,7 @@ async function saveMilk(){
   let id=milkIdFor(f,selMonth);if(!id&&!hasMilk())return;
   mSaving=true;setStatus("","저장 중…");
   try{if(!id){id=mcol.doc().id;mIdCache[f+"|"+selMonth]=id}
-    const body={farm:f,month:selMonth,weeks:clone(mcur),bact:clone(mbact),updatedAt:Date.now()};milkDocs[id]=body;await mcol.doc(id).set(body);setStatus("ok",savedText())}
+    const body={farm:f,month:selMonth,weeks:clone(mcur),bact:clone(mbact),updatedAt:Date.now()};milkDocs[id]=body;await mcol.doc(id).set(body);logAct("milk",f);setStatus("ok",savedText())}
   catch(e){setStatus("err",errText(e));if(e.code==="unavailable")setTimeout(saveMilk,1500+Math.random()*1500)}
   mSaving=false;if(mPending){mPending=false;saveMilk()}
 }
@@ -1389,7 +1405,7 @@ function openFarmEdit(f){const can=!readOnly;const[id,d0]=farmDocOf(f);const d=d
   if($("#fmSave"))$("#fmSave").onclick=async()=>{const b=$("#fmSave");b.disabled=true;
     const o={...d,name:f,at:Date.now(),by:me?.email||""};document.querySelectorAll("#ovIn [data-fk]").forEach(el=>{o[el.dataset.fk]=el.value.trim().slice(0,500)});o.active=!$("#fmOff").checked;
     const did=id||"u"+rid().slice(0,16);
-    try{await db.colf("farms").doc(did).set(o);farmDocs[did]=o;toast(f+" 정보를 저장했습니다");refreshViews();openFarmAdmin()}
+    try{await db.colf("farms").doc(did).set(o);farmDocs[did]=o;logAct("farm",f);toast(f+" 정보를 저장했습니다");refreshViews();openFarmAdmin()}
     catch(e){b.disabled=false;toast("저장하지 못했습니다 ("+(e.code||e.message||"오류")+")")}}}
 
 /* ================= MILCO 검정분석 ================= */
@@ -1711,7 +1727,7 @@ async function saveMilco(){const p=pendingMilco,f=$("#mp_farm").value.trim();if(
   const body={farm:f,testDate,baseDate,printDate:p.printDate,source:p.source,hasTech:p.hasTech,meta:p.meta,cows:p.cows,uploadedAt:Date.now()};
   if(JSON.stringify(body).length>250000){toast("개체 수가 너무 많아 한 번에 저장할 수 없습니다");return}
   const ex=farmTests(f).find(t=>t.testDate===testDate),btn=$("#mp_save");btn.disabled=true;
-  try{const id=ex?ex.id:mcolM.doc().id;await mcolM.doc(id).set(body);milcoDocs={...milcoDocs,[id]:body};selTest[f]=id;pendingMilco=null;renderPreview();
+  try{const id=ex?ex.id:mcolM.doc().id;await mcolM.doc(id).set(body);milcoDocs={...milcoDocs,[id]:body};selTest[f]=id;logAct("milco",f);pendingMilco=null;renderPreview();
     if(!cur.farm.trim()){cur.farm=f;$("#farm").value=f;paintHeader()}
     else if(cur.farm.trim()!==f){await flushAll();const n=blank();n.farm=f;cur=n;curId=null;fillForm()}
     if(!cur.herd.milking){cur.herd.milking=String(body.cows.length);$("#h_milking").value=cur.herd.milking;$("#p_cows").value=cur.herd.milking}
@@ -1785,7 +1801,7 @@ $("#ph_file").addEventListener("change",async e=>{const files=[...e.target.files
   if(!f){toast("목장 이름을 먼저 넣으세요");return}if(!assets||readOnly){toast("사진을 올릴 권한이 없습니다");return}
   let ok=0;for(const [n,file] of files.entries()){setStatus("",`사진 올리는 중 ${n+1}/${files.length}`);
     try{const blob=await shrink(file),r=await assets.upload(blob,{farm:f});
-      await pcol.add({farm:f,date:$("#ph_date").value||cur.date,cow:$("#ph_cow").value.trim(),tag:$("#ph_tag").value,note:$("#ph_note").value.trim(),asset:r.id,createdAt:Date.now()});ok++}
+      await pcol.add({farm:f,date:$("#ph_date").value||cur.date,cow:$("#ph_cow").value.trim(),tag:$("#ph_tag").value,note:$("#ph_note").value.trim(),asset:r.id,createdAt:Date.now()});logAct("photo",f);ok++}
     catch(err){toast(photoErr(err));break}}
   setStatus(ok?"ok":"err",ok?`사진 ${ok}장 저장됨`:"사진 저장 실패");if(ok){$("#ph_note").value="";toast(`사진 ${ok}장을 저장했습니다`)}});
 $("#phFilter").addEventListener("click",e=>{const b=e.target.closest("[data-phf]");if(b){phFilter=b.dataset.phf;renderPhotos()}});
@@ -1924,7 +1940,7 @@ async function saveSx(){sxTimer=null;if(sxSaving){sxPend=true;return}
   const f=cur.farm.trim();if(!f||!db||readOnly||!sxDate)return;let id=sxIdFor(f,sxDate);if(!id&&!sxHas(sxCur)&&!behHas(sxBeh))return;
   sxSaving=true;setStatus("","저장 중…");
   try{if(!id){id=sxcol.doc().id;sxIdCache[f+"|"+sxDate]=id}const old=sxDocs[id]||{};
-    const body={farm:f,date:sxDate,code:old.code||"",region:old.region||"",oid:old.oid||"",...clone(sxCur),beh:behHas(sxBeh)?clone(sxBeh):null,hp:old.hp||[],ins:old.ins||[],source:old.source||"",updatedAt:Date.now()};sxDocs={...sxDocs,[id]:body};await sxcol.doc(id).set(body);setStatus("ok",savedText())}
+    const body={farm:f,date:sxDate,code:old.code||"",region:old.region||"",oid:old.oid||"",...clone(sxCur),beh:behHas(sxBeh)?clone(sxBeh):null,hp:old.hp||[],ins:old.ins||[],source:old.source||"",updatedAt:Date.now()};sxDocs={...sxDocs,[id]:body};await sxcol.doc(id).set(body);logAct("sx",f);setStatus("ok",savedText())}
   catch(e){setStatus("err",errText(e))}
   sxSaving=false;if(sxPend){sxPend=false;saveSx()}}
 async function flushSx(){if(sxTimer){clearTimeout(sxTimer);await saveSx()}while(sxSaving)await wait()}
@@ -1947,6 +1963,15 @@ const CFG=window.FARM_CONFIG||{};
 const configured=!!(CFG.firebase&&CFG.firebase.apiKey&&CFG.firebase.projectId&&CFG.ownerEmail);
 const DATA_COLS=["farms","inspections","milk","milco","photos","sx","blobs"];
 let fb=null,me=null,myRole=null,demo=false,members={};
+/* 입력·접속 기록: 누가·어떤 목장·언제 입력했는지와 접속 기록. 이미 허용된 updreq 컬렉션에 사람·유형·목장별 최근 시각만 upsert */
+let activityDocs={}, lastAct={};
+const ACTLABEL={chk:"점검",milk:"유성분",milco:"검정",sx:"smaXtec",photo:"사진",farm:"목장정보"};
+const sanId=x=>String(x||"").replace(/[^A-Za-z0-9가-힣]/g,"_").slice(0,48);
+function logAct(type,farm){try{if(demo||readOnly||!me||!db||!farm)return;const who=me.email,k=type+"|"+farm+"|"+who,now=Date.now();
+  if(lastAct[k]&&now-lastAct[k]<90000)return;lastAct[k]=now;
+  db.colf("updreq").doc("act_"+sanId(who)+"_"+type+"_"+sanId(farm)).set({kind:"act",who,name:me.name||"",type,farm,at:now}).catch(()=>{})}catch(e){}}
+function logLogin(){try{if(demo||!me||!db||myRole==="viewer")return;
+  db.colf("updreq").doc("vlog_"+sanId(me.email)).set({kind:"login",who:me.email,name:me.name||"",at:Date.now(),ua:(navigator.userAgent||"").slice(0,80)},{merge:true}).catch(()=>{})}catch(e){}}
 const rid=()=>[...crypto.getRandomValues(new Uint8Array(16))].map(b=>b.toString(16).padStart(2,"0")).join("");
 function savedText(){return demo?"이 기기에 저장됨":navigator.onLine?"저장됨":"기기에 저장됨 · 연결되면 올라갑니다"}
 /* Firestore keeps writes in the phone's storage first; don't wait for the server so field work never stalls offline */
@@ -1994,6 +2019,8 @@ function startApp(colf){
     if(!sxTimer&&!sxSaving){const d=cur.farm.trim()?sxDocs[sxIdFor(cur.farm,sxDate)]:null;if(d)sxCur=sxNorm(d)}paintSx();refreshViews();showUpdates()},e=>{});
   pcol.onSnapshot(s=>{const m={};s.docs.forEach(d=>{m[d.id]=d.data()});photoDocs=m;if(!$("#v-milco").hidden)renderPhotos();if(!$("#v-records").hidden)renderRecords()},e=>{});
   if(myRole==="owner"&&!demo)colf("members").onSnapshot(s=>{const m={};s.docs.forEach(d=>{m[d.id]=d.data()});members=m;if($("#memList"))renderMembers()},e=>{});
+  colf("updreq").onSnapshot(s=>{const m={};s.docs.forEach(d=>{const x=d.data();if(x&&(x.kind==="act"||x.kind==="login"))m[d.id]=x});activityDocs=m;if(recMode==="log"&&!$("#v-records").hidden)renderActivity()},e=>{});
+  logLogin();
   if(!$("#v-milco").hidden)renderMilco();
 }
 addEventListener("online",()=>{if(db)setStatus("ok","연결됨 · 저장됨")});
