@@ -589,19 +589,135 @@ def health_events(sx, oid, snap, want_diag):
     return {"events_48h": len(evs), "events_types": dict(types.most_common(25))} if want_diag or evs else {}
 
 
-def beh_probe(sx, oid):
-    """smaXtec 'Behaviour'(누움·서기·이동·반추 자세, 체험 기능)를 공개 API가 주는지 확인 — 응답 모양만 남깁니다."""
-    out = {}
-    for path in (f"/organisations/{oid}/behaviour", f"/organisations/{oid}/behavior",
-                 f"/organisations/{oid}/behaviour/summary", f"/organisations/{oid}/herd_behaviour",
-                 f"/organisations/{oid}/lying_time", f"/organisations/{oid}/group_behaviour",
-                 f"/organisations/{oid}/groups"):
-        key = path_shape(path).replace("/organisations/:id", "org")
-        try:
-            out[key] = shape(sx.get(path))
-        except Exception as e:  # noqa: BLE001
-            out[key] = str(e)[:60]
+HEX24 = re.compile(r"^[0-9a-f]{24}$")
+BEH_METRICS = ["lying_mean", "standing_mean", "moving_mean", "rum_while_lying_mean", "rum_while_standing_mean", "peak_lying_sync_mean"]
+
+
+def animal_groups(animals):
+    """개체 목록에서 우군(그룹) id별 두수와 이름 후보(location)"""
+    cnt, names = collections.Counter(), collections.defaultdict(collections.Counter)
+    for a in animals:
+        if not isinstance(a, dict):
+            continue
+        for k, v in a.items():
+            if "group" not in k.lower():
+                continue
+            gid = v.get("_id") or v.get("id") if isinstance(v, dict) else v
+            if isinstance(gid, str) and HEX24.match(gid):
+                cnt[gid] += 1
+                nm = (v.get("name") if isinstance(v, dict) else None) or a.get("location")
+                if isinstance(nm, str) and nm:
+                    names[gid][nm] += 1
+    return cnt, {g: n.most_common(1)[0][0] for g, n in names.items()}
+
+
+def _num(v):
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return None
+
+
+def beh_from_row(row, units):
+    """웹 Behaviour 화면과 같은 값: {metric: {current, prev_day, last_7_days}}"""
+    def part(m):
+        r = row.get(m)
+        if not isinstance(r, dict):
+            return None, None, None
+        return _num(r.get("current")), _num(r.get("prev_day")), _num(r.get("last_7_days"))
+
+    def as_delta(cur, other):  # 변화값으로 오면 그대로, 지난 값으로 오면 차이로
+        if cur is None or other is None:
+            return None
+        return cur - other if abs(other) > 0.3 * abs(cur) and abs(cur) > 2 else other
+
+    def unit(m):
+        return str((units or {}).get(m, "")).lower()
+
+    out, raw = {}, {}
+    for key, m in (("lie", "lying_mean"), ("stand", "standing_mean"), ("move", "moving_mean")):
+        c, p, w = part(m)
+        if c is None:
+            continue
+        f = 1 / 60 if ("min" in unit(m) or c > 24) else 1  # 분으로 오면 시간으로
+        raw[key] = (c * f, None if p is None else p * f, None if w is None else w * f)
+        out[key] = f"{c * f:.1f}"
+        d = as_delta(c * f, None if w is None else w * f)
+        if d is not None:
+            out[key + "_d"] = f"{d:+.1f}".replace("+", "")
+    rum = {}
+    for key, m in (("rl_min", "rum_while_lying_mean"), ("rs_min", "rum_while_standing_mean")):
+        c, p, w = part(m)
+        if c is None:
+            continue
+        f = 60 if ("hour" in unit(m) or unit(m) == "h" or c < 24) else 1  # 시간으로 오면 분으로
+        rum[key] = (c * f, None if w is None else w * f)
+        out[key] = str(round(c * f))
+    if "rl_min" in rum and "rs_min" in rum:
+        (lc, lw), (sc, sw) = rum["rl_min"], rum["rs_min"]
+        if lw is not None and sw is not None and abs(lw) > 0.3 * lc and lw + sw > 0:  # 지난 7일 값이 분으로 오면 비율 변화 계산
+            out["rl_d"] = str(round(lc / (lc + sc) * 100 - lw / (lw + sw) * 100))
+    c, p, w = part("peak_lying_sync_mean")
+    if c is not None:
+        f = 100 if c <= 1 else 1
+        out["sync"] = str(round(c * f))
+        for k2, o in (("sync_d", p), ("sync_d7", w)):
+            d = as_delta(c * f, None if o is None else o * f)
+            if d is not None:
+                out[k2] = str(round(d))
     return out
+
+
+def behaviour(sx, oid, animals, want_diag):
+    """smaXtec Behaviour(체험 기능) — 착유우 무리의 누움·서기·이동·반추 자세·동시 누움.
+    웹 화면이 쓰는 kpis/organisations/{id}/behaviour (2026-11-30 확인)."""
+    cnt, names = animal_groups(animals)
+    diag = {"beh_groups": len(cnt)}
+    if not cnt:
+        return {}, diag
+    for gid in list(cnt)[:12]:  # 이름을 모르는 우군은 그룹 정보에서
+        if gid not in names:
+            try:
+                g = sx.get(f"/groups/{gid}")
+                if isinstance(g, dict) and isinstance(g.get("name"), str):
+                    names[gid] = g["name"]
+            except Exception:  # noqa: BLE001
+                pass
+    milk = [g for g in cnt if re.search(r"착유|milk|lactat", names.get(g, ""), re.I) and not re.search(r"건유|dry", names.get(g, ""), re.I)]
+    gid = max(milk or list(cnt), key=lambda g: cnt[g])
+    j, err = None, None
+    for params in ({"organisation_id": oid, "group_id": [gid], "metrics": BEH_METRICS},
+                   {"organisation_id": oid, "group_id": gid},
+                   {"organisation_id": oid, "group_id[]": [gid], "metrics[]": BEH_METRICS}):
+        try:
+            j = sx.get(f"/kpis/organisations/{oid}/behaviour", **params)
+            break
+        except Exception as e:  # noqa: BLE001
+            err = str(e)[:80]
+    if not isinstance(j, dict):
+        diag["beh_error"] = err or "빈 응답"
+        return {}, diag
+    if want_diag:
+        diag["beh_shape"] = shape(j)
+    series = j.get("series") if isinstance(j.get("series"), dict) else {}
+    s = series.get(gid) or (next(iter(series.values())) if series else None)
+    vals = s.get("values") if isinstance(s, dict) else None
+    rows = [r for r in (vals or []) if isinstance(r, dict) and isinstance(r.get("date"), str)]
+    if not rows:
+        diag["beh_error"] = "값 없음"
+        return {}, diag
+    row = sorted(rows, key=lambda r: r["date"])[-1]
+    if want_diag:
+        diag["beh_units"] = j.get("units")
+        diag["beh_row"] = {k: v for k, v in row.items() if k in BEH_METRICS or k == "date"}
+    beh = beh_from_row(row, j.get("units"))
+    if not beh:
+        diag["beh_error"] = "지표 없음"
+        return {}, diag
+    beh["group"] = names.get(gid, "")[:20]
+    beh["date"] = row["date"][:10]
+    beh["src"] = "api"
+    return beh, diag
 
 
 # ---------------------------------------------------------------- main
@@ -754,9 +870,17 @@ def main():
 
                 doc = {"farm": farm, "date": today, "code": code, "region": region, "oid": str(oid),  # oid: 앱의 '원본 열기'가 그 목장 현황판으로 바로 가게
                        **snap, **lists, "source": "api", "updatedAt": now_ms()}
-                if first_diag:  # 행동(Behaviour, 체험 기능) 자료가 공개 API에 있는지 모양만 살펴봅니다
-                    diag["beh_probe"] = beh_probe(sx, oid)
-                # merge: 앱에서 직접 넣은 행동(beh) 칸은 지우지 않고 남깁니다
+                try:  # 행동(Behaviour, 체험 기능): 착유우 무리 기준
+                    beh, bdiag = behaviour(sx, oid, animals, first_diag)
+                    diag.update(bdiag)
+                    if beh:
+                        doc["beh"] = beh
+                        status.setdefault("beh_farms", []).append(code)
+                    elif bdiag.get("beh_error"):
+                        status.setdefault("beh_errors", {})[code] = bdiag["beh_error"]
+                except Exception as e:  # noqa: BLE001
+                    diag["beh_error"] = str(e)[:80]
+                # merge: 앱에서 직접 넣은 행동 메모(beh.note) 등은 지우지 않고 남깁니다
                 db.collection("sx").document(f"sx{code}_{today.replace('-', '')}").set(doc, merge=True)
                 status["farms"] += 1
             except Exception as e:  # noqa: BLE001

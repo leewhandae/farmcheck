@@ -787,7 +787,7 @@ function reportText(data,id){
   return L.join("\n");
 }
 /* ---------- 새 버전 알림: 고칠 때마다 APP_VER를 올리면, 열려 있는 앱에 '새로고침' 안내가 뜹니다 ---------- */
-const APP_VER="2026-11-30.2";
+const APP_VER="2026-11-30.3";
 async function checkVersion(){try{const t=await fetch(location.pathname+"?vc="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=t.match(/const APP_VER="([^"]+)"/);if(m&&m[1]!==APP_VER)$("#verBanner").hidden=false}catch(e){}}
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")checkVersion()});setInterval(checkVersion,30*60*1000);
 
@@ -829,7 +829,7 @@ function consultHtml(farm){const D=consultData(farm);
     ${row("수정 대상 (발정)",null,sx?(D.ins.length||num(sx.todo?.insem)):null,"")}
     ${row("건강 플러스",null,sx?D.hp.length:null,"")}
     </tbody></table>${(mPreg!=null&&sPreg!=null&&Math.abs(mPreg-sPreg)>=3)||(mOpen!=null&&sOpen!=null&&Math.abs(mOpen-sOpen)>=3)?`<div class="notice" style="margin-top:10px">MILCO와 smaXtec의 임신·공태 두수가 3두 이상 다릅니다. 임신감정 결과가 한쪽에만 입력됐는지 확인하세요. MILCO 검정일(${esc(t?.testDate||"")})과 smaXtec 날짜(${esc(sx?.date||"")}) 차이도 감안하세요.</div>`:""}</div>`}
-  {const bd=behLatest(D.f,"");if(bd)h+=`<h2>소 편안함: smaXtec 행동</h2><div class="card">${behHtml(bd,{head:false})}<div class="muted" style="margin-top:6px">${esc(bd.date)} 기준${bd.beh.group?" · "+esc(bd.beh.group):""} · 참고 기준: 누움 12h↑, 반추 450분↑·누워서 65%↑, 동시 누움 80%↑</div></div>`}
+  {const bd=behLatest(D.f,"");if(bd)h+=`<h2>소 편안함: smaXtec 행동</h2><div class="card">${behHtml(bd,{head:false})}<div class="muted" style="margin-top:6px">${esc(behDay(bd))} 기준${bd.beh.src==="api"?" (자동 연동)":""}${bd.beh.group?" · "+esc(bd.beh.group):""} · 참고 기준: 누움 12h↑, 반추 450분↑·누워서 65%↑, 동시 누움 80%↑</div></div>`}
   // 오늘 볼 소: smaXtec 목록 + MILCO 개체 정보
   const cowRow=(r,pill,extra)=>{const m=r.m;const info=m?[m.parity!=null?(m.parity===0?"미경산":m.parity+"산"):"",m.dim!=null?"비유 "+fmt(m.dim,0)+"일":"",m.milk!=null?"유량 "+fmt(m.milk,1)+"kg":"",m.scc!=null&&m.scc>200?`<b style="color:var(--bad)">체세포 ${fmt(m.scc,0)}</b>`:"",m.services?"수정 "+m.services+"회":"",m.open_days!=null&&m.status!=="임신"?"공태 "+m.open_days+"일":"",m.status?"MILCO "+m.status:""].filter(Boolean).join(" · "):`<span class="muted">${cowMeta(r)} · MILCO 검정에 없음</span>`;
     return`<div class="cl-row"><span class="cl-no num">${esc(r.no||"?")}</span><span class="cl-main">${pill}</span><span class="cl-at num">${esc(r.at||"")}</span><span class="cl-meta">${info}${extra?" · "+extra:""}</span></div>`};
@@ -1571,7 +1571,8 @@ function sxCowTables(d){if(!d||d.source!=="api"&&!(d.hp||[]).length&&!(d.ins||[]
 const BEH_IN=[["lie","누움","h"],["lie_d","누움 7일 변화","h"],["stand","서기","h"],["stand_d","서기 7일 변화","h"],["move","이동","h"],["move_d","이동 7일 변화","h"],
  ["rl_min","누워서 반추","분"],["rs_min","서서 반추","분"],["rl_d","누워 반추 비율 7일 변화","%p"],["sync","동시 누움 (피크)","%"],["sync_d","동시 누움 전일 대비","%p"],["sync_d7","동시 누움 7일 대비","%p"]];
 const behBlank=()=>({...Object.fromEntries(BEH_IN.map(([k])=>[k,""])),group:"",note:""});
-function behNorm(x){const b=behBlank();if(!x||typeof x!=="object")return null;for(const[k]of BEH_IN){const v=x[k];b[k]=v==null?"":String(v).replace(/[^0-9.\-]/g,"").slice(0,8)}b.group=String(x.group||"").slice(0,20);b.note=String(x.note||"").slice(0,400);return b}
+function behNorm(x){const b=behBlank();if(!x||typeof x!=="object")return null;for(const[k]of BEH_IN){const v=x[k];b[k]=v==null?"":String(v).replace(/[^0-9.\-]/g,"").slice(0,8)}b.group=String(x.group||"").slice(0,20);b.note=String(x.note||"").slice(0,400);b.date=/^\d{4}-\d\d-\d\d$/.test(x.date||"")?x.date:"";b.src=x.src==="api"?"api":"";return b}
+const behDay=d=>d?.beh?.date||d?.date||"";
 const behHas=b=>!!b&&(BEH_IN.some(([k])=>b[k]!=="")||!!b.note);
 function behLatest(farm,date){return sxList(farm).find(d=>behHas(d.beh)&&(!date||d.date<=date))||null}
 function behCalc(b){const n=k=>num(b[k]);const rl=n("rl_min"),rs=n("rs_min"),rum=rl!=null&&rs!=null?rl+rs:null;
@@ -1588,7 +1589,7 @@ function behPoints(b){const c=behCalc(b),P=[];const sg=s=>s===""?"":(+s>0?"+":""
   return P}
 function behHtml(d,opt){opt=opt||{};const b=d?.beh;if(!behHas(b))return"";const c=behCalc(b);const sg=s=>s===""?"":`<em class="bh-d">${+s>0?"▲":+s<0?"▼":"→"}${Math.abs(+s)}${""} <i>7일</i></em>`;
   const t=(l,v,u,dd,tone,goal)=>`<div class="kc bh-${tone}"><span>${l}</span><b class="num">${v==null?"–":fmt(v,1)}<small>${u}</small></b>${dd||(goal?`<em class="muted">${goal}</em>`:"")}</div>`;
-  const day=esc((d.date||"").slice(5).replace("-","/"));
+  const day=esc(behDay(d).slice(5).replace("-","/"));
   let h=`<div class="bh">${opt.head===false?"":`<div class="cl-h">소 편안함 (smaXtec 행동) <small>${b.group?esc(b.group)+" · ":""}${day}</small></div>`}
    <div class="kgrid">${t("누움",c.lie,"h",sg(b.lie_d),behTone(c.lie,12,10),"12h↑")}${t("서기",c.stand,"h",sg(b.stand_d),"n","")}${t("이동",c.move,"h",sg(b.move_d),"n","")}</div>`;
   if(c.rum!=null)h+=`<div class="bh-rum"><div class="bh-bar"><span style="width:${c.rlp}%">누워서 ${c.rlp}% · ${c.rl}분</span><span style="width:${100-c.rlp}%">서서 ${100-c.rlp}%</span></div><div class="muted">하루 반추 ${c.rum}분 (${fmt(c.rum/60,1)}시간) · 서서 ${c.rs}분</div></div>`;
@@ -1596,7 +1597,7 @@ function behHtml(d,opt){opt=opt||{};const b=d?.beh;if(!behHas(b))return"";const 
   if(opt.points!==false){const P=behPoints(b);if(P.length)h+=`<ul class="bh-p">${P.map(x=>`<li><span class="pill ${x.t}">${x.t==="g"?"양호":x.t==="w"?"주의":"개선"}</span><b>${esc(x.p)}</b><em>→ ${esc(x.a)}</em></li>`).join("")}</ul>`}
   if(b.note)h+=`<div class="notice" style="margin-top:8px">${esc(b.note)}</div>`;
   return h+`</div>`}
-function behText(d){const b=d?.beh;if(!behHas(b))return[];const c=behCalc(b);const L=["",`■ 소 편안함 (smaXtec 행동 ${d.date}${b.group?", "+b.group:""})`,
+function behText(d){const b=d?.beh;if(!behHas(b))return[];const c=behCalc(b);const L=["",`■ 소 편안함 (smaXtec 행동 ${behDay(d)}${b.group?", "+b.group:""})`,
   `- 누움 ${fmt(c.lie,1)}h · 서기 ${fmt(c.stand,1)}h · 이동 ${fmt(c.move,1)}h`+(c.rum!=null?` · 반추 ${c.rum}분(누워서 ${c.rlp}%)`:"")+(c.sync!=null?` · 동시 누움 ${fmt(c.sync,0)}%`:"")];
   behPoints(b).filter(x=>x.t!=="g").forEach(x=>L.push(`- ${x.p}`,`  → ${x.a}`));if(b.note)L.push(`- 메모: ${b.note}`);return L}
 /* smaXtec 현황판 (휴대폰용): smaXtec 웹은 PC 화면이라 같은 내용을 앱 안에서 크게 보여 줍니다 */
@@ -1619,7 +1620,7 @@ function openSxBoard(farm){farm=(farm||cur.farm||"").trim();const L=farm?sxList(
     <div class="sec-h">오늘 할 일</div><div class="sb-todo">${todo}</div>
     <div class="sec-h">건강 알림 <small>최근 24시간</small></div><div class="sb-list">${health}</div>
     <div class="sec-h">번식 상태${rate!=null?` <small>임신우 비율 <b>${rate}%</b></small>`:""}</div><div class="sb-list">${fert}</div>
-    ${(()=>{const bd=behLatest(farm,"");return bd?`<div class="sec-h">소 편안함 · 행동 <small>${esc(bd.beh.group||"")} ${esc(bd.date.slice(5).replace("-","/"))}</small></div>${behHtml(bd,{head:false})}`:""})()}
+    ${(()=>{const bd=behLatest(farm,"");return bd?`<div class="sec-h">소 편안함 · 행동 <small>${esc(bd.beh.group||"")} ${esc(behDay(bd).slice(5).replace("-","/"))}</small></div>${behHtml(bd,{head:false})}`:""})()}
     <div class="sec-h">우군</div><div class="sb-herd">${herd}</div>
     ${sxCowTables(d)}
     <div class="muted">자동 연동은 하루 3번(6·12·18시)입니다. 지금 이 순간의 숫자는 smaXtec 원본과 조금 다를 수 있습니다.</div>
