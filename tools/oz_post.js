@@ -1,4 +1,4 @@
-// 앱이 window.open으로 연 DCIC OZ 종합 기술분석표 창에서 실행: 모든 쪽을 읽어 앱(opener)에 postMessage로 넘깁니다. 저장은 앱이 자기 로그인으로 합니다.
+// 앱이 window.open으로 연 DCIC OZ 종합 기술분석표 창에서 실행: 모든 쪽을 읽어 앱 주소(#fc=…)로 넘어갑니다. 저장은 앱 탭에서 fc_apply.js가 앱 로그인으로 합니다.
 // 주소 #doc=문서ID. 창이 앞에 보여야 캔버스가 그려집니다.
 (async()=>{
 const docId=new URLSearchParams(location.hash.slice(1)).get("doc");if(!docId)return"doc 없음";
@@ -17,7 +17,7 @@ await sleep(1800);grab().forEach(r=>all[r.id]=r);
 const num=v=>{if(v==null||v==='')return '';return String(v).replace(/,/g,'')};
 const pm=Object.fromEntries(new URLSearchParams(location.search).get('param').split(';').map(s=>s.split('~')));
 const rows=Object.values(all).filter(r=>+r.dim>0||+r.services>0).map(r=>[r.id,num(r.parity),num(r.dim),num(r.services),num(r.first_service),num(r.prev_ci),num(r.m305),num(r.peak),r.semen||'']);
-if(!window.opener)return "opener 없음";
-window.opener.postMessage({type:"fc-tech",doc:docId,code:pm.ccode+pm.fcode,mon:pm.tmonth,pages:n,total:Object.keys(all).length,rows},"https://leewhandae.github.io");
-return pm.ccode+pm.fcode+" "+pm.tmonth+" "+n+"쪽 "+rows.length+"행 전달";
+const payload={doc:docId,code:pm.ccode+pm.fcode,mon:pm.tmonth,pages:n,total:Object.keys(all).length,rows};
+setTimeout(()=>{location.href="https://leewhandae.github.io/farmcheck/#fc="+encodeURIComponent(JSON.stringify(payload))},100);
+return pm.ccode+pm.fcode+" "+pm.tmonth+" "+n+"쪽 "+rows.length+"행 → 앱으로 넘김";
 })()
