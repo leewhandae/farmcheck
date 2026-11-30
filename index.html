@@ -478,6 +478,8 @@ nav.tabs{background:color-mix(in srgb,var(--surface) 94%,transparent);-webkit-ba
 .grow{flex:1;min-width:0}
 small.own{font-size:.78em;font-weight:600;color:var(--muted);margin-left:4px}
 .bact{display:flex;flex-direction:column;gap:6px}.bact-h{font-weight:700}.bact .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.cowtbl{max-height:70vh;overflow:auto}.cowtbl th,.cowtbl td{white-space:nowrap}.cowtbl thead th{position:sticky;top:0;z-index:1;background:var(--surface)}.cowtbl thead tr:nth-child(2) th{top:31px}
+.cg-m{background:color-mix(in srgb,var(--accent) 8%,var(--surface))!important}.cg-t{background:color-mix(in srgb,#c8902a 14%,var(--surface))!important}th.cg{text-align:center;font-weight:800}
 .brand-mark{width:32px;height:32px;border-radius:var(--r-sm);flex:0 0 auto}
 .hdr-farm{display:flex;align-items:center;gap:4px;min-width:0;max-width:100%;margin:-4px 0 -4px -6px;padding:4px 6px;border:0;border-radius:var(--r-sm);background:none;color:inherit;font:inherit;cursor:pointer;text-align:left}
 .hdr-farm strong{min-width:0}
@@ -898,7 +900,7 @@ function reportText(data,id){
   return L.join("\n");
 }
 /* ---------- 새 버전 알림: 고칠 때마다 APP_VER를 올리면, 열려 있는 앱에 '새로고침' 안내가 뜹니다 ---------- */
-const APP_VER="2026-11-30.17";
+const APP_VER="2026-11-30.18";
 async function checkVersion(){try{const t=await fetch(location.pathname+"?vc="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=t.match(/const APP_VER="([^"]+)"/);if(m&&m[1]!==APP_VER)$("#verBanner").hidden=false}catch(e){}}
 /* 휴대폰에서 앱을 오래 뒤에 두면 서버 연결이 끊긴 채 화면이 예전 자료에 머무를 수 있어, 돌아올 때 다시 연결합니다 */
 let hidAt=0;
@@ -1464,6 +1466,46 @@ function cowChips(ids,max=60){if(!ids||!ids.length)return`<span class="muted">�
 function judgePill(k,v){const r=IND_MAP[k][5];if(!r||v==null)return`<span class="pill n">–</span>`;return r(v)?`<span class="pill g">양호</span>`:`<span class="pill b">개선필요</span>`}
 const mmdd=s=>s?s.slice(2).replace(/-/g,"."):"–";
 
+/* ---------- 개체 성적표: MILCO 검정 + 젖소개량사업소 종합 기술분석표를 한 양식으로 ---------- */
+const COW_COLS=[
+ ["id","관리번호","공통"],["parity","산차","공통"],["dim","착유일수","공통"],
+ ["milk","유량(kg)","MILCO"],["milk_diff","전월대비(kg)","MILCO"],["scc","체세포(천)","MILCO"],["fat","유지방(%)","MILCO"],["prot","유단백(%)","MILCO"],["snf","무지고형분(%)","MILCO"],["mun","MUN","MILCO"],["bcs","BCS","MILCO"],
+ ["status","번식상태","MILCO"],["last_ai","최종수정일","MILCO"],["open_days","공태일수","MILCO"],["ci_pred","예측분만간격(월)","MILCO"],["dry_date","건유예정일","MILCO"],["due_date","분만예정일","MILCO"],
+ ["services","수정횟수","종합기술표"],["first_service","초종부일수","종합기술표"],["prev_ci","분만간격(일)","종합기술표"],["m305","305일유량(kg)","종합기술표"],["peak","최고유량(kg)","종합기술표"],["semen","정액코드","종합기술표"],
+ ["point","관리포인트","MILCO"]];
+const COW_GROUPS=["공통","MILCO","종합기술표"];
+const cowColsOrdered=()=>COW_GROUPS.flatMap(g=>COW_COLS.filter(c=>c[2]===g));
+const techSrc=t=>/DCIC/.test(t?.techSource||"")?"젖소개량사업소 종합 기술분석표":t?.hasTech?"MILCO 엑셀 기술분석표":"없음";
+const techMon=t=>{const m=String(t?.techSource||"").match(/(\d{4})-?(\d{2})/);return m?m[1]+"-"+m[2]:""};
+function cowTableHtml(t){const cols=cowColsOrdered(),cows=(t.cows||[]).slice().sort((a,b)=>(+a.id||0)-(+b.id||0)||String(a.id).localeCompare(String(b.id)));
+  const v=(c,k)=>{const x=c[k];if(x==null||x==="")return"";if(typeof x==="number")return k==="fat"||k==="prot"||k==="snf"?x.toFixed(2):Number.isInteger(x)?x.toLocaleString("ko-KR"):String(Math.round(x*10)/10);return esc(x)};
+  const cls=g=>g==="공통"?"c":g==="MILCO"?"m":"t";
+  const grp=COW_GROUPS.map(g=>`<th colspan="${cols.filter(c=>c[2]===g).length}" class="cg cg-${cls(g)}">${g==="공통"?"개체":g==="MILCO"?"MILCO 검정":"종합 기술분석표"}</th>`).join("");
+  return`<div class="tblwrap cowtbl"><table class="t"><thead><tr>${grp}</tr><tr>${cols.map(c=>`<th class="cg-${cls(c[2])}">${c[1]}</th>`).join("")}</tr></thead><tbody>${cows.map(c=>`<tr>${cols.map(([k])=>k==="id"?`<td><button type="button" class="chip cowchip" data-cow="${esc(c.id)}">${esc(c.id)}</button></td>`:`<td>${v(c,k)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`}
+function cowSheet(tests,withFarm){const cols=cowColsOrdered();const head=[...(withFarm?["목장"]:[]),"검정일",...cols.map(c=>c[1]),"기술분석표 출처"];const rows=[head];
+  tests.forEach(t=>(t.cows||[]).slice().sort((a,b)=>(+a.id||0)-(+b.id||0)).forEach(c=>rows.push([...(withFarm?[t.farm]:[]),t.testDate,...cols.map(([k])=>c[k]??""),techSrc(t)])));return rows}
+function testSummarySheet(tests,withFarm){const K=["herd","milk_avg","dim_avg","scc_ratio","mun_out_ratio","days_open_avg","ci_pred_avg","services_avg","first_service_avg","ci_prev_avg","open60"];
+  const rows=[[...(withFarm?["목장"]:[]),"검정일","두수","평균 유량","평균 비유일","체세포 200천↑ 비율","MUN 이탈 비율","평균 공태일수","예측 분만간격(월)","평균 수정횟수","평균 초종부일수","직전 분만간격 평균","분만 60일↑ 미수정","기술분석표 출처"]];
+  tests.forEach(t=>{const i=factsOf(t).ind;rows.push([...(withFarm?[t.farm]:[]),t.testDate,...K.map(k=>i[k]==null?"":typeof i[k]==="number"?Math.round(i[k]*1000)/1000:i[k]),techSrc(t)])});return rows}
+function milkSheet(farms){const rows=[["목장","월","주차","유지방(%)","유단백(%)","체세포(천)","세균수 상순(천)","세균수 하순(천)"]];
+  Object.values(milkDocs).filter(d=>farms.includes(d.farm)).sort((a,b)=>a.farm.localeCompare(b.farm,"ko")||a.month.localeCompare(b.month)).forEach(d=>d.weeks.forEach((w,i)=>rows.push([d.farm,d.month,(i+1)+"주",w.fat,w.prot,w.scc,i===0?d.bact?.h1||"":"",i===0?d.bact?.h2||"":""])));return rows}
+function sxSheet(farms){const ds=Object.values(sxDocs).filter(d=>farms.includes(d.farm)).sort((a,b)=>a.farm.localeCompare(b.farm,"ko")||a.date.localeCompare(b.date));const keys={};
+  ds.forEach(d=>["herd","fert","health","todo"].forEach(g=>Object.keys(d[g]||{}).forEach(k=>keys[g+"."+k]=1)));const ks=Object.keys(keys);
+  const BK=[["lie","누움(h)"],["stand","서기(h)"],["move","이동(h)"],["rl_min","누워서 반추(분)"],["rs_min","서서 반추(분)"],["sync","동시 누움(%)"]];
+  const rows=[["목장","날짜",...ks,...BK.map(b=>"행동 "+b[1]),"건강+ 두수","수정 대상 두수"]];
+  ds.forEach(d=>rows.push([d.farm,d.date,...ks.map(k=>{const[g,f]=k.split(".");return d[g]?.[f]??""}),...BK.map(([k])=>d.beh?.[k]??""),(d.hp||[]).length,(d.ins||[]).length]));return rows}
+function farmInfoSheet(farms){const rows=[["목장",...FARM_FIELDS.map(f=>f[1]),"관리 중단"]];farms.forEach(f=>{const d=farmDocOf(f)[1]||{};rows.push([f,...FARM_FIELDS.map(([k])=>d[k]??""),d.active===false?"예":""])});return rows}
+function inspSheet(farms){const rows=[["목장","점검일","점검자","종합 점수","착유우","건유우","육성우","일 납유량(kg)","메모"]];
+  records.filter(r=>farms.includes(r.data.farm.trim())).sort((a,b)=>a.data.farm.localeCompare(b.data.farm,"ko")||String(a.data.date).localeCompare(String(b.data.date))).forEach(r=>{const d=r.data;rows.push([d.farm,d.date,d.inspector||"",total(d)??"",d.herd?.milking||"",d.herd?.dry||"",d.herd?.heifer||"",d.prod?.milk||"",d.notes||""])});return rows}
+async function xlsxSave(sheets,fname){if(!(await loadXLSX())){toast("엑셀 도구를 불러오지 못했습니다. 인터넷 연결을 확인하세요");return}
+  const wb=XLSX.utils.book_new();sheets.forEach(([n,rows])=>{const ws=XLSX.utils.aoa_to_sheet(rows);ws["!cols"]=rows[0].map(h=>({wch:Math.max(6,Math.min(24,String(h).length*2+2))}));XLSX.utils.book_append_sheet(wb,ws,n.slice(0,31))});
+  XLSX.writeFile(wb,fname);toast(fname+" 저장")}
+const ymd=()=>new Date(Date.now()+9*3600e3).toISOString().slice(0,10).replace(/-/g,"");
+function exportTest(t){return xlsxSave([["개체 성적표",cowSheet([t],false)],["검정 요약",testSummarySheet([t],false)]],`${t.farm}_검정_${t.testDate}.xlsx`)}
+function exportFarm(f){const ts=farmTests(f).filter(t=>(t.cows||[]).length).reverse();
+  return xlsxSave([["목장 정보",farmInfoSheet([f])],["검정 요약",testSummarySheet(ts,false)],["개체 성적표(전체 검정)",cowSheet(ts,false)],["유성분(주간)",milkSheet([f])],["smaXtec",sxSheet([f])],["현장 점검",inspSheet([f])]],`${f}_전체자료_${ymd()}.xlsx`)}
+function exportAll(){const fs=allFarms().sort((a,b)=>a.localeCompare(b,"ko"));const ts=Object.entries(milcoDocs).map(([id,d])=>({id,...d})).filter(t=>(t.cows||[]).length).sort((a,b)=>a.farm.localeCompare(b.farm,"ko")||String(a.testDate).localeCompare(String(b.testDate)));
+  return xlsxSave([["목장 정보",farmInfoSheet(fs)],["검정 요약",testSummarySheet(ts,true)],["개체 성적표(전체)",cowSheet(ts,true)],["유성분(주간)",milkSheet(fs)],["smaXtec",sxSheet(fs)],["현장 점검",inspSheet(fs)]],`BestFarm_모든자료_${ymd()}.xlsx`)}
 function renderMilco(){renderMilcoBody();renderPhotos()}
 function renderMilcoBody(){
   if(aiRunning)return;
@@ -1480,9 +1522,9 @@ function renderMilcoBody(){
   let h=`<div class="card stack">
     <div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap">
       <label class="f" style="flex:1;min-width:200px">검정 회차 (${ts.length}회 쌓임)<select id="testSel">${ts.map(x=>`<option value="${esc(x.id)}"${x.id===t.id?" selected":""}>${esc(x.testDate)} 검정 · ${(x.cows||[]).length}두</option>`).join("")}</select></label>
-      <button class="btn sm danger" type="button" id="mDel">이 회차 삭제</button>
+      <button class="btn sm" type="button" id="xTest">이 회차 엑셀</button><button class="btn sm" type="button" id="xFarm">이 목장 전체 엑셀</button><button class="btn sm danger" type="button" id="mDel">이 회차 삭제</button>
     </div>
-    <div class="muted">${esc(t.source||"")} · 기준일 ${esc(t.baseDate)} · 기술분석표 ${t.hasTech?"있음":"<b style='color:var(--warn)'>없음</b>"} · TMR ${esc(t.meta?.tmr??"?")}kg / 농후 ${esc(t.meta?.conc??"?")}%${["0","0.0",null,undefined,""].includes(t.meta?.tmr)?" · <b style='color:var(--warn)'>급여량 미입력: ENG·DMI·CP 판정은 참고용</b>":""}</div>
+    <div class="muted">${esc(t.source||"")} · 기준일 ${esc(t.baseDate)} · 기술분석표 ${t.hasTech?esc(techSrc(t))+(techMon(t)?" ("+techMon(t)+")":""):"<b style='color:var(--warn)'>없음</b>"} · TMR ${esc(t.meta?.tmr??"?")}kg / 농후 ${esc(t.meta?.conc??"?")}%${["0","0.0",null,undefined,""].includes(t.meta?.tmr)?" · <b style='color:var(--warn)'>급여량 미입력: ENG·DMI·CP 판정은 참고용</b>":""}</div>
     <div class="tiles">${tiles}</div>
     <div style="display:flex;gap:8px"><input class="search" id="cowQ" list="cowIds" placeholder="관리번호로 개체 찾기" inputmode="numeric" autocomplete="off" style="flex:1"><button class="btn" type="button" id="cowGo">보기</button></div>
   </div>
@@ -1503,6 +1545,8 @@ function renderMilcoBody(){
       if(nt.primiparous_305_avg&&nt.multiparous_305_avg)s+=`<div class="act"><b>305일 유량 초산 ${fmt(nt.primiparous_305_avg,0)}kg / 경산 ${fmt(nt.multiparous_305_avg,0)}kg (${fmt(nt.primiparous_305_avg/nt.multiparous_305_avg*100,0)}%, 목표 80% 이상)</b></div>`;
       if(se.length)s+=`<div class="act"><b>정액 사용</b><span class="muted">${se.slice(0,8).map(([k,v])=>`${esc(k)} ${v}두`).join(" · ")}</span></div>`;return s})()}</div>
   ${aiCardHtml(t)}
+  <h2>개체 성적표 <small class="muted" style="font-size:14px;font-weight:600">MILCO 검정 + 종합 기술분석표 · ${(t.cows||[]).length}두</small></h2>
+  <div class="card">${cowTableHtml(t)}<div class="muted" style="margin-top:8px">관리번호를 누르면 개체 이력이 열립니다. 종합 기술분석표 칸이 비어 있으면 그 검정의 기술분석표가 아직 들어오지 않은 것입니다.</div></div>
   <h2>검정 누적 추이 (${ts.length}회)</h2>
   <div class="card stack">${ts.length<2?`<div class="muted">검정자료가 2회 이상 쌓이면 추세 그래프가 그려집니다. 매달 자료를 올리세요.</div>`:
     lineChart(lab,[{n:"평균 유량 kg",c:"accent",v:tf.map(x=>x.milk_avg)}],{label:"평균 유량 추세",dec:1})+
@@ -1615,6 +1659,8 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("#ov").hidden)cl
 
 $("#milcoBody").addEventListener("click",async e=>{const cb=e.target.closest("[data-cow]");if(cb){openCow(cb.dataset.cow);return}
   if(e.target.id==="cowGo"){const q=$("#cowQ").value.trim();if(q)openCow(q);return}
+  if(e.target.id==="xTest"){const{t}=curTest();if(t)exportTest(t);return}
+  if(e.target.id==="xFarm"){const f=cur.farm.trim();if(f)exportFarm(f);return}
   if(e.target.id==="aiBtn"){runAI();return}if(e.target.id==="aiPaste"){pasteAI();return}
   if(e.target.id==="aiCopy"){const txt=$("#aiOut").textContent;navigator.clipboard.writeText(txt).then(()=>toast("복사했습니다"),()=>{const r=document.createRange();r.selectNodeContents($("#aiOut"));const s=getSelection();s.removeAllRanges();s.addRange(r);toast("글을 선택했습니다. 길게 눌러 복사하세요")});return}
   if(e.target.id==="mDel"){const d=e.target;if(!d.classList.contains("armed")){d.classList.add("armed");d.textContent="정말 삭제";setTimeout(()=>{d.classList.remove("armed");d.textContent="이 회차 삭제"},3000);return}
@@ -1987,7 +2033,8 @@ function openAdmin(){
   let h=`<h3>${owner?"관리":"계정"}</h3><div class="card stack"><div>${demo?"<b>체험 모드</b> · 이 기기에만 저장됩니다":`<b class="num">${esc(me?.email||"")}</b> <span class="pill n">${ROLE[myRole]||""}</span>`}</div>
     <div class="rec-act">${demo?`<button class="btn" type="button" id="aDemoOff">체험 모드 끝내기</button>`:`<button class="btn" type="button" id="aOut">로그아웃</button>`}<button class="btn" type="button" id="aLink">앱 주소 보내기</button></div><div class="muted">앱 버전 <b class="num">${esc(APP_VER)}</b> · 목장 정보 ${Object.keys(farmDocs).length}건 · 대표자 ${Object.values(farmDocs).filter(d=>d.owner).length}곳</div>${demo?"":`<div class="rec-act"><button class="btn" type="button" id="aFresh">최신 자료 다시 받기</button></div><div class="muted">화면이 예전 자료에 멈춰 있을 때 누르세요. 이 기기에 보관한 자료를 지우고 서버에서 새로 받습니다. 저장된 내용은 지워지지 않습니다.</div>`}</div>`;
   {const all=allFarms(),filled=all.filter(f=>{const d=farmDocOf(f)[1];return d&&(d.owner||d.phone||d.region)}).length;
-   h+=`<h2>목장 정보</h2><button type="button" class="card fm-entry" id="aFarms"><span><b>모든 목장 ${all.length}곳</b><span class="muted">대표자·연락처·주소·착유 방식·방문 주기·메모 · 정보 입력 ${filled}곳</span></span><span class="fm-go">›</span></button>`}
+   h+=`<h2>목장 정보</h2><button type="button" class="card fm-entry" id="aFarms"><span><b>모든 목장 ${all.length}곳</b><span class="muted">대표자·연락처·주소·착유 방식·방문 주기·메모 · 정보 입력 ${filled}곳</span></span><span class="fm-go">›</span></button>`;
+   h+=`<h2>엑셀로 저장</h2><div class="card stack"><div class="muted">모든 목장의 목장 정보 · 검정 요약 · 개체 성적표(MILCO + 종합 기술분석표) · 유성분 · smaXtec · 현장 점검을 시트별로 한 파일에 담습니다.</div><div class="rec-act"><button class="btn primary" type="button" id="aXlsx">모든 자료 엑셀 저장</button></div></div>`}
   if(owner&&!demo)h+=`<h2>사용자 관리</h2><div class="card stack"><div class="muted">여기에 등록한 구글 계정만 로그인할 수 있습니다. <b>편집</b>은 입력·사진 올리기까지, <b>보기 전용</b>은 보기만 됩니다.</div>
     <div class="row"><label class="f">구글 이메일<input id="mEmail" inputmode="email" autocomplete="off" placeholder="name@gmail.com"></label><label class="f" style="flex:0 1 120px">이름·메모<input id="mName" autocomplete="off" placeholder="예: 김수의사"></label>
      <label class="f" style="flex:0 0 110px">권한<select id="mRole"><option value="editor">편집</option><option value="viewer">보기 전용</option></select></label><button class="btn primary" type="button" id="mAdd">추가</button></div>
@@ -2008,6 +2055,7 @@ function openAdmin(){
     location.replace(location.pathname+"?fresh="+Date.now())};
   $("#aLink").onclick=()=>copyText(`[Best Farm Build-Up · 목장 성적·점검·컨설팅] 아래 주소를 크롬(아이폰은 사파리)으로 열고, 등록된 구글 계정으로 로그인하세요.\n${location.origin+location.pathname}\n홈 화면에 추가하면 앱처럼 쓸 수 있습니다.`,"안내 글을 복사했습니다. 카톡으로 보내세요");
   $("#aFarms").onclick=openFarmAdmin;
+  if($("#aXlsx"))$("#aXlsx").onclick=()=>exportAll();
   if(owner&&!demo){renderMembers();$("#mAdd").onclick=addMember}
   if((owner||myRole==="editor")&&!demo){renderSxSync();renderCapiSync()}
   if($("#bOut"))$("#bOut").onclick=exportBackup;if($("#bIn"))$("#bIn").onchange=importBackup;
