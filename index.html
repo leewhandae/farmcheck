@@ -885,7 +885,7 @@ function reportText(data,id){
   return L.join("\n");
 }
 /* ---------- 새 버전 알림: 고칠 때마다 APP_VER를 올리면, 열려 있는 앱에 '새로고침' 안내가 뜹니다 ---------- */
-const APP_VER="2026-11-30.13";
+const APP_VER="2026-11-30.14";
 async function checkVersion(){try{const t=await fetch(location.pathname+"?vc="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=t.match(/const APP_VER="([^"]+)"/);if(m&&m[1]!==APP_VER)$("#verBanner").hidden=false}catch(e){}}
 /* 휴대폰에서 앱을 오래 뒤에 두면 서버 연결이 끊긴 채 화면이 예전 자료에 머무를 수 있어, 돌아올 때 다시 연결합니다 */
 let hidAt=0;
@@ -2057,7 +2057,8 @@ async function renderCapiSync(){const B=$("#capiSync");if(!B)return;let s=null;
   bindReq("capi",renderCapiSync);if($("#capiPw"))$("#capiPw").onclick=()=>promptSxPassword(false,"capi")}
 /* 인트라넷에서 받은 MILCO 엑셀(milcoraw)을 앱의 MILCO 읽기로 검정 기록(milco)으로 바꿉니다. 편집 권한이 있는 사람이 앱을 열면 자동으로 */
 let rawBusy=false,rawDocs={},milcoLoaded=false;
-function watchMilcoRaw(colf){colf("milcoraw").onSnapshot(s=>{const m={},todo=[];s.docs.forEach(d=>{const x=d.data();m[d.id]={farm:x.farm,testDate:x.testDate,done:!!x.done&&!x.error,error:x.error||""};if(x.b64&&(!x.done||(x.error&&x.ver!==APP_VER)))todo.push({id:d.id,data:x})});rawDocs=m;
+const rawRetry=x=>!!(x.b64&&(!x.done||(x.error&&x.error!=="개체 없음"&&!(x.tried||[]).includes(APP_VER)&&(x.tried||[]).length<5)));
+function watchMilcoRaw(colf){colf("milcoraw").onSnapshot(s=>{const m={},todo=[];s.docs.forEach(d=>{const x=d.data();m[d.id]={farm:x.farm,testDate:x.testDate,done:!!x.done&&!x.error,error:x.error||""};if(rawRetry(x))todo.push({id:d.id,data:x})});rawDocs=m;
   if(todo.length){const go=()=>milcoLoaded?processMilcoRaw(todo):setTimeout(go,500);go()}},e=>{})}
 /* 첫 화면 알림: 이 기기에서 마지막으로 본 뒤 새로 들어온 자동 업데이트 */
 function showUpdates(){const B=$("#updBanner");if(!B)return;let seen=0;try{seen=+localStorage.getItem("farmcheck-seen")||0}catch(e){}
@@ -2072,7 +2073,7 @@ function showUpdates(){const B=$("#updBanner");if(!B)return;let seen=0;try{seen=
   B.innerHTML=`<div style="display:flex;gap:10px;align-items:flex-start"><div style="flex:1"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg> <b>새로 들어온 자료</b><br>${items.join("<br>")}</div><button class="btn sm" type="button" id="updOk">확인</button></div>`;B.hidden=false;
   $("#updOk").onclick=()=>{try{localStorage.setItem("farmcheck-seen",String(Date.now()))}catch(e){}B.hidden=true}}
 async function processMilcoRaw(docs){if(rawBusy||readOnly||demo)return;if(!docs.some(d=>d.data?.b64))return;if(!(await loadXLSX()))return;rawBusy=true;let n=0;const added=[];
-  try{for(const {id,data:x} of docs){if(!x.b64||(x.done&&!(x.error&&x.ver!==APP_VER)))continue;
+  try{for(const {id,data:x} of docs){if(!rawRetry(x))continue;
       try{const bin=atob(x.b64),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
         const p=parseMilco(u,x.fname||("MILCO_"+x.farm+".xlsx"));if(!p.cows.length)throw new Error("개체 없음");
         const farm=x.farm,testDate=x.testDate||p.meta.testDate||p.printDate;
@@ -2082,7 +2083,7 @@ async function processMilcoRaw(docs){if(rawBusy||readOnly||demo)return;if(!docs.
         const ex=Object.entries(milcoDocs).find(([,d])=>d.farm===farm&&d.testDate===testDate);
         await mcolM.doc(ex?ex[0]:mcolM.doc().id).set(body);
         await db.colf("milcoraw").doc(id).set({...x,b64:"",done:true,doneAt:Date.now(),cows:p.cows.length});n++;added.push(farm+" "+testDate.slice(5).replace("-","/"))}
-      catch(e){try{await db.colf("milcoraw").doc(id).set({...x,done:true,error:String(e.message||e).slice(0,120),ver:APP_VER})}catch(_){}}}}  // 실패해도 원본(b64)은 남겨 두고, 새 버전에서 다시 읽습니다
+      catch(e){try{await db.colf("milcoraw").doc(id).set({...x,done:true,error:String(e.message||e).slice(0,120),ver:APP_VER,tried:[...new Set([...(x.tried||[]),APP_VER])]})}catch(_){}}}}  // 실패해도 원본(b64)은 남겨 두고, 새 버전에서 다시 읽습니다
   finally{rawBusy=false}
   if(n)toast(`MILCO 검정자료 ${n}건이 새로 들어왔습니다`);}
 function renderMembers(){const L=$("#memList");if(!L)return;const list=Object.entries(members).sort((a,b)=>a[0].localeCompare(b[0]));
