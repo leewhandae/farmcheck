@@ -885,7 +885,7 @@ function reportText(data,id){
   return L.join("\n");
 }
 /* ---------- 새 버전 알림: 고칠 때마다 APP_VER를 올리면, 열려 있는 앱에 '새로고침' 안내가 뜹니다 ---------- */
-const APP_VER="2026-11-30.14";
+const APP_VER="2026-11-30.15";
 async function checkVersion(){try{const t=await fetch(location.pathname+"?vc="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=t.match(/const APP_VER="([^"]+)"/);if(m&&m[1]!==APP_VER)$("#verBanner").hidden=false}catch(e){}}
 /* 휴대폰에서 앱을 오래 뒤에 두면 서버 연결이 끊긴 채 화면이 예전 자료에 머무를 수 있어, 돌아올 때 다시 연결합니다 */
 let hidAt=0;
@@ -1030,7 +1030,7 @@ function openMonthlyReport(farm,testId){
   const t=ts.find(x=>x.id===testId)||ts[0],k=ts.indexOf(t),p=ts[k+1]||null;
   const S=mrStats(t),P=p?mrStats(p):null,i=S.i,pi=P?.i,F=S.F;
   const hist=ts.slice(k,k+8).reverse().map(mrStats);
-  const fd=farmDocOf(f)[1]||{},quota=num(String(fd.quota||"").replace(/,/g,""));
+  const fd=farmDocOf(f)[1]||{},quota=num(String(fd.quota||"").replace(/,/g,"")),quotaKg=quota?quota*1.03:null; // 쿼터는 ℓ/일, 검정 유량은 kg → 우유 비중 1.03으로 맞춤
   const sx=sxLatest(f,"");
   const ym=s=>s?`${s.slice(0,4)}년 ${+s.slice(5,7)}월`:"",md=s=>s?`${+s.slice(5,7)}/${+s.slice(8,10)}`:"";
   const pp=x=>x==null?null:x*100;const P1=x=>x==null?"–":fmt(x*100,0)+"%";
@@ -1042,11 +1042,11 @@ function openMonthlyReport(farm,testId){
   const head=(no,title)=>`<header class="mr-h"><div><b>${esc(f)}</b><span>${ym(t.testDate)} 검정 성적 리포트</span><small class="mr-brand">Best Farm Build-Up</small></div><div class="mr-h2"><span>${ownerOf(f)?"대표 "+esc(ownerOf(f))+" · ":""}검정일 ${esc(t.testDate)} · 검정 ${S.n}두</span><span class="mr-pg">${no} / 3</span></div></header><h2 class="mr-t">${title}</h2>`;
   const foot=`<footer class="mr-f">자료: MILCO 개체분석(검정일 ${esc(t.testDate)})${p?` · 비교: 전월 검정 ${esc(p.testDate)}`:""}${sx?` · smaXtec ${esc(sx.date)}`:""} · 만든 날 ${today()}</footer>`;
   /* ---------- 1장: 요약 + 월별 추이 + 핵심 ---------- */
-  const qr=quota&&S.sum?S.sum/quota:null;
+  const qr=quotaKg&&S.sum?S.sum/quotaKg:null;
   let h1=head(1,"이달의 성적 요약")+`<div class="mr-kg">
     ${tile("검정 두수",S.n,"두",P?dlt(S.n,P.n,0,null,"두"):"","",null)}
     ${tile("평균 유량",fmt(i.milk_avg,1),"kg",P?dlt(i.milk_avg,pi.milk_avg,1,true,"kg"):"","",null)}
-    ${tile("검정일 총 유량",fmt(S.sum,0),"kg",P?dlt(S.sum,P.sum,0,true,"kg"):"",quota?`쿼터 ${fmt(quota,0)}kg`:"",null)}
+    ${tile("검정일 총 유량",fmt(S.sum,0),"kg",P?dlt(S.sum,P.sum,0,true,"kg"):"",quota?`쿼터 ${fmt(quota,0)}ℓ (≈${fmt(quotaKg,0)}kg)`:"",null)}
     ${tile("쿼터 대비",qr==null?"–":fmt(qr*100,0),qr==null?"":"%","",quota?"95~105%":"목장 정보에 쿼터 입력",qr==null?null:qr>=.95&&qr<=1.05)}
     ${tile("평균 비유일",fmt(i.dim_avg,0),"일",P?dlt(i.dim_avg,pi.dim_avg,0,false,"일"):"","170일↓",i.dim_avg==null?null:i.dim_avg<=170)}
     ${tile("유지방 / 유단백",`${fmt(S.fat,2)} / ${fmt(S.prot,2)}`,"%",P?`${dlt(S.fat,P.fat,2,true)} ${dlt(S.prot,P.prot,2,true)}`:"","3.5 / 3.2↑",S.fat==null?null:S.fat>=3.5&&S.prot>=3.2)}
@@ -1262,7 +1262,7 @@ function refreshViews(){renderFarmQuick();$("#farmNames").innerHTML=[...new Set(
 
 /* ---------- 목장 정보 관리 (관리 › 목장 정보): farms 컬렉션에 목장 이름 + 기본 정보 ---------- */
 const FARM_FIELDS=[["owner","대표자","text","예: 홍길동"],["phone","연락처","tel","010-0000-0000"],["region","지역","text","예: 김포"],["addr","주소","text","도로명 주소"],
-  ["dcic","검정코드","text","조합·농가 8자리 (예: 11490606)"],["code","농가 코드","text","조합·검정 번호"],["quota","기본생산쿼터 (kg/일)","text","예: 1200"],["parlor","착유 방식","select",["","파이프라인","헤링본·텐덤","패러렐","로터리","로봇"]],["feed","사료·TMR","text","예: ○○사료 TMR"],
+  ["dcic","검정코드","text","조합·농가 8자리 (예: 11490606)"],["code","농가 코드","text","조합·검정 번호"],["quota","기본생산쿼터 (ℓ/일)","text","예: 1200"],["parlor","착유 방식","select",["","파이프라인","헤링본·텐덤","패러렐","로터리","로봇"]],["feed","사료·TMR","text","예: ○○사료 TMR"],
   ["vet","담당 수의사","text",""],["visit","방문 주기","select",["","매주","격주","매월","두 달","분기","필요할 때"]],["since","관리 시작일","date",""],["memo","메모","area","목장 특이사항, 요청사항 등"]];
 const ownerOf=f=>String((farmDocOf(f)[1]||{}).owner||"").trim();
 const ownTag=f=>ownerOf(f)?` <small class="own">${esc(ownerOf(f))}</small>`:"";
@@ -1273,7 +1273,7 @@ function openFarmAdmin(){const can=!readOnly;
   const rows=()=>{const q=($("#fmQ")?.value||"").trim();
     const fs=allFarms().filter(f=>{if(!q||f.includes(q))return true;const d=farmDocOf(f)[1]||{};return["owner","region","addr","phone","code","dcic"].some(k=>String(d[k]||"").includes(q))})
       .sort((a,b)=>(farmOff(a)-farmOff(b))||a.localeCompare(b,"ko"));
-    return fs.map(f=>{const d=farmDocOf(f)[1]||{},i=farmInfo(f),sx=sxLatest(f,""),off=farmOff(f);const sub=[d.dcic?"검정 "+d.dcic:"",d.owner,d.region,d.phone,d.quota?"쿼터 "+d.quota+(/^[0-9,.\s]+$/.test(d.quota)?"kg":""):""].filter(Boolean).map(esc).join(" · ");
+    return fs.map(f=>{const d=farmDocOf(f)[1]||{},i=farmInfo(f),sx=sxLatest(f,""),off=farmOff(f);const sub=[d.dcic?"검정 "+d.dcic:"",d.owner,d.region,d.phone,d.quota?"쿼터 "+d.quota+(/^[0-9,.\s]+$/.test(d.quota)?"ℓ":""):""].filter(Boolean).map(esc).join(" · ");
       const tags=[off?`<i class="pill w">관리 중단</i>`:"",sx?`<i class="pill g">smaXtec</i>`:"",i.milco?`<i class="pill n">검정 ${i.milco.slice(2).replace(/-/g,".")}</i>`:"",!(d.owner||d.phone||d.region)?`<i class="pill b">정보 없음</i>`:""].join("");
       return`<button type="button" class="fp-row fm-row${off?" off":""}" data-fm="${esc(f)}"><span class="fm-main"><b>${esc(f)}</b><span class="fm-sub">${sub||"대표자·연락처를 넣어 주세요"}</span><span class="fm-tags">${tags}</span></span><span class="fm-go">›</span></button>`}).join("")
       ||`<div class="muted" style="padding:14px">맞는 목장이 없습니다.</div>`};
