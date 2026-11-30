@@ -477,6 +477,7 @@ nav.tabs{background:color-mix(in srgb,var(--surface) 94%,transparent);-webkit-ba
 .notice-soft{background:var(--accent-soft)}
 .grow{flex:1;min-width:0}
 small.own{font-size:.78em;font-weight:600;color:var(--muted);margin-left:4px}
+.bact{display:flex;flex-direction:column;gap:6px}.bact-h{font-weight:700}.bact .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .brand-mark{width:32px;height:32px;border-radius:var(--r-sm);flex:0 0 auto}
 .hdr-farm{display:flex;align-items:center;gap:4px;min-width:0;max-width:100%;margin:-4px 0 -4px -6px;padding:4px 6px;border:0;border-radius:var(--r-sm);background:none;color:inherit;font:inherit;cursor:pointer;text-align:left}
 .hdr-farm strong{min-width:0}
@@ -554,6 +555,9 @@ small.own{font-size:.78em;font-weight:600;color:var(--muted);margin-left:4px}
         <thead><tr><th>주차</th><th>유지방 %</th><th>유단백 %</th><th>체세포 천/mL</th></tr></thead>
         <tbody id="wkBody"></tbody>
       </table>
+      <div class="bact"><div class="bact-h">세균수 <small class="muted">천/mL · 원유 위생등급</small></div><div class="grid2">
+        <label class="f">상순 (1~15일)<input id="bt_h1" data-bt="h1" inputmode="decimal" placeholder="예: 5"></label>
+        <label class="f">하순 (16일~말일)<input id="bt_h2" data-bt="h2" inputmode="decimal" placeholder="예: 8"></label></div><div id="bactGrade" class="muted"></div></div>
       <div id="milkCalc"></div>
     </div>
 
@@ -666,7 +670,11 @@ const fmt=(v,d=1)=>v==null?"–":v.toLocaleString("ko-KR",{minimumFractionDigits
 const toneVar=t=>t==="g"?"good":t==="w"?"warn":t==="b"?"bad":"muted";
 
 let cur=blank(), curId=null, records=[], db=null, col=null, mcol=null, readOnly=false;
-let milkDocs={}, selMonth=cur.date.slice(0,7), mcur=blankWeeks(), mIdCache={};
+let milkDocs={}, selMonth=cur.date.slice(0,7), mcur=blankWeeks(), mIdCache={}, mbact={h1:"",h2:""};
+const blankBact=()=>({h1:"",h2:""});
+const normBact=b=>({h1:String(b?.h1??""),h2:String(b?.h2??"")});
+/* 원유 세균수 등급 (천/mL): 1A 30 미만 · 1B 100 미만 · 2등급 250 미만 · 3등급 500 미만 · 4등급 */
+function bactGrade(v){v=num(v);if(v==null)return["n",""];if(v<30)return["g","1A등급"];if(v<100)return["g","1B등급"];if(v<250)return["w","2등급"];if(v<500)return["b","3등급"];return["b","4등급"]}
 
 /* ---------- calculations ---------- */
 function catScore(c,data){let s=0,n=0;for(const [id] of c.items){const v=data.checks?.[id]?.s;if(v){n++;s+=v==="g"?2:v==="w"?1:0}}return{score:n?Math.round(s/(2*n)*100):null,n}}
@@ -686,6 +694,7 @@ function prevOf(data,id){return records.filter(r=>r.id!==id&&r.data.farm.trim()=
 function milkIdFor(farm,month){const f=farm.trim();const e=Object.entries(milkDocs).find(([,d])=>d.farm===f&&d.month===month);return e?e[0]:mIdCache[f+"|"+month]||null}
 function milkFor(farm,month){const id=milkIdFor(farm,month);return id&&milkDocs[id]?milkDocs[id]:null}
 const hasWeeks=w=>w.some(x=>x.fat||x.prot||x.scc);
+const hasMilk=()=>hasWeeks(mcur)||!!(mbact.h1||mbact.h2);
 
 /* ---------- check form ---------- */
 function buildCats(){
@@ -733,7 +742,7 @@ $("#cats").addEventListener("input",e=>{
 ["inspector","notes"].forEach(k=>$("#"+k).addEventListener("input",e=>{cur[k]=e.target.value;changed()}));
 $("#farm").addEventListener("input",e=>{cur.farm=e.target.value;paintHeader();changed();
   {const ct=curTest().t;$("#cowIds").innerHTML=ct?(ct.cows||[]).map(c=>`<option value="${esc(c.id)}"></option>`).join(""):""}
-  const d=milkFor(cur.farm,selMonth);if(d){mcur=clone(d.weeks);paintWeeks()}else if(hasWeeks(mcur))milkChanged();
+  const d=milkFor(cur.farm,selMonth);if(d){mcur=clone(d.weeks);mbact=clone(d.bact||blankBact());paintWeeks()}else if(hasMilk())milkChanged();
   sxFarmChanged();renderFarmQuick();});
 $("#date").addEventListener("input",async e=>{cur.date=e.target.value;paintHeader();changed();
   const m=(cur.date||"").slice(0,7);if(m&&m!==selMonth){await flushMilk();selMonth=m;loadMilk()}
@@ -746,6 +755,7 @@ $("#p_milk").addEventListener("input",e=>{cur.prod.milk=e.target.value.replace(/
 $("#p_cows").addEventListener("input",e=>{cur.herd.milking=digits(e.target.value);e.target.value=cur.herd.milking;$("#h_milking").value=cur.herd.milking;paintProd();changed()});
 $("#wkBody").addEventListener("input",e=>{const i=e.target.dataset.w,k=e.target.dataset.k;if(i==null)return;
   const v=e.target.value.replace(/[^0-9.]/g,"");e.target.value=v;mcur[i][k]=v;paintMilkCalc();milkChanged()});
+document.querySelectorAll("[data-bt]").forEach(el=>el.addEventListener("input",e=>{const v=e.target.value.replace(/[^0-9.]/g,"");e.target.value=v;mbact[e.target.dataset.bt]=v;paintBact();milkChanged()}));
 $("#m_month").addEventListener("change",async e=>{if(!e.target.value)return;await flushMilk();selMonth=e.target.value;loadMilk()});
 
 function paintProd(){
@@ -755,7 +765,10 @@ function paintProd(){
   if(pc!=null){sub=`건유우 포함 두당 ${fmt(ph)} kg`;if(pp!=null){const d=Math.round((pc-pp)*10)/10;sub+=` · 지난 점검(${p.data.date.slice(5).replace("-","/")}) 대비 ${d>=0?"+":""}${fmt(d)} kg`}}
   $("#pcSub").textContent=sub;
 }
-function paintWeeks(){mcur.forEach((w,i)=>["fat","prot","scc"].forEach(k=>{const el=$(`#wk_${i}_${k}`);if(document.activeElement!==el)el.value=w[k]||""}));$("#m_month").value=selMonth;paintMilkCalc()}
+function paintBact(){["h1","h2"].forEach(k=>{const el=$("#bt_"+k);if(el&&document.activeElement!==el)el.value=mbact[k]||""});
+  const g=["h1","h2"].map(k=>{const [t,l]=bactGrade(mbact[k]);return l?`${k==="h1"?"상순":"하순"} <b class="num">${esc(mbact[k])}</b>천 <span class="pill ${t}">${l}</span>`:""}).filter(Boolean);
+  const el=$("#bactGrade");if(el)el.innerHTML=g.length?g.join(" · "):"검정·유대 정산서의 세균수를 넣으면 등급이 나옵니다 (1A: 3만 미만)."}
+function paintWeeks(){paintBact();mcur.forEach((w,i)=>["fat","prot","scc"].forEach(k=>{const el=$(`#wk_${i}_${k}`);if(document.activeElement!==el)el.value=w[k]||""}));$("#m_month").value=selMonth;paintMilkCalc()}
 function paintMilkCalc(){
   const a=monthAvg(mcur),fp=fpRatio(a),[fl,ft]=fpLevel(fp),[gl,gt]=sccGrade(a.scc);
   const [y,m]=selMonth.split("-");const prevM=new Date(+y,+m-2,1);const pm=`${prevM.getFullYear()}-${String(prevM.getMonth()+1).padStart(2,"0")}`;
@@ -768,7 +781,7 @@ function paintMilkCalc(){
    <div><span>지단비 (지방÷단백)</span><b class="num">${fp??"–"}</b>${ft?`<span class="pill ${fl}" style="align-self:flex-start;white-space:normal">${ft}</span>`:""}</div></div>
    ${pa?`<div class="muted" style="margin-top:8px">작은 숫자는 전월(${+pm.slice(5)}월) 대비 변화입니다.</div>`:""}`;
 }
-function loadMilk(){const d=cur.farm.trim()?milkFor(cur.farm,selMonth):null;mcur=d?clone(d.weeks):blankWeeks();paintWeeks()}
+function loadMilk(){const d=cur.farm.trim()?milkFor(cur.farm,selMonth):null;mcur=d?clone(d.weeks):blankWeeks();mbact=d?clone(d.bact||blankBact()):blankBact();paintWeeks()}
 const clone=o=>JSON.parse(JSON.stringify(o));
 
 /* ---------- cumulative history ---------- */
@@ -885,7 +898,7 @@ function reportText(data,id){
   return L.join("\n");
 }
 /* ---------- 새 버전 알림: 고칠 때마다 APP_VER를 올리면, 열려 있는 앱에 '새로고침' 안내가 뜹니다 ---------- */
-const APP_VER="2026-11-30.16";
+const APP_VER="2026-11-30.17";
 async function checkVersion(){try{const t=await fetch(location.pathname+"?vc="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=t.match(/const APP_VER="([^"]+)"/);if(m&&m[1]!==APP_VER)$("#verBanner").hidden=false}catch(e){}}
 /* 휴대폰에서 앱을 오래 뒤에 두면 서버 연결이 끊긴 채 화면이 예전 자료에 머무를 수 있어, 돌아올 때 다시 연결합니다 */
 let hidAt=0;
@@ -1207,10 +1220,10 @@ function milkChanged(){
 async function saveMilk(){
   mTimer=null;if(mSaving){mPending=true;return}
   const f=cur.farm.trim();if(!f||!db||readOnly)return;
-  let id=milkIdFor(f,selMonth);if(!id&&!hasWeeks(mcur))return;
+  let id=milkIdFor(f,selMonth);if(!id&&!hasMilk())return;
   mSaving=true;setStatus("","저장 중…");
   try{if(!id){id=mcol.doc().id;mIdCache[f+"|"+selMonth]=id}
-    const body={farm:f,month:selMonth,weeks:clone(mcur),updatedAt:Date.now()};milkDocs[id]=body;await mcol.doc(id).set(body);setStatus("ok",savedText())}
+    const body={farm:f,month:selMonth,weeks:clone(mcur),bact:clone(mbact),updatedAt:Date.now()};milkDocs[id]=body;await mcol.doc(id).set(body);setStatus("ok",savedText())}
   catch(e){setStatus("err",errText(e));if(e.code==="unavailable")setTimeout(saveMilk,1500+Math.random()*1500)}
   mSaving=false;if(mPending){mPending=false;saveMilk()}
 }
@@ -1839,8 +1852,8 @@ function startApp(colf){
   col.onSnapshot(s=>{if(!s.metadata.fromCache)clearTimeout(lt);records=s.docs.map(d=>({id:d.id,data:normalize(d.data())}));refreshViews();
     if(!curId&&!cur.farm&&records.length&&!readOnly)setStatus("","기록 "+records.length+"건")},
    e=>{clearTimeout(lt);setStatus("err",e?.code==="permission-denied"?"권한이 없습니다":"기록을 불러오지 못했습니다")});
-  mcol.onSnapshot(s=>{const m={};s.docs.forEach(d=>{const x=d.data();m[d.id]={farm:String(x.farm||""),month:String(x.month||""),weeks:normWeeks(x.weeks),updatedAt:x.updatedAt||0}});milkDocs=m;
-    if(!mTimer&&!mSaving){const d=cur.farm.trim()?milkFor(cur.farm,selMonth):null;if(d&&JSON.stringify(d.weeks)!==JSON.stringify(mcur)){mcur=clone(d.weeks);paintWeeks()}}
+  mcol.onSnapshot(s=>{const m={};s.docs.forEach(d=>{const x=d.data();m[d.id]={farm:String(x.farm||""),month:String(x.month||""),weeks:normWeeks(x.weeks),bact:normBact(x.bact),updatedAt:x.updatedAt||0}});milkDocs=m;
+    if(!mTimer&&!mSaving){const d=cur.farm.trim()?milkFor(cur.farm,selMonth):null;if(d&&(JSON.stringify(d.weeks)!==JSON.stringify(mcur)||JSON.stringify(d.bact)!==JSON.stringify(mbact))){mcur=clone(d.weeks);mbact=clone(d.bact);paintWeeks()}}
     refreshViews()},e=>{});
   mcolM.onSnapshot(s=>{const m={};s.docs.forEach(d=>{m[d.id]=d.data()});milcoDocs=m;milcoLoaded=true;milcoChanged();showUpdates()},e=>{});
   if(!readOnly&&!demo)watchMilcoRaw(colf);
