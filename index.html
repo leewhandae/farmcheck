@@ -947,7 +947,7 @@ function reportText(data,id){
   return L.join("\n");
 }
 /* ---------- 새 버전 알림: 고칠 때마다 APP_VER를 올리면, 열려 있는 앱에 '새로고침' 안내가 뜹니다 ---------- */
-const APP_VER="2026-11-30.22";
+const APP_VER="2026-11-30.23";
 async function checkVersion(){try{const t=await fetch(location.pathname+"?vc="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=t.match(/const APP_VER="([^"]+)"/);if(m&&m[1]!==APP_VER)$("#verBanner").hidden=false}catch(e){}}
 /* 휴대폰에서 앱을 오래 뒤에 두면 서버 연결이 끊긴 채 화면이 예전 자료에 머무를 수 있어, 돌아올 때 다시 연결합니다 */
 let hidAt=0;
@@ -1540,14 +1540,15 @@ function cowTone(k,c,base){const v=c[k];if(v==null||v==="")return"";const preg=c
    case"mun":return v<8||v>18?"b":v<11||v>15?"w":"";
    case"bcs":return v<=2.25||v>=4.25?"b":v<=2.5||v>=4?"w":"";
    case"open_days":return preg?"":v>150?"b":v>130?"w":"";
-   case"ci_pred":return v>14?"b":v>13.5?"w":"";
+   case"ci_pred":return v>15?"b":v>13.5?"w":"";
    case"services":return v>=4?"b":v>=3?"w":"";
    case"first_service":return v>90?"b":v>70?"w":"";
-   case"prev_ci":return v>430?"b":v>400?"w":"";
+   case"prev_ci":return v>400?"w":"";
    case"dry_date":{if(!preg||!base)return"";const l=dnum(v)-dnum(base);return l<0?"b":l<=14?"w":""}
    case"status":return c.status!=="임신"&&c.dim>150?"w":"";
    default:return""}}
-const cowRowTone=(c,base)=>{let w=0,b=0;COW_COLS.forEach(([k])=>{const x=cowTone(k,c,base);if(x==="b")b++;else if(x==="w")w++});return b?"b":w?"w":""};
+const ROW_SKIP=new Set(["prev_ci","first_service"]);
+const cowRowTone=(c,base)=>{let w=0,b=0;COW_COLS.forEach(([k])=>{if(ROW_SKIP.has(k))return;const x=cowTone(k,c,base);if(x==="b")b++;else if(x==="w")w++});return b?"b":w?"w":""};
 function cowTableHtml(t){const cols=cowColsOrdered(),cows=(t.cows||[]).slice().sort((a,b)=>(+a.id||0)-(+b.id||0)||String(a.id).localeCompare(String(b.id)));
   const v=(c,k)=>{const x=c[k];if(x==null||x==="")return"";if(typeof x==="number")return k==="fat"||k==="prot"||k==="snf"?x.toFixed(2):Number.isInteger(x)?x.toLocaleString("ko-KR"):String(Math.round(x*10)/10);return esc(x)};
   const cls=g=>g==="공통"?"c":g==="MILCO"?"m":"t";
@@ -1555,7 +1556,7 @@ function cowTableHtml(t){const cols=cowColsOrdered(),cows=(t.cows||[]).slice().s
   const base=t.baseDate,rt=cows.map(c=>cowRowTone(c,base)),nb=rt.filter(x=>x==="b").length,nw=rt.filter(x=>x==="w").length;
   return`<div class="cow-legend"><span class="lg lg-b">개선 필요 ${nb}두</span><span class="lg lg-w">주의 ${nw}두</span><label class="lg-only"><input type="checkbox" id="cowOnlyFlag"> 주의·개선 필요 개체만 보기</label></div>
   <div class="tblwrap cowtbl"><table class="t"><thead><tr>${grp}</tr><tr>${cols.map(c=>`<th class="cg-${cls(c[2])}">${c[1]}</th>`).join("")}</tr></thead><tbody>${cows.map((c,ri)=>`<tr class="${rt[ri]?"r"+rt[ri]:"rok"}">${cols.map(([k])=>{const x=cowTone(k,c,base);return k==="id"?`<td><button type="button" class="chip cowchip" data-cow="${esc(c.id)}">${esc(c.id)}</button></td>`:`<td${x?` class="v${x}"`:""}>${v(c,k)}</td>`}).join("")}</tr>`).join("")}</tbody></table></div>
-  <div class="muted" style="margin-top:6px;font-size:13px">기준 — 체세포 200천↑ 주의·500천↑ 개선 · 유지방 3.5% 미만 · 유단백 3.2% 미만 · MUN 11~15 밖 · BCS 2.5 이하·4 이상 · 공태 130일↑ · 수정 3회↑ · 초종부 70일↑ · 분만간격 400일↑ · 건유예정일 지남</div>`}
+  <div class="muted" style="margin-top:6px;font-size:13px">기준 — 체세포 200천↑ 주의·500천↑ 개선 · 유지방 3.5% 미만 · 유단백 3.2% 미만 · MUN 11~15 밖 · BCS 2.5 이하·4 이상 · 공태 130일↑ · 수정 3회↑ · 초종부 70일↑ · 예측 분만간격 13.5개월↑ · 직전 분만간격 400일↑ · 건유예정일 지남 (줄 왼쪽 색은 지금 관리할 값 기준)</div>`}
 function cowSheet(tests,withFarm){const cols=cowColsOrdered();const head=[...(withFarm?["목장"]:[]),"검정일",...cols.map(c=>c[1]),"기술분석표 출처"];const rows=[head];
   tests.forEach(t=>(t.cows||[]).slice().sort((a,b)=>(+a.id||0)-(+b.id||0)).forEach(c=>rows.push([...(withFarm?[t.farm]:[]),t.testDate,...cols.map(([k])=>c[k]??""),techSrc(t)])));return rows}
 function testSummarySheet(tests,withFarm){const K=["herd","milk_avg","dim_avg","scc_ratio","mun_out_ratio","days_open_avg","ci_pred_avg","services_avg","first_service_avg","ci_prev_avg","open60"];
