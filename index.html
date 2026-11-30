@@ -885,7 +885,7 @@ function reportText(data,id){
   return L.join("\n");
 }
 /* ---------- 새 버전 알림: 고칠 때마다 APP_VER를 올리면, 열려 있는 앱에 '새로고침' 안내가 뜹니다 ---------- */
-const APP_VER="2026-11-30.12";
+const APP_VER="2026-11-30.13";
 async function checkVersion(){try{const t=await fetch(location.pathname+"?vc="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=t.match(/const APP_VER="([^"]+)"/);if(m&&m[1]!==APP_VER)$("#verBanner").hidden=false}catch(e){}}
 /* 휴대폰에서 앱을 오래 뒤에 두면 서버 연결이 끊긴 채 화면이 예전 자료에 머무를 수 있어, 돌아올 때 다시 연결합니다 */
 let hidAt=0;
@@ -1972,7 +1972,7 @@ $("#acctBtn").addEventListener("click",openAdmin);
 function openAdmin(){
   const owner=myRole==="owner";
   let h=`<h3>${owner?"관리":"계정"}</h3><div class="card stack"><div>${demo?"<b>체험 모드</b> · 이 기기에만 저장됩니다":`<b class="num">${esc(me?.email||"")}</b> <span class="pill n">${ROLE[myRole]||""}</span>`}</div>
-    <div class="rec-act">${demo?`<button class="btn" type="button" id="aDemoOff">체험 모드 끝내기</button>`:`<button class="btn" type="button" id="aOut">로그아웃</button>`}<button class="btn" type="button" id="aLink">앱 주소 보내기</button></div></div>`;
+    <div class="rec-act">${demo?`<button class="btn" type="button" id="aDemoOff">체험 모드 끝내기</button>`:`<button class="btn" type="button" id="aOut">로그아웃</button>`}<button class="btn" type="button" id="aLink">앱 주소 보내기</button></div><div class="muted">앱 버전 <b class="num">${esc(APP_VER)}</b> · 목장 정보 ${Object.keys(farmDocs).length}건 · 대표자 ${Object.values(farmDocs).filter(d=>d.owner).length}곳</div>${demo?"":`<div class="rec-act"><button class="btn" type="button" id="aFresh">최신 자료 다시 받기</button></div><div class="muted">화면이 예전 자료에 멈춰 있을 때 누르세요. 이 기기에 보관한 자료를 지우고 서버에서 새로 받습니다. 저장된 내용은 지워지지 않습니다.</div>`}</div>`;
   {const all=allFarms(),filled=all.filter(f=>{const d=farmDocOf(f)[1];return d&&(d.owner||d.phone||d.region)}).length;
    h+=`<h2>목장 정보</h2><button type="button" class="card fm-entry" id="aFarms"><span><b>모든 목장 ${all.length}곳</b><span class="muted">대표자·연락처·주소·착유 방식·방문 주기·메모 · 정보 입력 ${filled}곳</span></span><span class="fm-go">›</span></button>`}
   if(owner&&!demo)h+=`<h2>사용자 관리</h2><div class="card stack"><div class="muted">여기에 등록한 구글 계정만 로그인할 수 있습니다. <b>편집</b>은 입력·사진 올리기까지, <b>보기 전용</b>은 보기만 됩니다.</div>
@@ -1987,6 +1987,12 @@ function openAdmin(){
   openOv(h);
   if(demo)$("#aDemoOff").onclick=()=>{try{localStorage.removeItem("farmcheck-demo")}catch(e){}location.href=location.pathname};
   else $("#aOut").onclick=async()=>{await flushAll();await fb.auth.signOut();location.reload()};
+  if($("#aFresh"))$("#aFresh").onclick=async()=>{const b=$("#aFresh");b.disabled=true;b.textContent="다시 받는 중…";
+    try{await flushAll()}catch(e){}
+    try{for(const k of await caches.keys())await caches.delete(k)}catch(e){}
+    try{const r=await navigator.serviceWorker?.getRegistrations?.();for(const x of r||[])await x.update()}catch(e){}
+    try{const f=firebase.firestore();await f.terminate();await f.clearPersistence()}catch(e){}
+    location.replace(location.pathname+"?fresh="+Date.now())};
   $("#aLink").onclick=()=>copyText(`[Best Farm Build-Up · 목장 성적·점검·컨설팅] 아래 주소를 크롬(아이폰은 사파리)으로 열고, 등록된 구글 계정으로 로그인하세요.\n${location.origin+location.pathname}\n홈 화면에 추가하면 앱처럼 쓸 수 있습니다.`,"안내 글을 복사했습니다. 카톡으로 보내세요");
   $("#aFarms").onclick=openFarmAdmin;
   if(owner&&!demo){renderMembers();$("#mAdd").onclick=addMember}
