@@ -787,7 +787,7 @@ function reportText(data,id){
   return L.join("\n");
 }
 /* ---------- 새 버전 알림: 고칠 때마다 APP_VER를 올리면, 열려 있는 앱에 '새로고침' 안내가 뜹니다 ---------- */
-const APP_VER="2026-11-30.1";
+const APP_VER="2026-11-30.2";
 async function checkVersion(){try{const t=await fetch(location.pathname+"?vc="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=t.match(/const APP_VER="([^"]+)"/);if(m&&m[1]!==APP_VER)$("#verBanner").hidden=false}catch(e){}}
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")checkVersion()});setInterval(checkVersion,30*60*1000);
 
@@ -1673,7 +1673,7 @@ function savedText(){return demo?"이 기기에 저장됨":navigator.onLine?"저
 /* Firestore keeps writes in the phone's storage first; don't wait for the server so field work never stalls offline */
 function quick(p){p.catch(e=>{setStatus("err",errText(e))});return Promise.race([p,new Promise(r=>setTimeout(()=>r("queued"),2500))])}
 function fsCol(name){const c=fb.db.collection(name);return{
-  doc(id){const d=id?c.doc(id):c.doc();return{id:d.id,set:v=>quick(d.set(v)),update:v=>quick(d.update(v)),delete:()=>quick(d.delete()),get:()=>d.get()}},
+  doc(id){const d=id?c.doc(id):c.doc();return{id:d.id,set:(v,o)=>quick(o?d.set(v,o):d.set(v)),update:v=>quick(d.update(v)),delete:()=>quick(d.delete()),get:()=>d.get()}},
   add(v){return this.doc().set(v)},
   onSnapshot(fn,err){return c.onSnapshot(fn,err)}}}
 const localCols={};
