@@ -494,6 +494,18 @@ small.own{font-size:.78em;font-weight:600;color:var(--muted);margin-left:4px}
 .rep-pane>h2{border-left:5px solid var(--c);padding-left:9px;color:var(--c)}
 .rep-pane .kc{border-top:4px solid var(--c)}
 .rep-pane>.card,.rep-pane>details.card,.rep-pane>.cl{border-left:3px solid color-mix(in srgb,var(--c) 55%,transparent)}
+/* 주제 색 (앱 전체 공통): 생산성 파랑 · 번식 분홍 · 현장 점검 주황 */
+.tp-prod{--c:var(--c-prod)}.tp-breed{--c:var(--c-breed)}.tp-insp{--c:var(--c-insp)}.tp-etc{--c:var(--muted)}
+h2.tp{border-left:5px solid var(--c);padding-left:9px;color:var(--c)}
+.gp{display:inline-block;min-width:3.2em;text-align:center;font-size:11.5px;font-weight:800;padding:1px 7px;border-radius:999px;color:var(--c);background:color-mix(in srgb,var(--c) 14%,transparent);border:1px solid color-mix(in srgb,var(--c) 40%,transparent);margin-right:4px}
+/* 생산성 탭 전체 = 파랑 */
+#v-prod{--c:var(--c-prod)}#v-prod h2,#v-prod h3{color:var(--c)}#v-prod>h2{border-left:5px solid var(--c);padding-left:9px}#v-prod>.card{border-left:3px solid color-mix(in srgb,var(--c) 55%,transparent)}
+/* 점검표 분야 = 주황, 번식 분야만 분홍 */
+details.cat{border-left:4px solid var(--c-insp)}details.cat[data-cat="repro"]{border-left-color:var(--c-breed)}
+details.cat>summary .cat-name{color:var(--c-insp)}details.cat[data-cat="repro"]>summary .cat-name{color:var(--c-breed)}
+/* 목장 한눈에 카드: 유량·체세포 = 파랑, 공태·분만간격 = 분홍 */
+.ovc-m>div:nth-child(1)>span:first-child,.ovc-m>div:nth-child(2)>span:first-child{color:var(--c-prod);font-weight:700}
+.ovc-m>div:nth-child(3)>span:first-child,.ovc-m>div:nth-child(4)>span:first-child{color:var(--c-breed);font-weight:700}
 .rep-seg{position:sticky;top:58px;z-index:5;margin:6px 0 2px}.rep-pane{display:flex;flex-direction:column;gap:12px}.rep-pane[hidden]{display:none}
 .brand-mark{width:32px;height:32px;border-radius:var(--r-sm);flex:0 0 auto}
 .hdr-farm{display:flex;align-items:center;gap:4px;min-width:0;max-width:100%;margin:-4px 0 -4px -6px;padding:4px 6px;border:0;border-radius:var(--r-sm);background:none;color:inherit;font:inherit;cursor:pointer;text-align:left}
@@ -915,7 +927,7 @@ function reportText(data,id){
   return L.join("\n");
 }
 /* ---------- 새 버전 알림: 고칠 때마다 APP_VER를 올리면, 열려 있는 앱에 '새로고침' 안내가 뜹니다 ---------- */
-const APP_VER="2026-11-30.20";
+const APP_VER="2026-11-30.21";
 async function checkVersion(){try{const t=await fetch(location.pathname+"?vc="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=t.match(/const APP_VER="([^"]+)"/);if(m&&m[1]!==APP_VER)$("#verBanner").hidden=false}catch(e){}}
 /* 휴대폰에서 앱을 오래 뒤에 두면 서버 연결이 끊긴 채 화면이 예전 자료에 머무를 수 있어, 돌아올 때 다시 연결합니다 */
 let hidAt=0;
@@ -1551,15 +1563,15 @@ function renderMilcoBody(){
   <h2>핵심 진단</h2>
   <div class="card">${dg.length?`<ul class="diag">${dg.slice(0,8).map(d=>`<li class="${d.w>=8?"hi":""}"><b>${esc(d.p)}</b><span>${esc(d.e)}</span><em>→ ${esc(d.a)}</em></li>`).join("")}</ul>`:`<span class="muted">기준을 벗어난 지표가 없습니다.</span>`}
     <div class="muted" style="margin-top:10px">목표값은 일반 권장 수준입니다. 치료·호르몬은 수의사와 상의하세요.</div></div>
-  <h2>번식 조치 대상</h2>
+  <h2 class="tp tp-breed">번식 조치 대상</h2>
   <div class="card acts">${ACTION_CATS.map(([k,pr,lab,act])=>{const v=F.actions[k];if(!v.length)return"";return`<div class="act"><div class="act-h"><span class="pill ${pr==="상"?"b":pr==="중"?"w":"n"}">${pr}</span><b>${lab}</b><span class="muted">${v.length}두</span></div><div class="muted">${act}</div><div class="chips">${cowChips(v)}</div></div>`}).join("")||`<span class="muted">조치 대상 개체가 없습니다.</span>`}</div>
-  <h2>건유·분만 예정 (임신우 ${preg.length}두)</h2>
+  <h2 class="tp tp-breed">건유·분만 예정 (임신우 ${preg.length}두)</h2>
   <div class="card">${preg.length?`<div class="tblwrap"><table class="t"><thead><tr><th>이표</th><th>산차</th><th>유량</th><th>체세포</th><th>BCS</th><th>건유예정</th><th>분만예정</th><th>건유까지</th><th>상태</th></tr></thead><tbody>${preg.slice(0,40).map(c=>{const l=dnum(c.dry_date)-base,[cl,ct]=l<0?["b","건유 지연"]:l<=14?["w","2주 내 건유"]:["n","대기"];
      return`<tr><td><button type="button" class="chip cowchip" data-cow="${esc(c.id)}">${esc(c.id)}</button></td><td>${c.parity??"–"}</td><td>${fmt(c.milk)}</td><td>${fmt(c.scc,0)}</td><td>${c.bcs??"–"}</td><td>${esc(c.dry_date)}</td><td>${esc(c.due_date||"–")}</td><td>${l}일</td><td><span class="pill ${cl}">${ct}</span></td></tr>`}).join("")}</tbody></table></div>`:`<span class="muted">건유예정일이 있는 임신우가 없습니다.</span>`}</div>
   <h2>지표 (${esc(t.testDate)} 검정)</h2>
-  <div class="card"><div class="tblwrap"><table class="t"><thead><tr><th>지표</th><th>현황</th><th>목표</th><th>판정</th>${pi?"<th>전 검정</th>":""}</tr></thead><tbody>${IND.map(([k,g,lab,,tg])=>`<tr><td style="font-family:var(--f-body)"><span class="muted" style="font-size:11.5px">${g}</span> ${lab}</td><td><b>${fv(k,i[k])}</b></td><td style="font-family:var(--f-body);color:var(--muted)">${tg}</td><td>${judgePill(k,i[k])}</td>${pi?`<td style="color:var(--${dTone(k,i[k],pi[k])})">${fdl(k,i[k],pi[k])||"–"}</td>`:""}</tr>`).join("")}</tbody></table></div>
+  <div class="card"><div class="tblwrap"><table class="t"><thead><tr><th>지표</th><th>현황</th><th>목표</th><th>판정</th>${pi?"<th>전 검정</th>":""}</tr></thead><tbody>${IND.map(([k,g,lab,,tg])=>`<tr><td style="font-family:var(--f-body)"><span class="gp ${g==="번식"?"tp-breed":g==="유생산"?"tp-prod":"tp-etc"}">${g}</span> ${lab}</td><td><b>${fv(k,i[k])}</b></td><td style="font-family:var(--f-body);color:var(--muted)">${tg}</td><td>${judgePill(k,i[k])}</td>${pi?`<td style="color:var(--${dTone(k,i[k],pi[k])})">${fdl(k,i[k],pi[k])||"–"}</td>`:""}</tr>`).join("")}</tbody></table></div>
     <div class="muted" style="margin-top:8px">번식상태: 분만 ${F.status["분만"]} · 수정 ${F.status["수정"]} · 임신 ${F.status["임신"]}두${t.hasTech?"":" · 기술분석표가 없어 수정횟수·초종부·305일 유량 지표가 비어 있습니다."}</div></div>
-  <h2>유생산 점검 대상 개체</h2>
+  <h2 class="tp tp-prod">유생산 점검 대상 개체</h2>
   <div class="card acts">${CHECK_LISTS.map(([k,lab])=>{const v=F.lists[k]||[];if(!v.length)return"";return`<div class="act"><div class="act-h"><b>${lab}</b><span class="muted">${v.length}두</span></div><div class="chips">${cowChips(v,40)}</div></div>`}).join("")}
     ${(()=>{const nt=F.notable,se=Object.entries(nt.semen_usage);let s="";if(nt.milk_drop_5kg.length)s+=`<div class="act"><div class="act-h"><b>전월 대비 유량 5kg↑ 급감</b><span class="muted">${nt.milk_drop_5kg.length}두</span></div><div class="chips">${cowChips(nt.milk_drop_5kg.map(x=>x.id))}</div></div>`;
       if(nt.primiparous_305_avg&&nt.multiparous_305_avg)s+=`<div class="act"><b>305일 유량 초산 ${fmt(nt.primiparous_305_avg,0)}kg / 경산 ${fmt(nt.multiparous_305_avg,0)}kg (${fmt(nt.primiparous_305_avg/nt.multiparous_305_avg*100,0)}%, 목표 80% 이상)</b></div>`;
