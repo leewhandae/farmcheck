@@ -880,7 +880,7 @@ function reportText(data,id){
   return L.join("\n");
 }
 /* ---------- 새 버전 알림: 고칠 때마다 APP_VER를 올리면, 열려 있는 앱에 '새로고침' 안내가 뜹니다 ---------- */
-const APP_VER="2026-11-30.7";
+const APP_VER="2026-11-30.8";
 async function checkVersion(){try{const t=await fetch(location.pathname+"?vc="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=t.match(/const APP_VER="([^"]+)"/);if(m&&m[1]!==APP_VER)$("#verBanner").hidden=false}catch(e){}}
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")checkVersion()});setInterval(checkVersion,30*60*1000);
 
@@ -1228,23 +1228,23 @@ function refreshViews(){renderFarmQuick();$("#farmNames").innerHTML=[...new Set(
 
 /* ---------- 목장 정보 관리 (관리 › 목장 정보): farms 컬렉션에 목장 이름 + 기본 정보 ---------- */
 const FARM_FIELDS=[["owner","대표자","text","예: 홍길동"],["phone","연락처","tel","010-0000-0000"],["region","지역","text","예: 김포"],["addr","주소","text","도로명 주소"],
-  ["code","농가 코드","text","조합·검정 번호"],["quota","기본생산쿼터 (kg/일)","text","예: 1200"],["parlor","착유 방식","select",["","파이프라인","헤링본·텐덤","패러렐","로터리","로봇"]],["feed","사료·TMR","text","예: ○○사료 TMR"],
+  ["dcic","검정코드","text","조합·농가 8자리 (예: 11490606)"],["code","농가 코드","text","조합·검정 번호"],["quota","기본생산쿼터 (kg/일)","text","예: 1200"],["parlor","착유 방식","select",["","파이프라인","헤링본·텐덤","패러렐","로터리","로봇"]],["feed","사료·TMR","text","예: ○○사료 TMR"],
   ["vet","담당 수의사","text",""],["visit","방문 주기","select",["","매주","격주","매월","두 달","분기","필요할 때"]],["since","관리 시작일","date",""],["memo","메모","area","목장 특이사항, 요청사항 등"]];
 function farmDocOf(f){for(const[id,d]of Object.entries(farmDocs))if(d.name===f)return[id,d];return[null,null]}
 function farmOff(f){const d=farmDocOf(f)[1];return!!(d&&d.active===false)}
 function activeFarms(){return allFarms().filter(f=>!farmOff(f))}
 function openFarmAdmin(){const can=!readOnly;
   const rows=()=>{const q=($("#fmQ")?.value||"").trim();
-    const fs=allFarms().filter(f=>{if(!q||f.includes(q))return true;const d=farmDocOf(f)[1]||{};return["owner","region","addr","phone","code"].some(k=>String(d[k]||"").includes(q))})
+    const fs=allFarms().filter(f=>{if(!q||f.includes(q))return true;const d=farmDocOf(f)[1]||{};return["owner","region","addr","phone","code","dcic"].some(k=>String(d[k]||"").includes(q))})
       .sort((a,b)=>(farmOff(a)-farmOff(b))||a.localeCompare(b,"ko"));
-    return fs.map(f=>{const d=farmDocOf(f)[1]||{},i=farmInfo(f),sx=sxLatest(f,""),off=farmOff(f);const sub=[d.owner,d.region,d.phone,d.quota?"쿼터 "+d.quota+(/^[0-9,.\s]+$/.test(d.quota)?"kg":""):""].filter(Boolean).map(esc).join(" · ");
+    return fs.map(f=>{const d=farmDocOf(f)[1]||{},i=farmInfo(f),sx=sxLatest(f,""),off=farmOff(f);const sub=[d.dcic?"검정 "+d.dcic:"",d.owner,d.region,d.phone,d.quota?"쿼터 "+d.quota+(/^[0-9,.\s]+$/.test(d.quota)?"kg":""):""].filter(Boolean).map(esc).join(" · ");
       const tags=[off?`<i class="pill w">관리 중단</i>`:"",sx?`<i class="pill g">smaXtec</i>`:"",i.milco?`<i class="pill n">검정 ${i.milco.slice(2).replace(/-/g,".")}</i>`:"",!(d.owner||d.phone||d.region)?`<i class="pill b">정보 없음</i>`:""].join("");
       return`<button type="button" class="fp-row fm-row${off?" off":""}" data-fm="${esc(f)}"><span class="fm-main"><b>${esc(f)}</b><span class="fm-sub">${sub||"대표자·연락처를 넣어 주세요"}</span><span class="fm-tags">${tags}</span></span><span class="fm-go">›</span></button>`}).join("")
       ||`<div class="muted" style="padding:14px">맞는 목장이 없습니다.</div>`};
   const all=allFarms(),filled=all.filter(f=>{const d=farmDocOf(f)[1];return d&&(d.owner||d.phone||d.region)}).length,off=all.filter(farmOff).length;
   openOv(`<h3>목장 정보 <span class="muted" style="font-weight:500;font-size:14px">${all.length}곳 · 정보 입력 ${filled}곳${off?` · 관리 중단 ${off}곳`:""}</span></h3>
     <div class="muted" style="margin-bottom:8px">점검·smaXtec·검정 자료에 나오는 목장이 모두 모여 있습니다. 누르면 정보를 넣고 고칠 수 있습니다.</div>
-    <input class="search" id="fmQ" placeholder="목장·대표자·지역·연락처 찾기" autocomplete="off">
+    <input class="search" id="fmQ" placeholder="목장·대표자·지역·연락처·검정코드 찾기" autocomplete="off">
     <div class="fp-list" id="fmList">${rows()}</div>
     ${can?`<div class="row" style="margin-top:12px"><label class="f">새 목장 추가<input id="fmNew" placeholder="새 목장 이름" autocomplete="off"></label><button class="btn" type="button" id="fmAdd">추가</button></div>`:""}`);
   $("#fmQ").oninput=()=>{$("#fmList").innerHTML=rows()};
@@ -1261,7 +1261,7 @@ function openFarmEdit(f){const can=!readOnly;const[id,d0]=farmDocOf(f);const d=d
   const fld=([k,l,t,p])=>{const v=String(d[k]??"");
     if(t==="select")return`<label class="f">${l}<select data-fk="${k}"${dis}>${p.map(o=>`<option value="${esc(o)}"${o===v?" selected":""}>${o||"고르기"}</option>`).join("")}${v&&!p.includes(v)?`<option selected value="${esc(v)}">${esc(v)}</option>`:""}</select></label>`;
     if(t==="area")return`<label class="f fm-wide">${l}<textarea data-fk="${k}" rows="3" placeholder="${esc(p)}"${dis}>${esc(v)}</textarea></label>`;
-    return`<label class="f">${l}<input data-fk="${k}" type="${t}" value="${esc(v)}" placeholder="${esc(p)}" autocomplete="off"${t==="tel"?' inputmode="tel"':k==="quota"?' inputmode="decimal"':""}${dis}></label>`};
+    return`<label class="f">${l}<input data-fk="${k}" type="${t}" value="${esc(v)}" placeholder="${esc(p)}" autocomplete="off"${t==="tel"?' inputmode="tel"':k==="quota"?' inputmode="decimal"':k==="dcic"?' inputmode="numeric" maxlength="8"':""}${dis}></label>`};
   const tel=String(d.phone||"").replace(/[^0-9+]/g,"");
   openOv(`<div style="margin:-6px 0 8px"><button class="btn sm" type="button" id="fmBack">‹ 목장 목록</button></div>
     <h3>${esc(f)}${d.active===false?` <i class="pill w">관리 중단</i>`:""}</h3>
