@@ -480,6 +480,7 @@ small.own{font-size:.78em;font-weight:600;color:var(--muted);margin-left:4px}
 .bact{display:flex;flex-direction:column;gap:6px}.bact-h{font-weight:700}.bact .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .cowtbl{max-height:70vh;overflow:auto}.cowtbl th,.cowtbl td{white-space:nowrap}.cowtbl thead th{position:sticky;top:0;z-index:1;background:var(--surface)}.cowtbl thead tr:nth-child(2) th{top:31px}
 .cg-m{background:color-mix(in srgb,var(--accent) 8%,var(--surface))!important}.cg-t{background:color-mix(in srgb,#c8902a 14%,var(--surface))!important}th.cg{text-align:center;font-weight:800}
+.rep-seg{position:sticky;top:58px;z-index:5;margin:6px 0 2px}.rep-pane{display:flex;flex-direction:column;gap:12px}.rep-pane[hidden]{display:none}
 .brand-mark{width:32px;height:32px;border-radius:var(--r-sm);flex:0 0 auto}
 .hdr-farm{display:flex;align-items:center;gap:4px;min-width:0;max-width:100%;margin:-4px 0 -4px -6px;padding:4px 6px;border:0;border-radius:var(--r-sm);background:none;color:inherit;font:inherit;cursor:pointer;text-align:left}
 .hdr-farm strong{min-width:0}
@@ -900,7 +901,7 @@ function reportText(data,id){
   return L.join("\n");
 }
 /* ---------- 새 버전 알림: 고칠 때마다 APP_VER를 올리면, 열려 있는 앱에 '새로고침' 안내가 뜹니다 ---------- */
-const APP_VER="2026-11-30.18";
+const APP_VER="2026-11-30.19";
 async function checkVersion(){try{const t=await fetch(location.pathname+"?vc="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=t.match(/const APP_VER="([^"]+)"/);if(m&&m[1]!==APP_VER)$("#verBanner").hidden=false}catch(e){}}
 /* 휴대폰에서 앱을 오래 뒤에 두면 서버 연결이 끊긴 채 화면이 예전 자료에 머무를 수 있어, 돌아올 때 다시 연결합니다 */
 let hidAt=0;
@@ -939,47 +940,46 @@ function breedHtml(B){if(!B||!B.rows.length)return"";const md=d=>String(d||"").s
 function breedText(B){if(!B||!B.rows.length)return[];const md=d=>String(d||"").slice(5).replace("-","/");
   return["","■ 번식 현황 (smaXtec·MILCO·종합기술표 중 최근 자료)",...B.rows.map(r=>`- ${r.lab} ${fmt(r.v,r.dec)}${r.unit} (${r.src} ${md(r.d)})`)]}
 function kpiTile(label,val,unit,delta,tone,goal){return`<div class="kc"><span>${label}</span><b class="num">${val}<small>${unit||""}</small></b>${delta?`<em style="color:var(--${tone})">${delta} <i>전 검정</i></em>`:goal?`<em class="muted">목표 ${goal}</em>`:""}</div>`}
-function consultHtml(farm){const D=consultData(farm);
-  if(!D)return`<div class="card"><div class="muted">${farm?esc(farm)+"의 MILCO 검정자료와 smaXtec 자료가 아직 없습니다. 검정자료가 들어오면 여기에 컨설팅 보고서가 자동으로 만들어집니다.":"점검표에서 목장을 고르면 컨설팅 보고서가 나옵니다."}</div></div>`;
-  const {t,F,PF,sx}=D,i=F?.ind,pi=PF?.ind;let h="";
-  const v=(k)=>i?fv(k,i[k]):"–";const dl=k=>i&&pi?fdl(k,i[k],pi[k]):"";const tn=k=>i&&pi?dTone(k,i[k],pi[k]):"muted";
-  const strip=x=>String(x).replace(/[^\d.,]/g,"");
-  h+=`<div class="ch"><div><b>${esc(D.f)}${ownTag(D.f)}</b><span>${t?`MILCO 검정 <b>${esc(t.testDate)}</b> · ${i.herd}두`:"MILCO 검정 없음"}${sx?` · smaXtec <b>${esc((sx.date||"").slice(5).replace("-","/"))}</b>`:""}</span></div></div>`;
-  if(i){h+=`<div class="kgrid">
+const BREED_DX=/번식|수정|임신|분만 후/;
+function consultParts(farm){const D=consultData(farm);
+  if(!D){const m=`<div class="card"><div class="muted">${farm?esc(farm)+"의 MILCO 검정자료와 smaXtec 자료가 아직 없습니다. 검정자료가 들어오면 여기에 자동으로 만들어집니다.":"맨 위 목장 이름을 눌러 목장을 고르면 리포트가 나옵니다."}</div></div>`;return{head:"",prod:m,breed:m}}
+  const {t,F,PF,sx}=D,i=F?.ind,pi=PF?.ind;
+  const dl=k=>i&&pi?fdl(k,i[k],pi[k]):"";const tn=k=>i&&pi?dTone(k,i[k],pi[k]):"muted";
+  const head=`<div class="ch"><div><b>${esc(D.f)}${ownTag(D.f)}</b><span>${t?`MILCO 검정 <b>${esc(t.testDate)}</b> · ${i.herd}두`:"MILCO 검정 없음"}${sx?` · smaXtec <b>${esc((sx.date||"").slice(5).replace("-","/"))}</b>`:""}</span></div></div>`;
+  const dgAll=F?diagnoses(F):[];
+  const dxCard=(list,title,empty)=>`<h2>${title}</h2><div class="card">${list.length?`<ol class="key3">${list.map(d=>`<li><b>${esc(d.p)}</b><span>${esc(d.e)}</span><em>→ ${esc(d.a)}</em></li>`).join("")}</ol>`:`<span class="muted">${empty}</span>`}</div>`;
+  const cowRow=(r,pill,extra)=>{const m=r.m;const info=m?[m.parity!=null?(m.parity===0?"미경산":m.parity+"산"):"",m.dim!=null?"비유 "+fmt(m.dim,0)+"일":"",m.milk!=null?"유량 "+fmt(m.milk,1)+"kg":"",m.scc!=null&&m.scc>200?`<b style="color:var(--bad)">체세포 ${fmt(m.scc,0)}</b>`:"",m.services?"수정 "+m.services+"회":"",m.open_days!=null&&m.status!=="임신"?"공태 "+m.open_days+"일":"",m.status?"MILCO "+m.status:""].filter(Boolean).join(" · "):`<span class="muted">${cowMeta(r)} · MILCO 검정에 없음</span>`;
+    return`<div class="cl-row"><span class="cl-no num">${esc(r.no||"?")}</span><span class="cl-main">${pill}</span><span class="cl-at num">${esc(r.at||"")}</span><span class="cl-meta">${info}${extra?" · "+extra:""}</span></div>`};
+  /* ----- 생산성 ----- */
+  let prod="";
+  if(i){prod+=`<div class="kgrid">
     ${kpiTile("평균 유량",fmt(i.milk_avg,1),"kg",dl("milk_avg"),tn("milk_avg"))}
     ${kpiTile("평균 비유일",fmt(i.dim_avg,0),"일",dl("dim_avg"),tn("dim_avg"),"170일↓")}
     ${kpiTile("체세포 200천↑",i.scc_ratio==null?"–":fmt(i.scc_ratio*100,0),"%",dl("scc_ratio"),tn("scc_ratio"),"15%↓")}
-    ${kpiTile("MUN 이탈",i.mun_out_ratio==null?"–":fmt(i.mun_out_ratio*100,0),"%",dl("mun_out_ratio"),tn("mun_out_ratio"),"30%↓")}
+    ${kpiTile("MUN 이탈",i.mun_out_ratio==null?"–":fmt(i.mun_out_ratio*100,0),"%",dl("mun_out_ratio"),tn("mun_out_ratio"),"30%↓")}</div>`;
+    const nt=F.notable;if(nt.primiparous_305_avg||nt.multiparous_305_avg)prod+=`<div class="muted" style="margin:-4px 0 6px">305일 유량(종합기술표) 초산 ${fmt(nt.primiparous_305_avg,0)}kg · 경산 ${fmt(nt.multiparous_305_avg,0)}kg${nt.primiparous_305_avg&&nt.multiparous_305_avg?` (초산/경산 ${fmt(nt.primiparous_305_avg/nt.multiparous_305_avg*100,0)}%, 목표 80%↑)`:""}</div>`;
+    prod+=dxCard(dgAll.filter(d=>!BREED_DX.test(d.p)).slice(0,4),"생산성 핵심","생산성 지표가 기준 안에 있습니다. 지금 관리를 유지하세요.")}
+  {const bd=behLatest(D.f,"");if(bd)prod+=`<h2>소 편안함: smaXtec 행동</h2><div class="card">${behHtml(bd,{head:false})}<div class="muted" style="margin-top:6px">${esc(behDay(bd))} 기준${bd.beh.src==="api"?" (자동 연동)":""}${bd.beh.group?" · "+esc(bd.beh.group):""} · 참고 기준: 누움 12h↑, 반추 450분↑·누워서 65%↑, 동시 누움 80%↑</div></div>`}
+  if(D.hp.length)prod+=`<h2>건강 확인할 소</h2><div class="cl"><div class="cl-h">건강 플러스 <span class="pill b">${D.hp.length}두</span><small>smaXtec ${esc((sx.date||"").slice(5).replace("-","/"))}</small></div>${D.hp.map(r=>cowRow(r,`<span class="pill ${condTone(r.cond)}">${esc(r.cond||"건강 알림")}</span>`)).join("")}</div>`;
+  /* ----- 번식 ----- */
+  let breed="";
+  if(i)breed+=`<div class="kgrid">
     ${kpiTile("평균 공태",fmt(i.days_open_avg,0),"일",dl("days_open_avg"),tn("days_open_avg"),"130일↓")}
-    ${kpiTile("예측 분만간격",fmt(i.ci_pred_avg,1),"개월",dl("ci_pred_avg"),tn("ci_pred_avg"),"13.5↓")}</div>`;
-    const dg=diagnoses(F).slice(0,3);
-    h+=`<h2>이번 검정 핵심 ${dg.length}가지</h2><div class="card">${dg.length?`<ol class="key3">${dg.map(d=>`<li><b>${esc(d.p)}</b><span>${esc(d.e)}</span><em>→ ${esc(d.a)}</em></li>`).join("")}</ol>`:`<span class="muted">기준을 벗어난 지표가 없습니다. 지금 관리를 유지하세요.</span>`}</div>`}
-  // 번식 비교
-  const st=F?.status||{},mPreg=st["임신"]??null,mOpen=F?(st["분만"]||0)+(st["수정"]||0):null;
-  const sPreg=sx?num(sx.fert?.preg):null,sOpen=sx?num(sx.fert?.open):null;
-  const row=(lab,a,b,note)=>`<tr><td>${lab}${note?`<br>${note}`:""}</td><td class="num">${a??"–"}</td><td class="num">${b??"–"}</td></tr>`;
-  const gap=(a,b)=>a!=null&&b!=null&&Math.abs(a-b)>=3?`<span class="pill w">차이 ${Math.abs(a-b)}두</span>`:a!=null&&b!=null?`<span class="pill g">일치</span>`:"";
-  h+=breedHtml(breedLatest(D.f));
-  if(F&&sx){h+=`<details class="card"><summary><b>MILCO · smaXtec 나란히 보기</b></summary><table class="t cmp" style="margin-top:10px"><thead><tr><th>항목</th><th>MILCO</th><th>smaXtec</th></tr></thead><tbody>
-    ${row("임신우",mPreg,sPreg,gap(mPreg,sPreg))}
-    ${row("공태우 (미임신)",mOpen,sOpen,gap(mOpen,sOpen))}
-    ${row("임신감정 대상",F?F.actions["2"].length:null,sx?num(sx.todo?.preg_check):null,"")}
-    ${row("분만 후 60일↑ 미수정",F?i.open60:null,null,"")}
-    ${row("수정 대상 (발정)",null,sx?(D.ins.length||num(sx.todo?.insem)):null,"")}
-    ${row("건강 플러스",null,sx?D.hp.length:null,"")}
-    </tbody></table>${(mPreg!=null&&sPreg!=null&&Math.abs(mPreg-sPreg)>=3)||(mOpen!=null&&sOpen!=null&&Math.abs(mOpen-sOpen)>=3)?`<div class="notice" style="margin-top:10px">MILCO와 smaXtec의 임신·공태 두수가 3두 이상 다릅니다. 임신감정 결과가 한쪽에만 입력됐는지 확인하세요. MILCO 검정일(${esc(t?.testDate||"")})과 smaXtec 날짜(${esc(sx?.date||"")}) 차이도 감안하세요.</div>`:""}</details>`}
-  {const bd=behLatest(D.f,"");if(bd)h+=`<h2>소 편안함: smaXtec 행동</h2><div class="card">${behHtml(bd,{head:false})}<div class="muted" style="margin-top:6px">${esc(behDay(bd))} 기준${bd.beh.src==="api"?" (자동 연동)":""}${bd.beh.group?" · "+esc(bd.beh.group):""} · 참고 기준: 누움 12h↑, 반추 450분↑·누워서 65%↑, 동시 누움 80%↑</div></div>`}
-  // 오늘 볼 소: smaXtec 목록 + MILCO 개체 정보
-  const cowRow=(r,pill,extra)=>{const m=r.m;const info=m?[m.parity!=null?(m.parity===0?"미경산":m.parity+"산"):"",m.dim!=null?"비유 "+fmt(m.dim,0)+"일":"",m.milk!=null?"유량 "+fmt(m.milk,1)+"kg":"",m.scc!=null&&m.scc>200?`<b style="color:var(--bad)">체세포 ${fmt(m.scc,0)}</b>`:"",m.services?"수정 "+m.services+"회":"",m.open_days!=null&&m.status!=="임신"?"공태 "+m.open_days+"일":"",m.status?"MILCO "+m.status:""].filter(Boolean).join(" · "):`<span class="muted">${cowMeta(r)} · MILCO 검정에 없음</span>`;
-    return`<div class="cl-row"><span class="cl-no num">${esc(r.no||"?")}</span><span class="cl-main">${pill}</span><span class="cl-at num">${esc(r.at||"")}</span><span class="cl-meta">${info}${extra?" · "+extra:""}</span></div>`};
-  if(D.hp.length||D.ins.length){h+=`<h2>오늘 확인할 소 (smaXtec + MILCO)</h2>`;
-    if(D.hp.length)h+=`<div class="cl"><div class="cl-h">건강 플러스 <span class="pill b">${D.hp.length}두</span><small>smaXtec ${esc((sx.date||"").slice(5).replace("-","/"))}</small></div>${D.hp.map(r=>cowRow(r,`<span class="pill ${condTone(r.cond)}">${esc(r.cond||"건강 알림")}</span>`)).join("")}</div>`;
-    if(D.ins.length)h+=`<div class="cl"><div class="cl-h">수정 대상 <span class="pill g">${D.ins.length}두</span><small>발정 감지</small></div>${D.ins.map(r=>cowRow(r,`<span class="pill g">발정 ${esc(r.at||"")}</span>`,r.m&&(r.m.services||0)>=3?`<b style="color:var(--warn)">반복수정 주의</b>`:"")).join("")}</div>`}
-  // MILCO 우선 조치
-  if(F){const hi=ACTION_CATS.filter(([k,pr])=>pr==="상"&&F.actions[k].length);
-    if(hi.length)h+=`<h2>MILCO 번식 우선 조치</h2><div class="card acts">${hi.map(([k,,lab,act])=>`<div class="act"><div class="act-h"><span class="pill b">상</span><b>${lab}</b><span class="muted">${F.actions[k].length}두</span></div><div class="muted">${act}</div><div class="chips">${F.actions[k].slice(0,30).map(id=>`<span class="chip">${esc(id)}</span>`).join("")}${F.actions[k].length>30?`<span class="muted">외 ${F.actions[k].length-30}두</span>`:""}</div></div>`).join("")}</div>`}
-  h+=`<div class="rec-act"><button class="btn primary" type="button" id="cCopy">카톡으로 보낼 보고서 복사</button></div>`;
-  return h}
+    ${kpiTile("예측 분만간격",fmt(i.ci_pred_avg,1),"개월",dl("ci_pred_avg"),tn("ci_pred_avg"),"13.5↓")}
+    ${kpiTile("평균 수정횟수",fmt(i.services_avg,1),"회",dl("services_avg"),tn("services_avg"),"2.5↓")}
+    ${kpiTile("평균 초종부일수",fmt(i.first_service_avg,0),"일",dl("first_service_avg"),tn("first_service_avg"),"70일↓")}</div>`;
+  breed+=breedHtml(breedLatest(D.f));
+  const st=F?.status||{},mPreg=st["임신"]??null,mOpen=F?(st["분만"]||0)+(st["수정"]||0):null,sPreg=sx?num(sx.fert?.preg):null,sOpen=sx?num(sx.fert?.open):null;
+  const row=(lab,a,b2,note)=>`<tr><td>${lab}${note?`<br>${note}`:""}</td><td class="num">${a??"–"}</td><td class="num">${b2??"–"}</td></tr>`;
+  const gap=(a,b2)=>a!=null&&b2!=null&&Math.abs(a-b2)>=3?`<span class="pill w">차이 ${Math.abs(a-b2)}두</span>`:a!=null&&b2!=null?`<span class="pill g">일치</span>`:"";
+  if(F&&sx)breed+=`<details class="card"><summary><b>MILCO · smaXtec 나란히 보기</b></summary><table class="t cmp" style="margin-top:10px"><thead><tr><th>항목</th><th>MILCO</th><th>smaXtec</th></tr></thead><tbody>
+    ${row("임신우",mPreg,sPreg,gap(mPreg,sPreg))}${row("공태우 (미임신)",mOpen,sOpen,gap(mOpen,sOpen))}${row("임신감정 대상",F.actions["2"].length,num(sx.todo?.preg_check),"")}${row("수정 대상 (발정)",null,D.ins.length||num(sx.todo?.insem),"")}
+    </tbody></table></details>`;
+  if(F)breed+=dxCard(dgAll.filter(d=>BREED_DX.test(d.p)).slice(0,4),"번식 핵심","번식 지표가 기준 안에 있습니다.");
+  if(D.ins.length)breed+=`<h2>수정 대상 (발정 감지)</h2><div class="cl"><div class="cl-h">수정 대상 <span class="pill g">${D.ins.length}두</span><small>smaXtec ${esc((sx.date||"").slice(5).replace("-","/"))}</small></div>${D.ins.map(r=>cowRow(r,`<span class="pill g">발정 ${esc(r.at||"")}</span>`,r.m&&(r.m.services||0)>=3?`<b style="color:var(--warn)">반복수정 주의</b>`:"")).join("")}</div>`;
+  if(F){const hi=ACTION_CATS.filter(([k])=>F.actions[k].length);
+    if(hi.length)breed+=`<h2>번식 조치 대상</h2><div class="card acts">${hi.map(([k,pr,lab,act])=>`<div class="act"><div class="act-h"><span class="pill ${pr==="상"?"b":pr==="중"?"w":"n"}">${pr}</span><b>${lab}</b><span class="muted">${F.actions[k].length}두</span></div><div class="muted">${act}</div><div class="chips">${F.actions[k].slice(0,30).map(id=>`<span class="chip">${esc(id)}</span>`).join("")}${F.actions[k].length>30?`<span class="muted">외 ${F.actions[k].length-30}두</span>`:""}</div></div>`).join("")}</div>`}
+  return{head,prod:prod||`<div class="card"><div class="muted">생산성 자료(검정·smaXtec)가 아직 없습니다.</div></div>`,breed:breed||`<div class="card"><div class="muted">번식 자료가 아직 없습니다.</div></div>`}}
 function consultText(farm){const D=consultData(farm);if(!D)return"";const {t,F,PF,sx}=D,i=F?.ind,pi=PF?.ind,L=[];
   L.push(`[컨설팅 보고서] ${D.f}${ownerOf(D.f)?" ("+ownerOf(D.f)+")":""}${t?` · MILCO ${t.testDate} (${i.herd}두)`:""}${sx?` · smaXtec ${sx.date}`:""}`);
   if(i){const d=k=>pi?` (${fdl(k,i[k],pi[k])})`:"";
@@ -995,25 +995,22 @@ function consultText(farm){const D=consultData(farm);if(!D)return"";const {t,F,P
   if(D.ins.length)L.push("",`■ 수정 대상 ${D.ins.length}두`,...D.ins.map(r=>`- ${r.no} 발정 ${r.at||""}${r.m?.services?` (수정 ${r.m.services}회)`:""}`));
   return L.join("\n")}
 
+let repTab=(()=>{try{return localStorage.getItem("repTab")||"prod"}catch(e){return"prod"}})();
 function renderReport(){
   const d=cur,t=total(d),p=prevOf(d,curId),pt=p?total(p.data):null;const V=$("#v-report");
   const answered=CATS.reduce((a,c)=>a+catScore(c,d).n,0),all=CATS.reduce((a,c)=>a+c.items.length,0);
   const iss=issuesOf(d);const cows=d.cows,b=cows.map(c=>num(c.bcs)).filter(x=>x!=null),lame=cows.filter(c=>+c.loco>=3).length,fl=cows.filter(cowFlagged);
   const delta=pt!=null&&t!=null?t-pt:null;const pc=perCow(d),a=monthAvg(mcur),[gl,gt]=sccGrade(a.scc);
-  V.innerHTML=`<div class="sec-h">컨설팅 보고서 <small>최신 검정 기준 · 자동 갱신</small></div><div class="rec-act" style="margin:-4px 0 10px"><button class="btn primary" type="button" id="mrOpen"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/></svg> 월별 성적 리포트 (PC·인쇄 3장)</button></div>${consultHtml(cur.farm)}
-  <div class="sec-h">현장 점검 결과 <small>${esc(d.date||"")}</small></div>
-  <div class="card"><div class="score"><span class="big num" style="color:var(--${toneVar(tone(t))})">${t??"–"}</span><div>
-   <b>종합 점수</b><div class="muted">${answered}/${all}개 항목 점검 · 양호 2점, 주의 1점, 불량 0점 환산</div>
+  const C=consultParts(cur.farm);const md=cur.farm.trim()?milkFor(cur.farm,selMonth):null;
+  const bact=md?.bact&&(md.bact.h1||md.bact.h2)?["h1","h2"].filter(k=>md.bact[k]).map(k=>{const[tt,l]=bactGrade(md.bact[k]);return`${k==="h1"?"상순":"하순"} ${esc(md.bact[k])}천 <span class="pill ${tt}">${l}</span>`}).join(" · "):"";
+  const fd=farmDocOf(cur.farm.trim())[1]||{},quota=num(String(fd.quota||"").replace(/,/g,""));
+  const milkCard=`<h2>납유 · 유성분 <small class="muted" style="font-size:14px;font-weight:600">${+selMonth.slice(5)}월</small></h2>
+  <div class="card"><div class="kv"><div><span>일 납유량</span><b class="num">${fmt(num(d.prod.milk),0)}<small style="font-size:13px"> kg</small></b>${quota?`<em class="muted">쿼터 ${fmt(quota,0)}ℓ</em>`:""}</div><div><span>두당 유량</span><b class="num">${fmt(pc)}<small style="font-size:13px"> kg</small></b></div>
+   <div><span>유지방 / 유단백</span><b class="num">${fmt(a.fat,2)} / ${fmt(a.prot,2)}</b></div><div><span>체세포</span><b class="num">${fmt(a.scc,0)}<small style="font-size:13px">천</small></b>${a.scc!=null?`<span class="pill ${gl}" style="align-self:flex-start">${gt}</span>`:""}</div></div>
+   ${bact?`<div class="muted" style="margin-top:8px">세균수: ${bact}</div>`:""}</div>`;
+  const insp=`<div class="card"><div class="score"><span class="big num" style="color:var(--${toneVar(tone(t))})">${t??"–"}</span><div>
+   <b>종합 점수 <small class="muted">${esc(d.date||"")}</small></b><div class="muted">${answered}/${all}개 항목 점검 · 양호 2점, 주의 1점, 불량 0점 환산</div>
    ${delta!=null?`<div style="font-size:13px;margin-top:2px">지난 점검(${esc(p.data.date)}) ${pt}점 대비 <b style="color:var(--${delta>=0?"good":"bad"})">${delta>=0?"+":""}${delta}</b></div>`:""}</div></div></div>
-  <h2>생산성</h2>
-  <div class="card"><div class="kv"><div><span>일 납유량</span><b class="num">${fmt(num(d.prod.milk),0)}<small style="font-size:13px"> kg</small></b></div><div><span>두당 유량</span><b class="num">${fmt(pc)}<small style="font-size:13px"> kg</small></b></div>
-   <div><span>${+selMonth.slice(5)}월 유지방 / 유단백</span><b class="num">${fmt(a.fat,2)} / ${fmt(a.prot,2)}</b></div><div><span>${+selMonth.slice(5)}월 체세포</span><b class="num">${fmt(a.scc,0)}<small style="font-size:13px">천</small></b>${a.scc!=null?`<span class="pill ${gl}" style="align-self:flex-start">${gt}</span>`:""}</div></div></div>
-  ${(()=>{const mt=curTest().t;if(!mt)return"";const F=factsOf(mt),i=F.ind,dg=diagnoses(F).slice(0,4),hi=ACTION_CATS.filter(([k,pr])=>pr==="상"&&F.actions[k].length);
-    return`<h2>MILCO 검정 (${esc(mt.testDate)} · ${i.herd}두)</h2><div class="card stack"><div class="kv"><div><span>평균 유량</span><b class="num">${fmt(i.milk_avg)}<small style="font-size:13px"> kg</small></b></div><div><span>체세포 200천↑</span><b class="num">${i.scc_ratio==null?"–":fmt(i.scc_ratio*100,0)+"%"}</b></div><div><span>평균 공태</span><b class="num">${fmt(i.days_open_avg,0)}<small style="font-size:13px">일</small></b></div><div><span>예측 분만간격</span><b class="num">${fmt(i.ci_pred_avg,1)}<small style="font-size:13px">개월</small></b></div></div>
-     ${dg.length?`<ul class="diag">${dg.map(d=>`<li class="${d.w>=8?"hi":""}"><b>${esc(d.p)}</b><span>${esc(d.e)}</span></li>`).join("")}</ul>`:""}
-     ${hi.length?`<div class="muted">우선 조치: ${hi.map(([k,,lab])=>`${lab} ${F.actions[k].length}두`).join(" · ")}</div>`:""}</div>`})()}
-  ${(()=>{const s=sxLatest(d.farm||"",d.date||"");if(!s)return"";const v=x=>esc(x===""||x==null?"–":x);
-    return`<h2>smaXtec 현황 (${esc(s.date)})</h2><div class="card"><div class="kv"><div><span>착유 / 건유 / 육성</span><b class="num">${v(s.herd.milking)} / ${v(s.herd.dry)} / ${v(s.herd.heifer)}</b></div><div><span>공태 / 임신</span><b class="num">${v(s.fert.open)} / ${v(s.fert.preg)}</b></div><div><span>발정주기 이상 · 장기공태</span><b class="num">${v(s.fert.cycle)} · ${v(s.fert.long_open)}</b></div><div><span>체온 상승 · 반추 감소</span><b class="num">${v(s.health.temp_hi)} · ${v(s.health.rum_lo)}</b></div></div>${(s.hp||[]).length||(s.ins||[]).length?`<div class="stack" style="margin-top:12px">${sxCowTables(s)}</div>`:""}</div>`})()}
   <h2>분야별 점수</h2>
   <div class="card bars">${CATS.map(c=>{const s=catScore(c,d),ps=p?catScore(c,p.data).score:null,tn=tone(s.score);
     return`<div class="bar"><span>${c.name}</span><div class="track"><div class="fill" style="width:${s.score??0}%;background:var(--${toneVar(tn)})"></div></div><span class="v num">${s.score??"–"}${ps!=null&&s.score!=null?` <small style="color:var(--muted)">${s.score-ps>=0?"+":""}${s.score-ps}</small>`:""}</span></div>`}).join("")}</div>
@@ -1022,11 +1019,20 @@ function renderReport(){
   <h2>개체관찰 요약</h2>
   <div class="card"><div class="kv"><div><span>관찰 두수</span><b class="num">${cows.length}</b></div><div><span>평균 BCS</span><b class="num">${b.length?(b.reduce((a,x)=>a+x,0)/b.length).toFixed(2):"–"}</b></div><div><span>파행 (보행 3+)</span><b class="num">${lame}${cows.length?` <small style="font-size:13px;color:var(--muted)">${Math.round(lame/cows.length*100)}%</small>`:""}</b></div><div><span>주의 개체</span><b class="num">${fl.length}</b></div></div>
    ${fl.length?`<ul class="issues" style="margin-top:12px">${fl.map(c=>`<li><span class="pill w">${esc(c.id||"번호없음")}</span><span>${esc(cowReasons(c).join(", "))}${c.memo?` · ${esc(c.memo)}`:""}</span></li>`).join("")}</ul>`:""}</div>
-  <h2>카톡·문자로 보내기</h2>
-  <div class="card stack"><pre class="out" id="repText"></pre><button class="btn primary" id="copyRep" type="button">리포트 글 복사</button></div>`;
+  <h2>점검 결과 카톡·문자로 보내기</h2>
+  <div class="card stack"><pre class="out" id="repText"></pre><button class="btn primary" id="copyRep" type="button">점검 결과 글 복사</button></div>`;
+  const TABS=[["prod","생산성"],["breed","번식"],["insp","현장 점검"]];if(!TABS.some(x=>x[0]===repTab))repTab="prod";
+  V.innerHTML=`<div class="sec-h">리포트 <small>최신 검정·smaXtec 기준 · 자동 갱신</small></div>${C.head}
+  <div class="rec-act" style="margin:0 0 4px"><button class="btn" type="button" id="mrOpen"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/></svg> 월별 성적 리포트 (인쇄)</button><button class="btn" type="button" id="cCopy">카톡 보고서 복사</button></div>
+  <div class="seg2 rep-seg" id="repSeg">${TABS.map(([k,l])=>`<button type="button" data-rt="${k}" class="${k===repTab?"on":""}">${l}</button>`).join("")}</div>
+  <div class="rep-pane" data-pane="prod"${repTab!=="prod"?" hidden":""}>${C.prod}${milkCard}</div>
+  <div class="rep-pane" data-pane="breed"${repTab!=="breed"?" hidden":""}>${C.breed}</div>
+  <div class="rep-pane" data-pane="insp"${repTab!=="insp"?" hidden":""}>${insp}</div>`;
   $("#repText").textContent=reportText(d,curId);
+  $("#repSeg").onclick=e=>{const bt=e.target.closest("[data-rt]");if(!bt)return;repTab=bt.dataset.rt;try{localStorage.setItem("repTab",repTab)}catch(_){}
+    V.querySelectorAll("[data-rt]").forEach(x=>x.classList.toggle("on",x===bt));V.querySelectorAll(".rep-pane").forEach(x=>x.hidden=x.dataset.pane!==repTab)};
   $("#mrOpen").onclick=()=>openMonthlyReport(cur.farm,selTest[(cur.farm||"").trim()]);
-  if($("#cCopy"))$("#cCopy").onclick=()=>copyText(consultText(cur.farm),"보고서를 복사했습니다. 카톡에 붙여넣으세요");
+  $("#cCopy").onclick=()=>{const txt=consultText(cur.farm);if(!txt){toast("보낼 검정·smaXtec 자료가 없습니다");return}copyText(txt,"보고서를 복사했습니다. 카톡에 붙여넣으세요")};
   $("#copyRep").onclick=()=>{const txt=reportText(d,curId);navigator.clipboard.writeText(txt).then(()=>toast("복사했습니다. 카톡에 붙여넣으세요"),()=>{const r=document.createRange();r.selectNodeContents($("#repText"));const s=getSelection();s.removeAllRanges();s.addRange(r);toast("글을 선택했습니다. 길게 눌러 복사하세요")})};
 }
 
