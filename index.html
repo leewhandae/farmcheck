@@ -177,7 +177,7 @@ pre.out{white-space:pre-wrap;word-break:break-word;background:var(--sunk);border
 
 nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--surface);border-top:1px solid var(--line);
   padding-bottom:env(safe-area-inset-bottom,0px);padding-left:max(4px,env(safe-area-inset-left,0px));padding-right:max(4px,env(safe-area-inset-right,0px))}
-.tabs-in{max-width:760px;margin:0 auto;display:grid;grid-template-columns:repeat(6,1fr)}
+.tabs-in{max-width:760px;margin:0 auto;display:grid;grid-template-columns:repeat(5,1fr)}
 .tabs button{border:0;background:none;padding:10px 2px 12px;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:12px;font-weight:600;color:var(--muted);cursor:pointer;min-width:0}
 .tabs button svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .tabs button.on{color:var(--accent)}
@@ -665,11 +665,11 @@ input.in-b{background:var(--bad-soft)!important;color:var(--bad)!important;font-
 </main></div>
 
 <nav class="tabs" aria-label="화면 이동"><div class="tabs-in">
-  <button type="button" data-tab="check" class="on"><svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8l1.5 1.5L13 7M9 13h6M9 17h6"/></svg>점검</button>
-  <button type="button" data-tab="prod"><svg viewBox="0 0 24 24"><path d="M9 3h6M10 3v4l-3 4v8a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2v-8l-3-4V3"/><path d="M7 14h10"/></svg>산유</button>
-  <button type="button" data-tab="milco"><svg viewBox="0 0 24 24"><path d="M6 3h9l3 3v15H6z"/><path d="M9 17v-3M12 17v-6M15 17v-4"/></svg>검정</button>
-  <button type="button" data-tab="report"><svg viewBox="0 0 24 24"><path d="M4 20h16M7 16v-5M12 16V7M17 16v-8"/></svg>진단</button>
-  <button type="button" data-tab="records"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>이력</button>
+  <button type="button" data-tab="check" class="on"><svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8l1.5 1.5L13 7M9 13h6M9 17h6"/></svg>사양점검</button>
+  <button type="button" data-tab="prod"><svg viewBox="0 0 24 24"><path d="M9 3h6M10 3v4l-3 4v8a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2v-8l-3-4V3"/><path d="M7 14h10"/></svg>산유성적</button>
+  <button type="button" data-tab="milco"><svg viewBox="0 0 24 24"><path d="M6 3h9l3 3v15H6z"/><path d="M9 17v-3M12 17v-6M15 17v-4"/></svg>검정성적</button>
+  <button type="button" data-tab="report"><svg viewBox="0 0 24 24"><path d="M4 20h16M7 16v-5M12 16V7M17 16v-8"/></svg>종합진단</button>
+  <button type="button" data-tab="records"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>이력관리</button>
 </div></nav>
 <div class="toast" id="toast" hidden></div>
 <div class="ov" id="ov" hidden><div class="ov-in" id="ovIn" role="dialog" aria-modal="true"></div></div>
@@ -970,7 +970,7 @@ function reportText(data,id){
   return L.join("\n");
 }
 /* ---------- 새 버전 알림: 고칠 때마다 APP_VER를 올리면, 열려 있는 앱에 '새로고침' 안내가 뜹니다 ---------- */
-const APP_VER="2026-12-01.7";
+const APP_VER="2026-12-01.8";
 async function checkVersion(){try{const t=await fetch(location.pathname+"?vc="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=t.match(/const APP_VER="([^"]+)"/);if(m&&m[1]!==APP_VER)$("#verBanner").hidden=false}catch(e){}}
 /* 휴대폰에서 앱을 오래 뒤에 두면 서버 연결이 끊긴 채 화면이 예전 자료에 머무를 수 있어, 돌아올 때 다시 연결합니다 */
 let hidAt=0;
