@@ -534,6 +534,9 @@ input.in-b{background:var(--bad-soft)!important;color:var(--bad)!important;font-
 .lg-row{display:flex;align-items:center;gap:8px;padding:7px 2px;border-bottom:1px solid var(--line);flex-wrap:wrap}
 .lg-row:last-child{border-bottom:0}.lg-row b{font-size:14.5px}.lg-row .gw{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lg-row .at{margin-left:auto;color:var(--muted);font-size:13px}
 .rep-seg{position:sticky;top:58px;z-index:5;margin:6px 0 2px}.rep-pane{display:flex;flex-direction:column;gap:12px}.rep-pane[hidden]{display:none}
+.ck-seg{position:sticky;top:58px;z-index:5;margin:2px 0}.ck-pane{display:flex;flex-direction:column;gap:10px}.ck-pane[hidden]{display:none}
+.cnt{display:inline-flex;min-width:19px;height:19px;padding:0 5px;align-items:center;justify-content:center;border-radius:10px;background:var(--accent);color:#fff;font-size:12px;font-weight:800;vertical-align:middle}
+.cnt.warn{background:var(--warn)}.seg2 button.on .cnt{background:var(--fg);color:var(--surface)}.seg2 button.on .cnt.warn{background:var(--warn);color:#fff}
 .brand-mark{width:32px;height:32px;border-radius:var(--r-sm);flex:0 0 auto}
 .hdr-farm{display:flex;align-items:center;gap:4px;min-width:0;max-width:100%;margin:-4px 0 -4px -6px;padding:4px 6px;border:0;border-radius:var(--r-sm);background:none;color:inherit;font:inherit;cursor:pointer;text-align:left}
 .hdr-farm strong{min-width:0}
@@ -559,7 +562,7 @@ input.in-b{background:var(--bad-soft)!important;color:var(--bad)!important;font-
   <div class="notice notice-soft" id="updBanner" hidden></div>
   <div class="notice" id="dbNotice" hidden>체험 모드입니다. 입력한 내용은 이 기기 브라우저에만 저장되고 다른 사람과 공유되지 않습니다.</div>
 
-  <!-- 점검표 -->
+  <!-- 현장점검: 점검 항목 + 개체관찰 -->
   <section class="view" id="v-check">
     <div class="card">
       <div class="grid">
@@ -577,18 +580,22 @@ input.in-b{background:var(--bad-soft)!important;color:var(--bad)!important;font-
         <label class="f">송아지<input id="h_calf" inputmode="numeric" class="num"></label>
       </div>
     </div>
-    <div class="card stack" id="sxCard"></div>
-    <div id="cats" style="display:flex;flex-direction:column;gap:10px"></div>
-    <label class="f">종합 메모<textarea id="notes" placeholder="목장주 상담 내용, 다음 방문 때 확인할 것"></textarea></label>
-  </section>
-
-  <!-- 개체관찰 -->
-  <section class="view" id="v-cows" hidden>
-    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-      <div style="flex:1;min-width:0"><b>개체관찰</b><div class="muted">BCS 1–5 · 보행점수 1–5 · 위생점수 1–4 · 반추위 충만도 1–5</div></div>
-      <button class="btn primary" id="addCow" type="button">+ 개체 추가</button>
+    <div class="seg2 ck-seg" id="ckSeg">
+      <button type="button" data-ck="insp" class="on">점검 항목 <span class="cnt" id="inspCnt" hidden></span></button>
+      <button type="button" data-ck="cows">개체관찰 <span class="cnt" id="cowCnt" hidden></span></button>
     </div>
-    <div id="cowList" style="display:flex;flex-direction:column;gap:10px"></div>
+    <div class="ck-pane" data-ckp="insp">
+      <div class="card stack" id="sxCard"></div>
+      <div id="cats" style="display:flex;flex-direction:column;gap:10px"></div>
+      <label class="f">종합 메모<textarea id="notes" placeholder="목장주 상담 내용, 다음 방문 때 확인할 것"></textarea></label>
+    </div>
+    <div class="ck-pane" data-ckp="cows" hidden>
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+        <div style="flex:1;min-width:0"><b>개체관찰</b><div class="muted">BCS 1–5 · 보행점수 1–5 · 위생점수 1–4 · 반추위 충만도 1–5</div></div>
+        <button class="btn primary" id="addCow" type="button">+ 개체 추가</button>
+      </div>
+      <div id="cowList" style="display:flex;flex-direction:column;gap:10px"></div>
+    </div>
   </section>
 
   <!-- 생산성 -->
@@ -658,8 +665,7 @@ input.in-b{background:var(--bad-soft)!important;color:var(--bad)!important;font-
 </main></div>
 
 <nav class="tabs" aria-label="화면 이동"><div class="tabs-in">
-  <button type="button" data-tab="check" class="on"><svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8l1.5 1.5L13 7M9 13h6M9 17h6"/></svg>점검표</button>
-  <button type="button" data-tab="cows"><svg viewBox="0 0 24 24"><path d="M5 7c-1.5 0-2 1.5-2 2.5S4 11 5 11M19 7c1.5 0 2 1.5 2 2.5S20 11 19 11"/><path d="M6 6h12v7a6 6 0 0 1-12 0z"/><circle cx="10" cy="15" r=".6"/><circle cx="14" cy="15" r=".6"/></svg>개체관찰</button>
+  <button type="button" data-tab="check" class="on"><svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8l1.5 1.5L13 7M9 13h6M9 17h6"/></svg>현장점검</button>
   <button type="button" data-tab="prod"><svg viewBox="0 0 24 24"><path d="M9 3h6M10 3v4l-3 4v8a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2v-8l-3-4V3"/><path d="M7 14h10"/></svg>생산성</button>
   <button type="button" data-tab="milco"><svg viewBox="0 0 24 24"><path d="M6 3h9l3 3v15H6z"/><path d="M9 17v-3M12 17v-6M15 17v-4"/></svg>검정</button>
   <button type="button" data-tab="report"><svg viewBox="0 0 24 24"><path d="M4 20h16M7 16v-5M12 16V7M17 16v-8"/></svg>리포트</button>
@@ -780,6 +786,7 @@ function paintItem(id){
   el.querySelectorAll(".seg button").forEach(b=>b.classList.toggle("on",b.dataset.k===v.s));
   const m=el.querySelector(".memo");m.value=v.memo||"";m.hidden=!(v.s==="w"||v.s==="b"||v.memo);
   document.querySelector(`[data-m="${id}"]`).className=v.s||"";
+  updateCkBadges();
 }
 function paintThi(){const v=thiCalc(cur.thi?.t,cur.thi?.rh);const[l,t]=thiLevel(v);$("#thiV").textContent=v??"–";const p=$("#thiL");p.className="pill "+l;p.textContent=t}
 function paintHeader(){$("#hdrFarm").textContent=(cur.farm.trim()||"새 점검")+(cur.date?" · "+cur.date.slice(5).replace("-","/"):"")}
@@ -894,7 +901,11 @@ function renderHistory(){
 
 /* ---------- cows ---------- */
 function opt(list,val){return list.map(v=>`<option value="${v}"${String(val)===v?" selected":""}>${v||"–"}</option>`).join("")}
+function updateCkBadges(){const cc=$("#cowCnt"),ic=$("#inspCnt");if(!cc||!ic)return;
+  const n=cur.cows.length;cc.textContent=n;cc.hidden=!n;
+  const iss=issuesOf(cur).length;ic.textContent=iss;ic.hidden=!iss;ic.className="cnt"+(iss?" warn":"")}
 function renderCows(){
+  updateCkBadges();
   const L=$("#cowList");
   if(!cur.cows.length){L.innerHTML=`<div class="empty">관찰한 개체가 아직 없습니다.<br>눈에 띄는 소의 관리번호와 점수를 <b>+ 개체 추가</b>로 남기세요.</div>`;return}
   const nf=cur.cows.filter(cowFlagged).length;
@@ -959,7 +970,7 @@ function reportText(data,id){
   return L.join("\n");
 }
 /* ---------- 새 버전 알림: 고칠 때마다 APP_VER를 올리면, 열려 있는 앱에 '새로고침' 안내가 뜹니다 ---------- */
-const APP_VER="2026-12-01.4";
+const APP_VER="2026-12-01.5";
 async function checkVersion(){try{const t=await fetch(location.pathname+"?vc="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=t.match(/const APP_VER="([^"]+)"/);if(m&&m[1]!==APP_VER)$("#verBanner").hidden=false}catch(e){}}
 /* 휴대폰에서 앱을 오래 뒤에 두면 서버 연결이 끊긴 채 화면이 예전 자료에 머무를 수 있어, 돌아올 때 다시 연결합니다 */
 let hidAt=0;
@@ -1322,9 +1333,16 @@ $("#newBtn").addEventListener("click",async()=>{await flushAll();cur=blank();cur
 
 /* ---------- tabs & toast ---------- */
 function tab(n){document.querySelectorAll(".tabs button").forEach(b=>b.classList.toggle("on",b.dataset.tab===n));
-  ["check","cows","prod","milco","report","records"].forEach(k=>$("#v-"+k).hidden=k!==n);
+  ["check","prod","milco","report","records"].forEach(k=>$("#v-"+k).hidden=k!==n);
   if(n==="prod"){paintProd();paintMilkCalc();renderHistory()}if(n==="milco"){renderPreview();renderMilco()}if(n==="report")renderReport();if(n==="records")renderRecords();scrollTo(0,0)}
 document.querySelectorAll(".tabs button").forEach(b=>b.addEventListener("click",()=>tab(b.dataset.tab)));
+/* 현장점검 안에서 점검 항목 ↔ 개체관찰 전환 */
+let ckPane=(()=>{try{return localStorage.getItem("ckPane")||"insp"}catch(e){return"insp"}})();
+function setCkPane(p){ckPane=p;try{localStorage.setItem("ckPane",p)}catch(e){}
+  document.querySelectorAll("#ckSeg button").forEach(b=>b.classList.toggle("on",b.dataset.ck===p));
+  document.querySelectorAll(".ck-pane").forEach(x=>x.hidden=x.dataset.ckp!==p);scrollTo(0,0)}
+$("#ckSeg").addEventListener("click",e=>{const b=e.target.closest("[data-ck]");if(b)setCkPane(b.dataset.ck)});
+setCkPane(ckPane);
 let tt;function toast(m){const t=$("#toast");t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,2400)}
 let farmDocs={};
 /* ---------- 목장 고르기: 목록에서 눌러 고르기 + 최근 목장 한 번에 ---------- */
@@ -1760,7 +1778,7 @@ function openCow(id){const f=cur.farm.trim(),ts=farmTests(f),hist=ts.map(t=>({t,
   openOv(h)}
 $("#ov").addEventListener("click",e=>{if(e.target.id==="ov"||e.target.closest("[data-ovclose]")){closeOv();return}
   const ob=e.target.closest("[data-obs]");if(ob){const id=ob.dataset.obs,b=parseFloat(ob.dataset.bcs);if(cur.cows.some(c=>c.id===id)){toast(id+"번은 이미 개체관찰에 있습니다");return}
-    const bo=isNaN(b)?"":(BCS.find(o=>o&&Math.abs(parseFloat(o)-b)<.01)||"");cur.cows.unshift({k:uid(),id,bcs:bo,loco:"",hyg:"",rumen:"",flags:[],memo:""});renderCows();changed();closeOv();tab("cows");toast(id+"번을 개체관찰에 넣었습니다");return}
+    const bo=isNaN(b)?"":(BCS.find(o=>o&&Math.abs(parseFloat(o)-b)<.01)||"");cur.cows.unshift({k:uid(),id,bcs:bo,loco:"",hyg:"",rumen:"",flags:[],memo:""});renderCows();changed();closeOv();tab("check");setCkPane("cows");toast(id+"번을 개체관찰에 넣었습니다");return}
   const pc=e.target.closest("[data-phcow]");if(pc){$("#ph_cow").value=pc.dataset.phcow;closeOv();$("#photoCard").scrollIntoView({block:"start"});return}
   photoClick(e)});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("#ov").hidden)closeOv()});
