@@ -1,0 +1,56 @@
+name: DairyCloud 개체추가 업로드 (DCIC 검정자료)
+
+# ① DCIC 검정자료 → DairyCloud '개체추가' 엑셀 업로드.
+#   고정(★) 목장 전체, 기준월 포함 최근 N개월 백필, 완료월은 서버/이력이 skip.
+#   자격증명은 capi-milco와 동일 시크릿 재사용(CAPI_ID/CAPI_PW 또는 FIREBASE_SERVICE_ACCOUNT→capicred).
+#
+# 안전장치: 지금은 수동(workflow_dispatch)만, 기본 dry-run(실제 업로드 안 함).
+#   무인 정기는 1목장 end-to-end 검증(등록 개체수 확인) + 사용자 승인 후 아래 schedule 주석을 해제해 활성화.
+#   (회사 시스템 쓰기이므로 검증 전 자동 실행 금지)
+
+on:
+  workflow_dispatch:
+    inputs:
+      months:
+        description: "기준월 포함 최근 N개월 백필"
+        default: "4"
+      only:
+        description: "특정 목장명만(쉼표구분). 비우면 고정 전체"
+        default: ""
+      dry_run:
+        description: "실제 업로드 안 하고 대상만 출력(검증용)"
+        type: boolean
+        default: true
+  # ↓ 무인 정기: 검증·승인 후 주석 해제(매일 06:40 KST = 전날 21:40 UTC). 멱등(완료월 skip).
+  # schedule:
+  #   - cron: "40 21 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dairycloud-upload
+  cancel-in-progress: false
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 준비
+        run: pip install --quiet requests==2.32.3 beautifulsoup4==4.12.3 firebase-admin==6.5.0
+      - name: DCIC → DairyCloud 업로드
+        run: >
+          python sync/dairycloud_upload.py
+          --months "${{ github.event.inputs.months || '4' }}"
+          --only "${{ github.event.inputs.only }}"
+          --quiet
+          ${{ (github.event_name == 'workflow_dispatch' && github.event.inputs.dry_run != 'false') && '--dry-run' || '' }}
+        env:
+          CAPI_ID: ${{ secrets.CAPI_ID }}
+          CAPI_PW: ${{ secrets.CAPI_PW }}
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
