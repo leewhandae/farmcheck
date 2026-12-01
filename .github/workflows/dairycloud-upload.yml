@@ -21,9 +21,9 @@ on:
         description: "실제 업로드 안 하고 대상만 출력(검증용)"
         type: boolean
         default: true
-  # ↓ 무인 정기: 검증·승인 후 주석 해제(매일 06:40 KST = 전날 21:40 UTC). 멱등(완료월 skip).
-  # schedule:
-  #   - cron: "40 21 * * *"
+  # 무인 정기: 매일 06:40 KST(= 전날 21:40 UTC). 멱등(완료월 skip). 사용자 승인 2026-12-02 가동.
+  schedule:
+    - cron: "40 21 * * *"
 
 permissions:
   contents: read
