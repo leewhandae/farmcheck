@@ -223,27 +223,30 @@ def dcic_download(requests_mod, code8, mon):
 
 
 def get_credentials(args):
+    """(uid, pw, db) 반환. db = Firestore 클라이언트(서비스계정 있을 때) 또는 None(상태기록용)."""
     uid = os.environ.get("CAPI_ID", "").strip()
     pw = os.environ.get("CAPI_PW", "")
     sa = os.environ.get("FIREBASE_SERVICE_ACCOUNT", "").strip()
     if args.sa_file and not sa:
         with open(args.sa_file, "r", encoding="utf-8") as f:
             sa = f.read()
-    if (not uid or not pw) and sa:
+    db = None
+    if sa:
         try:
             import firebase_admin
             from firebase_admin import credentials, firestore
             if not firebase_admin._apps:
                 firebase_admin.initialize_app(credentials.Certificate(json.loads(sa)))
             db = firestore.client()
-            c = db.collection("capicred").document("intranet").get()
-            if c.exists:
-                d = c.to_dict() or {}
-                uid = (d.get("user") or uid).strip()
-                pw = d.get("password") or pw
+            if not uid or not pw:  # 비번 미설정이면 capicred에서(저장 안 함, 런타임만)
+                c = db.collection("capicred").document("intranet").get()
+                if c.exists:
+                    d = c.to_dict() or {}
+                    uid = (d.get("user") or uid).strip()
+                    pw = d.get("password") or pw
         except Exception as e:
-            log(f"Firestore 자격증명 읽기 실패: {e}")
-    return uid, pw
+            log(f"Firestore 연결 실패: {e}")
+    return uid, pw, db
 
 
 def main():
@@ -264,7 +267,7 @@ def main():
     import requests
     from bs4 import BeautifulSoup
 
-    uid, pw = get_credentials(args)
+    uid, pw, db = get_credentials(args)
     if not uid or not pw:
         log("자격증명 없음(env CAPI_ID/CAPI_PW 또는 --sa-file). 비밀번호는 저장하지 않음.")
         return 2
@@ -324,6 +327,25 @@ def main():
         except Exception as e:
             report["error"].append(f"{f['name']}: {str(e)[:80]}")
         time.sleep(0.5)
+
+    # 상태기록: Firestore(capimeta/dairycloud_upload) — 앱/오너가 Actions 로그 없이 결과 확인
+    if db is not None:
+        try:
+            db.collection("capimeta").document("dairycloud_upload").set({
+                "at": int(time.time() * 1000),
+                "months": months,
+                "uploaded": report["upload"],
+                "errors": report["error"],
+                "nodata": report["nodata"],
+                "no_code": report["no_code"],
+                "skip_count": len(report["skip"]),
+                "farms": len(farms),
+                "dry": bool(args.dry_run),
+                "ok": not report["error"],
+            })
+            log("Firestore 상태기록 완료(capimeta/dairycloud_upload)")
+        except Exception as e:
+            log(f"Firestore 상태기록 실패: {e}")
 
     if args.quiet:  # 공개 CI 로그에 농가명 노출 금지 → 건수만 (capi_milco 정책과 동일)
         log(json.dumps({k: (len(v) if isinstance(v, list) else v)
