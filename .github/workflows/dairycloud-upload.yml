@@ -21,9 +21,11 @@ on:
         description: "실제 업로드 안 하고 대상만 출력(검증용)"
         type: boolean
         default: true
-  # 무인 정기: 매일 06:40 KST(= 전날 21:40 UTC). 멱등(완료월 skip). 사용자 승인 2026-12-02 가동.
-  schedule:
-    - cron: "40 21 * * *"
+  # 무인 정기 cron: 2026-12-05 비활성화(수동 2026-12-02 run #1이 80/80 오류 → 업로더 버그).
+  #   원인: 업로드 모달 데이터(hide_excelupload_common/이력)가 정적 GET에 없고 동적 로드됨 추정.
+  #   버그 수정·검증 후 아래 두 줄 주석 해제해 재가동.
+  # schedule:
+  #   - cron: "40 21 * * *"
 
 permissions:
   contents: read
