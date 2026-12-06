@@ -637,7 +637,7 @@ input.in-b{background:var(--bad-soft)!important;color:var(--bad)!important;font-
     </div>
     <div id="milcoBody" class="stack"></div>
     <div class="card stack" id="photoCard">
-      <div><h3>번식·개체 사진</h3><div class="muted">발정 징후, 자궁 분비물, 분만·후산, 초음파 화면, BCS 등 현장 사진을 목장별로 모읍니다. 관리번호를 넣으면 개체 기록과 연결됩니다.</div></div>
+      <div><h3>번식·개체 사진</h3><div class="muted">발정 징후, 자궁 분비물, 분만·후산, 초음파 화면, BCS, <b>번식 진료(수의사)</b> 등 현장 사진을 목장별로 모읍니다. 분류에서 「번식 진료(수의사)」를 고르면 수의사 번식 진료·검진 사진을 따로 정리할 수 있습니다. 관리번호를 넣으면 개체 기록과 연결됩니다.</div></div>
       <div class="grid">
         <label class="f">분류<select id="ph_tag"></select></label>
         <label class="f">관리번호 (선택)<input id="ph_cow" list="cowIds" inputmode="numeric" autocomplete="off"></label>
@@ -1560,7 +1560,7 @@ function diagnoses(F){const i=F.ind,a=F.actions,nt=F.notable,L=F.lists,out=[],P=
 
 /* ---------- MILCO state & rendering ---------- */
 let milcoDocs={},photoDocs={},selTest={},pendingMilco=null,assets=null,sample=null,sampleImg=false,mcolM=null,pcol=null,phFilter="전체",aiRunning=false,phRunning=0;
-const PH_TAGS=["발정 징후","자궁 분비물","분만·후산","초음파·임신감정","BCS·체형","유방·유두","발굽·보행","송아지","기타"];
+const PH_TAGS=["발정 징후","자궁 분비물","분만·후산","초음파·임신감정","번식 진료(수의사)","BCS·체형","유방·유두","발굽·보행","송아지","기타"];
 $("#ph_tag").innerHTML=PH_TAGS.map(t=>`<option>${t}</option>`).join("");
 function farmTests(f){f=(f||"").trim();return Object.entries(milcoDocs).filter(([,d])=>d.farm===f).map(([id,d])=>({id,...d})).sort((a,b)=>(b.testDate||"").localeCompare(a.testDate||""))}
 function curTest(farm){const f=(farm??cur.farm).trim(),ts=farmTests(f);if(!ts.length)return{ts};const t=ts.find(x=>x.id===selTest[f])||ts[0];return{ts,t,prev:ts[ts.indexOf(t)+1]||null}}
