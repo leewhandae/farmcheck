@@ -209,6 +209,13 @@ nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--surfa
 .ph img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block;background:var(--sunk);cursor:zoom-in}
 .ph-b{padding:8px;display:flex;flex-direction:column;gap:5px;font-size:13px;min-width:0}
 .ph-b details summary{cursor:pointer;color:var(--accent);font-weight:600}
+.ph-up-box{background:var(--sunk);border:1px solid var(--line);border-radius:var(--r-sm);padding:12px;display:flex;flex-direction:column;gap:9px}
+.ph-step{font-size:12px;font-weight:800;color:var(--muted);letter-spacing:.2px}
+.ph-tagchips{gap:7px}
+.ph-tagchips .chip{font-size:14px;padding:7px 13px}
+.ph-meta{grid-template-columns:1fr 1fr;gap:9px}
+.ph-up{align-self:stretch;width:100%;justify-content:center;min-height:52px;font-size:16px;margin-top:2px}
+.ph-hint{font-size:13px}
 .ai-t{white-space:pre-wrap;font-size:13px;margin-top:4px}
 .ov{position:fixed;inset:0;background:rgba(10,16,13,.55);z-index:20;display:flex;align-items:flex-end;justify-content:center;padding-top:calc(24px + env(safe-area-inset-top,0px))}
 .ov-in{background:var(--bg);width:100%;max-width:760px;max-height:100%;overflow:auto;border-radius:14px 14px 0 0;padding:14px max(16px,env(safe-area-inset-right,0px)) calc(20px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:12px}
@@ -637,15 +644,20 @@ input.in-b{background:var(--bad-soft)!important;color:var(--bad)!important;font-
     </div>
     <div id="milcoBody" class="stack"></div>
     <div class="card stack" id="photoCard">
-      <div><h3>번식·개체 사진</h3><div class="muted">발정 징후, 자궁 분비물, 분만·후산, 초음파 화면, BCS, <b>번식 진료(수의사)</b> 등 현장 사진을 목장별로 모읍니다. 분류에서 「번식 진료(수의사)」를 고르면 수의사 번식 진료·검진 사진을 따로 정리할 수 있습니다. 관리번호를 넣으면 개체 기록과 연결됩니다.</div></div>
-      <div class="grid">
-        <label class="f">분류<select id="ph_tag"></select></label>
-        <label class="f">관리번호 (선택)<input id="ph_cow" list="cowIds" inputmode="numeric" autocomplete="off"></label>
-        <label class="f">촬영일<input id="ph_date" type="date"></label>
+      <div><h3>번식·개체 사진</h3><div class="muted">수의사 번식 진료·검진, 발정·자궁·분만·초음파·BCS 등 현장 사진을 분류별로 올리고 모아 봅니다. 관리번호를 넣으면 개체 기록과 연결됩니다.</div></div>
+      <div class="ph-up-box">
+        <div class="ph-step">1 · 무슨 사진인가요?</div>
+        <div class="chips ph-tagchips" id="ph_tagchips"></div>
+        <div class="ph-step">2 · 올리기 <span class="muted" style="font-weight:600">(관리번호·메모는 선택)</span></div>
+        <div class="grid ph-meta">
+          <label class="f">관리번호<input id="ph_cow" list="cowIds" inputmode="numeric" autocomplete="off" placeholder="선택"></label>
+          <label class="f">촬영일<input id="ph_date" type="date"></label>
+        </div>
+        <input class="memo" id="ph_note" placeholder="메모 (예: 분만 후 12일, 악취 나는 분비물 / 수의사 소견)">
+        <label class="btn primary filebtn ph-up" id="phBtn"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3Z"/><circle cx="12" cy="13.5" r="3.3"/></svg>사진 올리기 · 촬영<input type="file" id="ph_file" accept="image/*" multiple hidden></label>
+        <select id="ph_tag" hidden></select>
+        <div class="muted ph-hint" id="phNote" hidden></div>
       </div>
-      <input class="memo" id="ph_note" placeholder="메모 (예: 분만 후 12일, 악취 나는 분비물)">
-      <label class="btn primary filebtn" id="phBtn">사진 올리기 · 찍기<input type="file" id="ph_file" accept="image/*" multiple hidden></label>
-      <div class="muted" id="phNote" hidden></div>
       <div class="chips" id="phFilter"></div>
       <div id="phGrid" class="phgrid"></div>
     </div>
@@ -1562,6 +1574,10 @@ function diagnoses(F){const i=F.ind,a=F.actions,nt=F.notable,L=F.lists,out=[],P=
 let milcoDocs={},photoDocs={},selTest={},pendingMilco=null,assets=null,sample=null,sampleImg=false,mcolM=null,pcol=null,phFilter="전체",aiRunning=false,phRunning=0;
 const PH_TAGS=["발정 징후","자궁 분비물","분만·후산","초음파·임신감정","번식 진료(수의사)","BCS·체형","유방·유두","발굽·보행","송아지","기타"];
 $("#ph_tag").innerHTML=PH_TAGS.map(t=>`<option>${t}</option>`).join("");
+$("#ph_tag").value=PH_TAGS[0];
+function phRenderTagChips(){const c=$("#ph_tag").value||PH_TAGS[0];$("#ph_tagchips").innerHTML=PH_TAGS.map(t=>`<button type="button" class="chip${t===c?" on":""}" data-pht="${t}">${t}</button>`).join("")}
+phRenderTagChips();
+$("#ph_tagchips").addEventListener("click",e=>{const b=e.target.closest("[data-pht]");if(b){$("#ph_tag").value=b.dataset.pht;phRenderTagChips()}});
 function farmTests(f){f=(f||"").trim();return Object.entries(milcoDocs).filter(([,d])=>d.farm===f).map(([id,d])=>({id,...d})).sort((a,b)=>(b.testDate||"").localeCompare(a.testDate||""))}
 function curTest(farm){const f=(farm??cur.farm).trim(),ts=farmTests(f);if(!ts.length)return{ts};const t=ts.find(x=>x.id===selTest[f])||ts[0];return{ts,t,prev:ts[ts.indexOf(t)+1]||null}}
 const factsCache=new Map();
