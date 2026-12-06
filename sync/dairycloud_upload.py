@@ -63,6 +63,22 @@ def log(m):
     print(m, flush=True)
 
 
+def _retry(fn, tries=3, base=3.0, cap=10.0, label=""):
+    """예외(연결 타임아웃 등) 시 지수 백오프로 재시도. GitHub Actions→한국서버 간헐 실패 대비.
+    fn이 정상 반환(값/False/None)하면 재시도 안 함 — 네트워크 예외만 재시도 대상."""
+    last = None
+    for i in range(tries):
+        try:
+            return fn()
+        except Exception as e:
+            last = e
+            if i < tries - 1:
+                wait = min(cap, base * (2 ** i))
+                log(f"재시도 {label} {i + 1}/{tries - 1} ({str(e)[:50]}) {wait:.0f}s")
+                time.sleep(wait)
+    raise last
+
+
 def form_fields(soup, form=None):
     """ASP.NET 폼의 현재 값(hidden/text/선택 체크박스/select). 버튼·file 제외. (capi_milco와 동일)"""
     form = form or soup.find("form")
@@ -295,14 +311,15 @@ def playwright_upload(cookies, farms, months, args, report, requests_mod):
                 for mon in months:
                     tag = f"{f['name']} {mon}"
                     try:
-                        page.goto(CATTLE_UPLOAD_URL, wait_until="networkidle")
+                        page.goto(CATTLE_UPLOAD_URL, wait_until="domcontentloaded")
                         modal_html = _open_upload_modal(page)
                         if not report.get("diag"):  # 첫 모달에서 1회 DOM 진단(셀렉터 보정용)
                             report["diag"] = _collect_controls(page)
                         if history_has_month(modal_html, mon):
                             report["skip"].append(tag)
                             continue
-                        fname, content = dcic_download(requests_mod, f["code"], mon)
+                        fname, content = _retry(
+                            lambda: dcic_download(requests_mod, f["code"], mon), label="dcic")
                         if not content:
                             report["nodata"].append(tag)  # DCIC 그 달 자료 없음
                             continue
@@ -337,7 +354,7 @@ def playwright_upload(cookies, farms, months, args, report, requests_mod):
                         except Exception:
                             pass
                         # 검증: 이력표에 그 달 파일이 생겼는지 모달 재확인(가장 견고)
-                        page.goto(CATTLE_UPLOAD_URL, wait_until="networkidle")
+                        page.goto(CATTLE_UPLOAD_URL, wait_until="domcontentloaded")
                         after = _open_upload_modal(page)
                         if history_has_month(after, mon):
                             report["upload"].append(tag)
@@ -404,8 +421,13 @@ def main():
         return 2
 
     it = Intranet(requests, BeautifulSoup)
-    if not it.login(uid, pw):
-        log("인트라넷 로그인 실패(비번 변경 시 앱 관리에서 갱신).")
+    try:
+        ok = _retry(lambda: it.login(uid, pw), label="login")
+    except Exception as e:
+        log(f"로그인 네트워크 실패(재시도 소진): {str(e)[:80]}")
+        ok = False
+    if not ok:
+        log("인트라넷 로그인 실패(비번 변경 시 앱 관리에서 갱신, 또는 연결 불가).")
         return 2
     log("인트라넷 로그인 성공")
 
