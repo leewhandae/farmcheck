@@ -44,7 +44,9 @@ jobs:
         with:
           python-version: "3.12"
       - name: 준비
-        run: pip install --quiet requests==2.32.3 beautifulsoup4==4.12.3 firebase-admin==6.5.0
+        run: |
+          pip install --quiet requests==2.32.3 beautifulsoup4==4.12.3 firebase-admin==6.5.0 playwright==1.49.0
+          python -m playwright install --with-deps chromium
       - name: DCIC → DairyCloud 업로드
         run: >
           python sync/dairycloud_upload.py

@@ -1,31 +1,35 @@
 # -*- coding: utf-8 -*-
-# ① DCIC 검정자료 → DairyCloud '개체추가' 엑셀 자동 업로드 (무인 HTTP)
+# ① DCIC 검정자료 → DairyCloud '개체추가' 엑셀 자동 업로드
 #
 # 매월 DairyCloud 농장목록의 '고정(★)' 목장 전체에 대해, 해당월(YYYYMM) 검정자료를
-# DCIC에서 받아(비번 불필요) DairyCloud 개체관리 '엑셀업로드'에 넣는다.
+# DCIC에서 받아(비번 불필요) DairyCloud 개체관리 '엑셀업로드' 모달에 넣는다.
 # 이미 그 달 파일이 업로드 이력에 있으면 건너뛴다(완료 추적 = 업로드 이력 자체).
 #
-# 설계 메모(2026-12-01):
-#  - 인트라넷 로그인/폼필드 추출/농장선택은 capi_milco.py와 동일 방식 재사용.
-#  - 농장선택은 '농장 이동' 팝업이 아니라 GET cattle?FC=&FK= 로 세션 현재목장을 set(HTTP로 해결).
-#  - 검정코드(8자리) = 농장목록 '목장조합코드' td[14] = congcode(앞4)+farmcode(뒤4).
-#  - DCIC 다운로드: POST newExcelDownData.do(mon,congcode,farmcode) → fileName → POST exceldownload.do.
-#  - *** 업로드 멀티파트 POST 형식은 라이브 캡처로 확정 예정 ***. 아래 upload_excel()은
-#    페이지에서 file input/사료회사 select/파일등록 버튼의 '이름'을 동적으로 찾아 ASP.NET
-#    WebForms 전체 포스트백(멀티파트)을 보내는 '유력 후보'다. 캡처 결과로 CONFIRM/보정한다.
+# 아키텍처(2026-12-06, Playwright 전환):
+#  - 로그인/고정목장 열거/DCIC 다운로드/상태기록 = requests+firebase_admin (검증 완료, 그대로).
+#  - 업로드만 Playwright(headless chromium). 이유: 업로드 이력표와 hide_excelupload_common이
+#    '엑셀업로드' 모달을 여는 ASP.NET AJAX(UpdatePanel) 비동기 포스트백 응답에만 실려서,
+#    정적 HTTP 파싱으로는 못 잡음(2026-12-02 run#1 전부 실패 원인). 실제 브라우저로 모달을
+#    열면 페이지 JS가 그대로 구동되어 모달·blueimp 업로더·완료 포스트백이 자연히 동작한다.
+#  - requests 세션 쿠키를 Playwright 컨텍스트로 넘겨 같은 인트라넷 세션을 공유한다.
+#  - 완료월 skip 판정과 업로드 성공 검증 모두 '모달 이력표'를 읽어서 한다(가장 견고).
+#
+# *** 미검증(1목장 end-to-end 실행 전까지): 모달 내부 셀렉터 3개 ***
+#   - 파일 input / 사료회사 select / 완료 버튼. ASP.NET 컨트롤 '이름'(name) 기반 셀렉터로
+#     작성했고, 1목장 검증 실행에서 실제 DOM으로 CONFIRM/보정한다. 검증·승인 전 cron 금지.
 #
 # 비밀번호는 입력·저장 금지. 자격증명은 env(CAPI_ID/CAPI_PW) 또는 Firestore capicred/intranet
-# (FIREBASE_SERVICE_ACCOUNT)에서만 읽는다. 공개 레포에 넣지 말 것(이 폴더는 OneDrive 로컬).
+# (FIREBASE_SERVICE_ACCOUNT)에서만 읽는다. 공개 레포엔 자료·비밀 로그 금지(--quiet).
 
 import argparse
-import base64
 import datetime
 import json
 import os
 import re
 import sys
+import tempfile
 import time
-from urllib.parse import unquote, urljoin
+from urllib.parse import urljoin
 
 BASE = "https://intranet.capi.co.kr:449"
 LOGIN_URL = BASE + "/Intranet/Login.aspx"
@@ -42,13 +46,25 @@ UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/124.0 Safari/537.36")
 KST = datetime.timezone(datetime.timedelta(hours=9))
 
+# 모달 셀렉터 — 2026-12-06 브라우저 검증 흐름 반영: 파일첨부→사료회사→파일등록(blueimp phase1)
+#   →'검정성적 분석 결과' 미리보기→선택등록(실제 커밋). name/id 끝매칭 + 텍스트 폴백(실제 DOM
+#   미확정이라 다중 후보). ASP.NET은 긴 ctl00$...$name 로 렌더, id는 $→_ 치환.
+SEL_OPEN = ['[name$="btn_right_excelupload"]', '[id$="btn_right_excelupload"]']   # 모달 열기
+SEL_FEED = ['[name$="select_excelupload_section"]', '[id$="select_excelupload_section"]']  # 사료회사
+SEL_UPLOAD = ['[id$="popup_excelupload_upload"]', '[name$="popup_excelupload_upload"]']    # 파일등록
+SEL_SAVE = ['[id$="btn_excelparsing_save"]', '[name$="btn_excelparsing_save"]',
+            '[name$="btn_excelupload_completed"]', '[id$="btn_excelupload_completed"]']    # 선택등록(커밋)
+TXT_OPEN = ["엑셀업로드", "엑셀 업로드"]
+TXT_UPLOAD = ["파일 등록", "파일등록"]
+TXT_SAVE = ["선택등록", "선택 등록"]
+
 
 def log(m):
     print(m, flush=True)
 
 
 def form_fields(soup, form=None):
-    """ASP.NET 폼의 현재 값(hidden/text/선택된 체크박스/select). 버튼·file 제외. (capi_milco와 동일)"""
+    """ASP.NET 폼의 현재 값(hidden/text/선택 체크박스/select). 버튼·file 제외. (capi_milco와 동일)"""
     form = form or soup.find("form")
     data = {}
     for i in form.find_all("input"):
@@ -73,7 +89,16 @@ def form_fields(soup, form=None):
     return data
 
 
+def history_has_month(html, mon):
+    """업로드 이력(모달 HTML)에 그 달(YYYYMM) 파일이 있으면 True = 완료(skip)."""
+    txt = re.sub(r"<[^>]+>", " ", html)
+    return bool(re.search(r"NewEX\d{8}" + re.escape(mon) + r"\.xls", txt)) or (
+        mon in txt and "NewEX" in txt)
+
+
 class Intranet:
+    """requests 기반: 로그인 + 고정목장 열거 (검증 완료 코드, 변경 없음)."""
+
     def __init__(self, requests_mod, bs):
         self.s = requests_mod.Session()
         self.s.headers["User-Agent"] = UA
@@ -137,73 +162,11 @@ class Intranet:
             farms.append({"fc": fc, "fk": tr.get("data-fkind") or "", "name": name, "code": code})
         return farms
 
-    def select_farm(self, farm):
-        """세션의 현재 작업목장을 farm으로 set(HTTP, 팝업 불필요)."""
-        self.s.get(FARM_URL.format(fc=farm["fc"], fk=farm["fk"]), timeout=60)
-
-    def upload_page(self):
-        r = self.s.get(CATTLE_UPLOAD_URL, timeout=60)
-        return r.text, self.soup(r.text)
-
-    def history_has_month(self, soup, mon):
-        """업로드 이력 표에 그 달(YYYYMM) 파일이 있으면 True = 완료(skip)."""
-        txt = soup.get_text(" ", strip=True)
-        # DCIC 파일명 NewEX<code8><YYYYMM>.xls 또는 이력 행에 YYYYMM 포함
-        return bool(re.search(r"NewEX\d{8}" + re.escape(mon) + r"\.xls", txt)) or (mon in txt and "NewEX" in txt)
-
-    # ---- 업로드: 2단계 blueimp 방식(JS 역설계, tabpage_ruminant_control_fileupload.js) ----
-    #  Phase1: multipart POST → /Intranet/Common/common_fileupload.ashx
-    #          files[] + PROGRAM=RUMINANT_EXCEL,SID=USR,FID,FKD,KND=RKD,SEC=base64('퓨리나')
-    #          응답 JSON {RST,MSG,FID,DUP,OTH,DUP_FNM}
-    #  Phase2: RST=='S'면 hidden hide_excelupload_result=base64(JSON) 세팅 후
-    #          __doPostBack(btn_excelupload_completed) 로 실제 개체 등록(= 등록 개체수 반영)
-    def upload_excel(self, soup, xls_bytes, fname):
-        hc = soup.find("input", attrs={"name": re.compile(r"hide_excelupload_common$")})
-        if not hc or not hc.get("value"):
-            raise RuntimeError("hide_excelupload_common 없음(업로드 화면 아님/세션 만료)")
-        info = json.loads(base64.b64decode(hc["value"]))  # {FID,FKD,RKD,SMF,USR}
-
-        # Phase 1: 파일을 공용 핸들러에 올림
-        #  blueimp formData = form.serializeArray() + submit핸들러의 명시 필드 → 둘 다 재현(안전).
-        sec = base64.b64encode("퓨리나".encode("utf-8")).decode()
-        fd = form_fields(soup)  # 업로드폼 hidden/select/text(=serializeArray; __VIEWSTATE 등 포함)
-        fd.update({"PROGRAM": "RUMINANT_EXCEL", "SID": info.get("USR", ""),
-                   "FID": info.get("FID", ""), "FKD": info.get("FKD", ""),
-                   "KND": info.get("RKD", ""), "SEC": sec})
-        files = {"files[]": (fname, xls_bytes, "application/vnd.ms-excel")}
-        r1 = self.s.post(BASE + "/Intranet/Common/common_fileupload.ashx",
-                         data=fd, files=files, headers={"Referer": CATTLE_UPLOAD_URL}, timeout=180)
-        body = r1.text or ""
-        try:
-            res = r1.json()
-        except Exception:
-            res = {}
-        if isinstance(res, dict) and "RST" not in res and isinstance(res.get("files"), list):
-            res = (res["files"] or [{}])[0]  # blueimp 래핑 방어
-        # 완료월 skip은 서버 내장: 동일 파일이면 '이미 등록된 파일'로 거부(등록 안 함) → 완료로 처리
-        if res.get("DUP") == "Y" or "이미 등록" in body:
-            return True, "이미등록 → skip(완료)"
-        if res.get("OTH") == "Y":
-            return False, "다른 농장 파일(OTH=Y) — 중단"  # 코드 불일치 방어
-        if res.get("RST") != "S":
-            # 성공 응답 본문 포맷은 1목장 실검증에서 최종 확인(현재는 RST=='S' 기준)
-            return False, "phase1 응답 확인필요: " + (str(res) if res else body[:120])
-
-        # Phase 2: 완료 포스트백으로 실제 개체 등록
-        hr = soup.find("input", attrs={"name": re.compile(r"hide_excelupload_result$")})
-        btn = soup.find("input", attrs={"name": re.compile(r"btn_excelupload_completed$")})
-        if not hr or not btn:
-            return False, "phase2 필드(hide_excelupload_result/btn_excelupload_completed) 없음"
-        jr = {"RST": "S", "MSG": "", "FID": res.get("FID"), "DUP": res.get("DUP")}
-        data = form_fields(soup)
-        data[hr["name"]] = base64.b64encode(json.dumps(jr).encode()).decode()
-        data["__EVENTTARGET"] = btn["name"]
-        data["__EVENTARGUMENT"] = ""
-        # UpdatePanel 비동기면 서버가 Delta 헤더를 요구할 수 있음 → 1목장 검증 때 확인
-        r2 = self.s.post(CATTLE_UPLOAD_URL, data=data,
-                         headers={"Referer": CATTLE_UPLOAD_URL}, timeout=180)
-        ok = ("오류" not in r2.text) and (r2.status_code == 200)
-        return ok, f"phase2 {r2.status_code}"
+    def cookies_for_playwright(self):
+        out = []
+        for c in self.s.cookies:
+            out.append({"name": c.name, "value": c.value, "url": BASE})
+        return out
 
 
 def dcic_download(requests_mod, code8, mon):
@@ -220,6 +183,174 @@ def dcic_download(requests_mod, code8, mon):
     if not r2.content or r2.content[:4] == b"<!DO" or b"<html" in r2.content[:200].lower():
         return None, None
     return fname, r2.content
+
+
+# ---------------------------------------------------------------------------
+# Playwright 업로드: 실제 브라우저로 모달을 열어 blueimp 업로더 + 완료 포스트백을 구동.
+# ---------------------------------------------------------------------------
+def _first(page, selectors):
+    """후보 셀렉터들 중 먼저 매칭되는 엘리먼트."""
+    for s in selectors:
+        try:
+            el = page.query_selector(s)
+            if el:
+                return el
+        except Exception:
+            pass
+    return None
+
+
+def _click_any(page, selectors, texts=()):
+    """후보 셀렉터(끝매칭) → 텍스트 순으로 시도해 클릭. 성공 시 True."""
+    el = _first(page, selectors)
+    if el:
+        try:
+            el.click()
+            return True
+        except Exception:
+            try:
+                el.evaluate("e => e.click()")  # 가려짐/핸들러형 대비 JS 클릭
+                return True
+            except Exception:
+                pass
+    for t in texts:
+        try:
+            page.get_by_text(t, exact=False).first.click(timeout=3000)
+            return True
+        except Exception:
+            pass
+    return False
+
+
+def _collect_controls(page):
+    """모달 컨트롤 인벤토리(name/id/value/text) = 셀렉터 보정용 진단. 농가자료 아님."""
+    js = ("() => {const q=s=>Array.from(document.querySelectorAll(s));"
+          "const vis=e=>!!(e.offsetParent||e.getClientRects().length);"
+          "return {files:q('input[type=file]').map(e=>({name:e.name,id:e.id,vis:vis(e)})),"
+          "selects:q('select').map(e=>({name:e.name,id:e.id,opts:Array.from(e.options).slice(0,8).map(o=>o.value)})),"
+          "buttons:q('input[type=button],input[type=submit],button,a').map(e=>"
+          "({name:e.name||'',id:e.id||'',val:e.value||'',txt:(e.textContent||'').trim().slice(0,24),vis:vis(e)}))"
+          ".filter(b=>(b.name||b.id||b.val||b.txt)&&b.vis).slice(0,80)};}")
+    try:
+        return page.evaluate(js)
+    except Exception as e:
+        return {"err": str(e)[:80]}
+
+
+def _open_upload_modal(page):
+    """엑셀업로드 모달을 열고, 파일 input이 나타날 때까지 대기. 모달 HTML 반환."""
+    if not _click_any(page, SEL_OPEN, TXT_OPEN):
+        raise RuntimeError("모달 열기 버튼 못 찾음(btn_right_excelupload)")
+    # 모달 열기 = 비동기 포스트백. 파일 input이 붙을 때까지 대기(이력표 delta 포함).
+    page.wait_for_selector("input[type=file]", state="attached", timeout=20000)
+    page.wait_for_timeout(700)
+    return page.content()
+
+
+def _set_feed_purina(page):
+    """사료회사 select를 퓨리나(A01)로. 정밀 셀렉터 → A01 옵션 가진 select 폴백."""
+    el = _first(page, SEL_FEED)
+    if el:
+        try:
+            el.select_option(FEED_PURINA)
+            return True
+        except Exception:
+            pass
+    try:
+        for s in page.query_selector_all("select"):
+            vals = [(o.get_attribute("value") or "") for o in s.query_selector_all("option")]
+            if FEED_PURINA in vals:
+                s.select_option(FEED_PURINA)
+                return True
+    except Exception:
+        pass
+    return False
+
+
+def playwright_upload(cookies, farms, months, args, report, requests_mod):
+    from playwright.sync_api import sync_playwright
+
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=True, args=["--no-sandbox"])
+        ctx = browser.new_context(user_agent=UA, ignore_https_errors=True)
+        ctx.add_cookies(cookies)
+        # 완료 시 confirm/alert 자동 수락(ASP.NET WebForms 흔한 패턴)
+        ctx.on("dialog", lambda d: d.accept())
+        page = ctx.new_page()
+        page.set_default_timeout(20000)
+
+        # 쿠키 공유 검증: cattlebreed가 로그인페이지로 튕기면 세션전달 실패.
+        page.goto(CATTLE_UPLOAD_URL, wait_until="domcontentloaded")
+        if "Login.aspx" in page.url:
+            report["error"].append("세션전달 실패(쿠키 공유 안됨) — 전목장 중단")
+            browser.close()
+            return
+
+        for f in farms:
+            if not f["code"] or len(f["code"]) != 8:
+                report["no_code"].append(f["name"])
+                continue
+            try:
+                page.goto(FARM_URL.format(fc=f["fc"], fk=f["fk"]), wait_until="domcontentloaded")
+                for mon in months:
+                    tag = f"{f['name']} {mon}"
+                    try:
+                        page.goto(CATTLE_UPLOAD_URL, wait_until="networkidle")
+                        modal_html = _open_upload_modal(page)
+                        if not report.get("diag"):  # 첫 모달에서 1회 DOM 진단(셀렉터 보정용)
+                            report["diag"] = _collect_controls(page)
+                        if history_has_month(modal_html, mon):
+                            report["skip"].append(tag)
+                            continue
+                        fname, content = dcic_download(requests_mod, f["code"], mon)
+                        if not content:
+                            report["nodata"].append(tag)  # DCIC 그 달 자료 없음
+                            continue
+                        if args.out:
+                            os.makedirs(args.out, exist_ok=True)
+                            with open(os.path.join(args.out, fname), "wb") as w:
+                                w.write(content)
+                        if args.dry_run:
+                            report["upload"].append(tag + "(dry)")
+                            continue
+                        # 임시 파일로 저장 후 모달 파일 input에 주입
+                        tmp = os.path.join(tempfile.gettempdir(), fname)
+                        with open(tmp, "wb") as w:
+                            w.write(content)
+                        fin = (page.query_selector('input[type="file"][name="files[]"]')
+                               or page.query_selector('input[type="file"]'))
+                        if not fin:
+                            raise RuntimeError("파일 input 못 찾음")
+                        fin.set_input_files(tmp)
+                        _set_feed_purina(page)
+                        page.wait_for_timeout(400)
+                        # 1) 파일등록 = blueimp 업로드 → '검정성적 분석 결과' 미리보기
+                        if not _click_any(page, SEL_UPLOAD, TXT_UPLOAD):
+                            raise RuntimeError("파일등록 버튼 못 찾음(popup_excelupload_upload)")
+                        page.wait_for_timeout(1800)  # phase1(ashx) + 미리보기 렌더
+                        # 2) 선택등록 = 실제 개체 등록(커밋). 전개체 기본선택이라 행선택 불필요.
+                        if not _click_any(page, SEL_SAVE, TXT_SAVE):
+                            raise RuntimeError("선택등록 버튼 못 찾음(btn_excelparsing_save)")
+                        page.wait_for_timeout(1800)  # 완료 포스트백("성공적으로 등록되었습니다")
+                        try:
+                            os.remove(tmp)
+                        except Exception:
+                            pass
+                        # 검증: 이력표에 그 달 파일이 생겼는지 모달 재확인(가장 견고)
+                        page.goto(CATTLE_UPLOAD_URL, wait_until="networkidle")
+                        after = _open_upload_modal(page)
+                        if history_has_month(after, mon):
+                            report["upload"].append(tag)
+                        else:
+                            report["error"].append(tag + ": 완료후 이력 미확인")
+                        time.sleep(1)
+                    except Exception as e:
+                        report["error"].append(f"{tag}: {str(e)[:60]}")
+            except Exception as e:
+                report["error"].append(f"{f['name']}: {str(e)[:80]}")
+            time.sleep(0.5)
+
+        browser.close()
 
 
 def get_credentials(args):
@@ -294,39 +425,12 @@ def main():
             y, m = y - 1, 12
     log(f"대상 월({len(months)}): {', '.join(months)}")
 
-    report = {"months": months, "skip": [], "upload": [], "nodata": [], "error": [], "no_code": []}
-    for f in farms:
-        if not f["code"] or len(f["code"]) != 8:
-            report["no_code"].append(f["name"])
-            continue
-        try:
-            it.select_farm(f)
-            for mon in months:
-                try:
-                    _, sp = it.upload_page()
-                    if it.history_has_month(sp, mon):
-                        report["skip"].append(f"{f['name']} {mon}")
-                        continue
-                    fname, content = dcic_download(requests, f["code"], mon)
-                    if not content:
-                        report["nodata"].append(f"{f['name']} {mon}")  # DCIC 그 달 자료 없음
-                        continue
-                    if args.out:
-                        os.makedirs(args.out, exist_ok=True)
-                        with open(os.path.join(args.out, fname), "wb") as w:
-                            w.write(content)
-                    if args.dry_run:
-                        report["upload"].append(f"{f['name']} {mon}(dry)")
-                        continue
-                    _, sp2 = it.upload_page()
-                    ok, msg = it.upload_excel(sp2, content, fname)
-                    report["upload" if ok else "error"].append(f"{f['name']} {mon}: {msg}")
-                    time.sleep(1)
-                except Exception as e:
-                    report["error"].append(f"{f['name']} {mon}: {str(e)[:60]}")
-        except Exception as e:
-            report["error"].append(f"{f['name']}: {str(e)[:80]}")
-        time.sleep(0.5)
+    report = {"months": months, "skip": [], "upload": [], "nodata": [], "error": [], "no_code": [],
+              "diag": {}}
+    try:
+        playwright_upload(it.cookies_for_playwright(), farms, months, args, report, requests)
+    except Exception as e:
+        report["error"].append(f"playwright 초기화 실패: {str(e)[:120]}")
 
     # 상태기록: Firestore(capimeta/dairycloud_upload) — 앱/오너가 Actions 로그 없이 결과 확인
     if db is not None:
@@ -342,6 +446,7 @@ def main():
                 "farms": len(farms),
                 "dry": bool(args.dry_run),
                 "ok": not report["error"],
+                "diag": report.get("diag", {}),  # 모달 컨트롤 인벤토리(셀렉터 보정용)
             })
             log("Firestore 상태기록 완료(capimeta/dairycloud_upload)")
         except Exception as e:
