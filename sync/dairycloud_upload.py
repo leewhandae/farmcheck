@@ -124,10 +124,10 @@ class Intranet:
         return self.bs(html, "html.parser")
 
     def login(self, uid, pw):
-        r = self.s.get(LOGIN_URL, timeout=60)
+        r = self.s.get(LOGIN_URL, timeout=(12, 60))
         data = form_fields(self.soup(r.text))
         data.update({"txt_ID": uid, "txt_PWD": pw, "btn_Login.x": "20", "btn_Login.y": "10"})
-        r = self.s.post(LOGIN_URL, data=data, timeout=60)
+        r = self.s.post(LOGIN_URL, data=data, timeout=(12, 60))
         for m in re.findall(r"location(?:\.href)?\s*=\s*['\"]([^'\"]{1,120})", r.text)[:2]:
             if "Login.aspx" not in m:
                 try:
@@ -190,12 +190,12 @@ def dcic_download(requests_mod, code8, mon):
     s = requests_mod.Session()
     s.headers["User-Agent"] = UA
     cong, farm = code8[:4], code8[4:8]
-    r1 = s.post(DCIC_NAME, data={"mon": mon, "congcode": cong, "farmcode": farm}, timeout=60)
+    r1 = s.post(DCIC_NAME, data={"mon": mon, "congcode": cong, "farmcode": farm}, timeout=(12, 60))
     m = re.search(r'NewEX\d+%s\.xls' % re.escape(mon), r1.text) or re.search(r'NewEX\d+\.xls', r1.text)
     if not m:
         return None, None
     fname = m.group(0)
-    r2 = s.post(DCIC_FILE, data={"fileName": fname}, timeout=120)
+    r2 = s.post(DCIC_FILE, data={"fileName": fname}, timeout=(12, 120))
     if not r2.content or r2.content[:4] == b"<!DO" or b"<html" in r2.content[:200].lower():
         return None, None
     return fname, r2.content
