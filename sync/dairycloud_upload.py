@@ -106,10 +106,11 @@ def form_fields(soup, form=None):
 
 
 def history_has_month(html, mon):
-    """업로드 이력(모달 HTML)에 그 달(YYYYMM) 파일이 있으면 True = 완료(skip)."""
+    """업로드 이력(모달 HTML)에 그 달(YYYYMM) 파일이 있으면 True = 완료(skip).
+    이력의 .xls 파일명에 그 달이 들어가면 완료로 봄 — CI의 `NewEX<code8><YYYYMM>.xls`와
+    브라우저 백필의 `<목장명>_<YYYYMM>.xls` 둘 다 인식(신규목장 중복 재등록 방지)."""
     txt = re.sub(r"<[^>]+>", " ", html)
-    return bool(re.search(r"NewEX\d{8}" + re.escape(mon) + r"\.xls", txt)) or (
-        mon in txt and "NewEX" in txt)
+    return bool(re.search(r"[\w가-힣]*" + re.escape(mon) + r"\.xls", txt))
 
 
 class Intranet:
