@@ -263,24 +263,60 @@ def _open_upload_modal(page):
     return page.content()
 
 
-def _set_feed_purina(page):
-    """사료회사 select를 퓨리나(A01)로. 정밀 셀렉터 → A01 옵션 가진 select 폴백."""
+# 업로드 이력 최신행 텍스트(사료회사 재사용용). NewEX 파일명 든 첫 행 = NO.1 = 최신.
+_HIST_JS = ("() => {const rows=Array.from(document.querySelectorAll('tr'));"
+            "for(const r of rows){const t=(r.textContent||'');"
+            "if(/NewEX\\d+\\.xls/.test(t)) return t.replace(/\\s+/g,' ').trim().slice(0,200);}"
+            "return '';}")
+
+
+def _feed_select(page):
+    """사료회사 select 엘리먼트(정밀 셀렉터 → A01 옵션 가진 select 폴백)."""
     el = _first(page, SEL_FEED)
     if el:
-        try:
-            el.select_option(FEED_PURINA)
-            return True
-        except Exception:
-            pass
+        return el
     try:
         for s in page.query_selector_all("select"):
             vals = [(o.get_attribute("value") or "") for o in s.query_selector_all("option")]
             if FEED_PURINA in vals:
-                s.select_option(FEED_PURINA)
-                return True
+                return s
     except Exception:
         pass
-    return False
+    return None
+
+
+def _set_feed_farm(page):
+    """사료회사를 **목장별로**: 그 목장 업로드 이력 최신행의 社를 select 옵션텍스트와 대조해
+    같은 값으로 선택(목장마다 다름 — 송마=퓨리나, 태홍=CJ 등). 이력 없으면 퓨리나(A01) 기본.
+    개체데이터엔 무관하나 기록 정합성 위해 정확한 라벨을 붙인다. 선택한 value 반환(없으면 None)."""
+    el = _feed_select(page)
+    if not el:
+        return None
+    options = {}  # {옵션텍스트: value}
+    for o in el.query_selector_all("option"):
+        t = (o.text_content() or "").strip()
+        v = o.get_attribute("value") or ""
+        if t and v:
+            options[t] = v
+    chosen = None
+    try:
+        hist = page.evaluate(_HIST_JS)
+    except Exception:
+        hist = ""
+    if hist:  # 긴 이름부터 대조(짧은 'CJ' 등 오탐 방지)
+        for name in sorted(options, key=len, reverse=True):
+            if name in hist:
+                chosen = options[name]
+                break
+    if not chosen:  # 이력 없으면 퓨리나(A01), 없으면 첫 옵션
+        chosen = FEED_PURINA if FEED_PURINA in options.values() else next(iter(options.values()), None)
+    if chosen:
+        try:
+            el.select_option(chosen)
+            return chosen
+        except Exception:
+            pass
+    return None
 
 
 def playwright_upload(cookies, farms, months, args, report, requests_mod):
@@ -339,7 +375,7 @@ def playwright_upload(cookies, farms, months, args, report, requests_mod):
                         if not fin:
                             raise RuntimeError("파일 input 못 찾음")
                         fin.set_input_files(tmp)
-                        _set_feed_purina(page)
+                        _set_feed_farm(page)  # 목장별 사료회사(이력 재사용, 없으면 퓨리나)
                         page.wait_for_timeout(400)
                         # 1) 파일등록 = blueimp 업로드 → '검정성적 분석 결과' 미리보기
                         if not _click_any(page, SEL_UPLOAD, TXT_UPLOAD):
