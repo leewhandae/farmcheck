@@ -557,6 +557,64 @@ def cow_lists(sx, animals, todos, want_diag):
     return {"hp": hp[:60], "ins": ins[:60]}, diag
 
 
+def _bdate(v):
+    """번식기록 날짜 표기: 일시면 'MM/DD HH:MM', 날짜만이면 'YYYY-MM-DD'."""
+    if not isinstance(v, str) or len(v) < 10:
+        return ""
+    return iso_text(v) or v[:10]
+
+
+def breed_rows(animals, todos):
+    """개체별 번식기록(수정일·수정후일수·임신상태·최근발정·임신감정). lifecycle+todos만 사용(추가 API 없음).
+    번식정보 있는 개체만 넣음(건유·육성 전체는 제외)."""
+    pc = {}  # 임신감정 예정/결과: todos의 pregnancy_check
+    for t in todos:
+        d = t.get("data") if isinstance(t.get("data"), dict) else {}
+        if d.get("data_type") == "pregnancy_check":
+            aid = d.get("animal_id")
+            if aid:
+                pc[aid] = _bdate(t.get("valid_from")) or "예정"
+    today = datetime.datetime.now(KST).date()
+    rows = []
+    for a in animals:
+        if not isinstance(a, dict):
+            continue
+        lc = a.get("lifecycle") if isinstance(a.get("lifecycle"), dict) else {}
+        ai = lc.get("last_insemination_date")
+        heat = lc.get("last_heat_date")
+        st = str(lc.get("state") or "").lower()
+        aid = a.get("_id")
+        if not (ai or heat or st in ("pregnant", "open", "inseminated", "cycling") or aid in pc):
+            continue
+        days = ""
+        if isinstance(ai, str):
+            try:
+                days = str((today - datetime.date.fromisoformat(ai[:10])).days)
+            except ValueError:
+                pass
+        info = animal_info(a)
+        rows.append({"no": info["no"], "lact": info["lact"], "dim": info["dim"],
+                     "ai_date": _bdate(ai) if isinstance(ai, str) else "",
+                     "ai_days": days,
+                     "state": "임신" if st == "pregnant" else ("공태" if st in ("open", "inseminated", "cycling") else ""),
+                     "heat": _bdate(heat) if isinstance(heat, str) else "",
+                     "preg_check": pc.get(aid, "")})
+    rows.sort(key=lambda r: r["no"])
+    return rows[:200]
+
+
+def notes_probe(sx, oid):
+    """smaXtec 노트 API 모양만 확인(번식 메모 연동 가능여부). 값은 안 남기고 shape만."""
+    out = {}
+    for path in (f"/organisations/{oid}/notes", f"/organisations/{oid}/animal_notes"):
+        try:
+            out[path_shape(path)] = shape(sx.get(path))
+            break
+        except Exception as e:  # noqa: BLE001
+            out[path_shape(path)] = str(e)[:80]
+    return out
+
+
 def health_events(sx, oid, snap, want_diag):
     """최근 24시간 건강 알림 수 (2026-11-29 신샘목장 현황판 음수 3·반추 1과 맞춰 확인) (현황판 '건강 알림' 칸)"""
     now = int(time.time()) + 9 * 3600  # 이벤트 시각은 현지 시각을 UTC처럼 담고 있어 9시간 당겨 맞춥니다
@@ -868,8 +926,20 @@ def main():
                 except Exception as e:  # noqa: BLE001
                     diag["events_error"] = str(e)
 
+                # 번식기록(개체별): 기존 필드 안 건드리고 breed 리스트만 append
+                breed = []
+                try:
+                    breed = breed_rows(animals, todos)
+                except Exception as e:  # noqa: BLE001
+                    diag["breed_error"] = str(e)[:80]
+                if first_diag:  # 노트 API 모양만 1회 확인(연동 가능여부)
+                    try:
+                        diag["notes_probe"] = notes_probe(sx, oid)
+                    except Exception as e:  # noqa: BLE001
+                        diag["notes_probe_error"] = str(e)[:80]
+
                 doc = {"farm": farm, "date": today, "code": code, "region": region, "oid": str(oid),  # oid: 앱의 '원본 열기'가 그 목장 현황판으로 바로 가게
-                       **snap, **lists, "source": "api", "updatedAt": now_ms()}
+                       **snap, **lists, "breed": breed, "source": "api", "updatedAt": now_ms()}
                 try:  # 행동(Behaviour, 체험 기능): 착유우 무리 기준
                     beh, bdiag = behaviour(sx, oid, animals, first_diag)
                     diag.update(bdiag)
