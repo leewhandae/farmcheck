@@ -590,6 +590,7 @@ input.in-b{background:var(--bad-soft)!important;color:var(--bad)!important;font-
     <div class="seg2 ck-seg" id="ckSeg">
       <button type="button" data-ck="insp" class="on">점검 항목 <span class="cnt" id="inspCnt" hidden></span></button>
       <button type="button" data-ck="cows">개체관찰 <span class="cnt" id="cowCnt" hidden></span></button>
+      <button type="button" data-ck="photo">사진</button>
     </div>
     <div class="ck-pane" data-ckp="insp">
       <div class="card stack" id="sxCard"></div>
@@ -602,6 +603,26 @@ input.in-b{background:var(--bad-soft)!important;color:var(--bad)!important;font-
         <button class="btn primary" id="addCow" type="button">+ 개체 추가</button>
       </div>
       <div id="cowList" style="display:flex;flex-direction:column;gap:10px"></div>
+    </div>
+    <div class="ck-pane" data-ckp="photo" hidden>
+      <div class="card stack" id="photoCard">
+        <div><h3>번식·개체 사진</h3><div class="muted">수의사 번식 진료·검진, 발정·자궁·분만·초음파·BCS 등 현장 사진을 분류별로 올리고 모아 봅니다. 관리번호를 넣으면 개체 기록과 연결됩니다.</div></div>
+        <div class="ph-up-box">
+          <div class="ph-step">1 · 무슨 사진인가요?</div>
+          <div class="chips ph-tagchips" id="ph_tagchips"></div>
+          <div class="ph-step">2 · 올리기 <span class="muted" style="font-weight:600">(관리번호·메모는 선택)</span></div>
+          <div class="grid ph-meta">
+            <label class="f">관리번호<input id="ph_cow" list="cowIds" inputmode="numeric" autocomplete="off" placeholder="선택"></label>
+            <label class="f">촬영일<input id="ph_date" type="date"></label>
+          </div>
+          <input class="memo" id="ph_note" placeholder="메모 (예: 분만 후 12일, 악취 나는 분비물 / 수의사 소견)">
+          <label class="btn primary filebtn ph-up" id="phBtn"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3Z"/><circle cx="12" cy="13.5" r="3.3"/></svg>사진 올리기 · 촬영<input type="file" id="ph_file" accept="image/*" multiple hidden></label>
+          <select id="ph_tag" hidden></select>
+          <div class="muted ph-hint" id="phNote" hidden></div>
+        </div>
+        <div class="chips" id="phFilter"></div>
+        <div id="phGrid" class="phgrid"></div>
+      </div>
     </div>
   </section>
 
@@ -643,24 +664,6 @@ input.in-b{background:var(--bad-soft)!important;color:var(--bad)!important;font-
       <div id="milcoPreview"></div>
     </div>
     <div id="milcoBody" class="stack"></div>
-    <div class="card stack" id="photoCard">
-      <div><h3>번식·개체 사진</h3><div class="muted">수의사 번식 진료·검진, 발정·자궁·분만·초음파·BCS 등 현장 사진을 분류별로 올리고 모아 봅니다. 관리번호를 넣으면 개체 기록과 연결됩니다.</div></div>
-      <div class="ph-up-box">
-        <div class="ph-step">1 · 무슨 사진인가요?</div>
-        <div class="chips ph-tagchips" id="ph_tagchips"></div>
-        <div class="ph-step">2 · 올리기 <span class="muted" style="font-weight:600">(관리번호·메모는 선택)</span></div>
-        <div class="grid ph-meta">
-          <label class="f">관리번호<input id="ph_cow" list="cowIds" inputmode="numeric" autocomplete="off" placeholder="선택"></label>
-          <label class="f">촬영일<input id="ph_date" type="date"></label>
-        </div>
-        <input class="memo" id="ph_note" placeholder="메모 (예: 분만 후 12일, 악취 나는 분비물 / 수의사 소견)">
-        <label class="btn primary filebtn ph-up" id="phBtn"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3Z"/><circle cx="12" cy="13.5" r="3.3"/></svg>사진 올리기 · 촬영<input type="file" id="ph_file" accept="image/*" multiple hidden></label>
-        <select id="ph_tag" hidden></select>
-        <div class="muted ph-hint" id="phNote" hidden></div>
-      </div>
-      <div class="chips" id="phFilter"></div>
-      <div id="phGrid" class="phgrid"></div>
-    </div>
   </section>
 
   <!-- 리포트 -->
@@ -1353,7 +1356,7 @@ document.querySelectorAll(".tabs button").forEach(b=>b.addEventListener("click",
 let ckPane=(()=>{try{return localStorage.getItem("ckPane")||"insp"}catch(e){return"insp"}})();
 function setCkPane(p){ckPane=p;try{localStorage.setItem("ckPane",p)}catch(e){}
   document.querySelectorAll("#ckSeg button").forEach(b=>b.classList.toggle("on",b.dataset.ck===p));
-  document.querySelectorAll(".ck-pane").forEach(x=>x.hidden=x.dataset.ckp!==p);scrollTo(0,0)}
+  document.querySelectorAll(".ck-pane").forEach(x=>x.hidden=x.dataset.ckp!==p);if(p==="photo")renderPhotos();scrollTo(0,0)}
 $("#ckSeg").addEventListener("click",e=>{const b=e.target.closest("[data-ck]");if(b)setCkPane(b.dataset.ck)});
 setCkPane(ckPane);
 let tt;function toast(m){const t=$("#toast");t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,2400)}
@@ -1649,7 +1652,7 @@ function exportFarm(f){const ts=farmTests(f).filter(t=>(t.cows||[]).length).reve
   return xlsxSave([["목장 정보",farmInfoSheet([f])],["검정 요약",testSummarySheet(ts,false)],["개체 성적표(전체 검정)",cowSheet(ts,false)],["유성분(주간)",milkSheet([f])],["smaXtec",sxSheet([f])],["현장 점검",inspSheet([f])]],`${f}_전체자료_${ymd()}.xlsx`)}
 function exportAll(){const fs=allFarms().sort((a,b)=>a.localeCompare(b,"ko"));const ts=Object.entries(milcoDocs).map(([id,d])=>({id,...d})).filter(t=>(t.cows||[]).length).sort((a,b)=>a.farm.localeCompare(b.farm,"ko")||String(a.testDate).localeCompare(String(b.testDate)));
   return xlsxSave([["목장 정보",farmInfoSheet(fs)],["검정 요약",testSummarySheet(ts,true)],["개체 성적표(전체)",cowSheet(ts,true)],["유성분(주간)",milkSheet(fs)],["smaXtec",sxSheet(fs)],["현장 점검",inspSheet(fs)]],`BestFarm_모든자료_${ymd()}.xlsx`)}
-function renderMilco(){renderMilcoBody();renderPhotos()}
+function renderMilco(){renderMilcoBody()}
 function renderMilcoBody(){
   if(aiRunning)return;
   const B=$("#milcoBody"),f=cur.farm.trim(),{ts,t,prev}=curTest();
@@ -2060,7 +2063,7 @@ function startApp(colf){
   sxcol=colf("sx");
   sxcol.onSnapshot(s=>{const m={};s.docs.forEach(d=>{const x=d.data();m[d.id]={farm:String(x.farm||""),date:String(x.date||""),code:String(x.code||""),oid:String(x.oid||""),region:String(x.region||""),...sxNorm(x),beh:behNorm(x.beh),hp:sxRows(x.hp),ins:sxRows(x.ins),source:String(x.source||""),updatedAt:x.updatedAt||0}});sxDocs=m;
     if(!sxTimer&&!sxSaving){const d=cur.farm.trim()?sxDocs[sxIdFor(cur.farm,sxDate)]:null;if(d)sxCur=sxNorm(d)}paintSx();refreshViews();showUpdates()},e=>{});
-  pcol.onSnapshot(s=>{const m={};s.docs.forEach(d=>{m[d.id]=d.data()});photoDocs=m;if(!$("#v-milco").hidden)renderPhotos();if(!$("#v-records").hidden)renderRecords()},e=>{});
+  pcol.onSnapshot(s=>{const m={};s.docs.forEach(d=>{m[d.id]=d.data()});photoDocs=m;if(!$("#v-check").hidden&&ckPane==="photo")renderPhotos();if(!$("#v-records").hidden)renderRecords()},e=>{});
   if(myRole==="owner"&&!demo)colf("members").onSnapshot(s=>{const m={};s.docs.forEach(d=>{m[d.id]=d.data()});members=m;if($("#memList"))renderMembers()},e=>{});
   colf("updreq").onSnapshot(s=>{const m={};s.docs.forEach(d=>{const x=d.data();if(x&&(x.kind==="act"||x.kind==="login"))m[d.id]=x});activityDocs=m;if(recMode==="log"&&!$("#v-records").hidden)renderActivity()},e=>{});
   logLogin();
