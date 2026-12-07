@@ -1066,7 +1066,17 @@ function consultParts(farm){const D=consultData(farm);
     if(D.ins.length)sxp+=`<h2>수정 대상 (발정 감지)</h2><div class="cl"><div class="cl-h">수정 대상 <span class="pill g">${D.ins.length}두</span><small>smaXtec ${day}</small></div>${D.ins.map(r=>cowRow(r,`<span class="pill g">발정 ${esc(r.at||"")}</span>`,r.m&&(r.m.services||0)>=3?`<b style="color:var(--warn)">반복수정 주의</b>`:"")).join("")}</div>`;
     if(sx.breed&&sx.breed.length)sxp+=`<h2>번식기록 <small class="muted" style="font-size:13px;font-weight:600">smaXtec · 개체별 수정·임신 (매일 갱신)</small></h2><div class="card" style="overflow-x:auto"><table class="t"><thead><tr><th>번호</th><th>산차</th><th>착유일</th><th>최근수정</th><th>수정후</th><th>상태</th><th>최근발정</th><th>임신감정</th></tr></thead><tbody>${sx.breed.map(b=>`<tr><td><b>${esc(b.no||"")}</b></td><td class="num">${esc(b.lact||"")}</td><td class="num">${esc(b.dim||"")}</td><td class="num">${esc(b.ai_date||"")}</td><td class="num">${b.ai_days?esc(b.ai_days)+"일":""}</td><td>${b.state?`<span class="pill ${b.state==="임신"?"g":"n"}">${esc(b.state)}</span>`:""}</td><td class="num">${esc(b.heat||"")}</td><td>${b.preg_check?`<span class="pill ${b.preg_check==="예정"?"w":"g"}">${esc(b.preg_check)}</span>`:""}</td></tr>`).join("")}</tbody></table><div class="muted" style="margin-top:6px;font-size:13px">smaXtec의 개체별 최근 수정일·수정 후 일수·임신상태·임신감정을 자동으로 모읍니다.</div></div>`;
     {const vp=Object.values(photoDocs).filter(p=>p.farm===D.f&&p.tag==="번식 진료(수의사)"&&p.ai).sort((a,b)=>(b.date||"").localeCompare(a.date||"")||(b.createdAt||0)-(a.createdAt||0))[0];
-      if(vp)sxp+=`<h2>수의사 번식 진료 기록 <small class="muted" style="font-size:13px;font-weight:600">${esc(vp.date||"")} · 사진 판독 정리</small></h2><div class="card"><div style="white-space:pre-wrap;font-size:14px;line-height:1.5">${esc(vp.ai)}</div><div class="muted" style="margin-top:6px;font-size:13px">수의사 번식 진료 기록 사진을 판독해 정리한 내용입니다(앱에만 저장, 외부 시스템 미반영).</div></div>`;}
+      if(vp){const vb=(vp.ai||"").split("\n").map(s=>s.trim()).filter(Boolean).map(ln=>{
+        if(/^\[.*\]$/.test(ln))return `<div class="muted" style="font-size:12.5px;margin-bottom:6px">${esc(ln.replace(/^\[|\]$/g,""))}</div>`;
+        if(/^주의/.test(ln))return `<div style="margin-top:10px;font-size:13px;color:var(--warn);font-weight:600">${esc(ln)}</div>`;
+        if(/^→/.test(ln))return `<div class="muted" style="margin:2px 0 8px 4px;font-size:13px">${esc(ln)}</div>`;
+        const m=ln.match(/^(?:[●•▶]\s*)?([^:：]+)[:：]\s*(.+)$/);
+        if(m&&/\d/.test(m[2])){const lab=m[1].trim(),nums=m[2].split(/·/).map(s=>s.trim()).filter(Boolean);
+          const tone=/임박|주의/.test(lab)?"w":/임신|감정|수정|발정|PG|GnRH|처치|낭종/.test(lab)?"g":"n";
+          return `<div style="margin:10px 0"><span class="pill ${tone}" style="font-size:13px">${esc(lab)}</span><div class="chips" style="margin-top:6px;gap:5px">${nums.map(n=>`<span class="chip" style="font-size:13px;padding:3px 9px;cursor:default">${esc(n)}</span>`).join("")}</div></div>`;}
+        return `<div style="margin:5px 0;font-size:14px">${esc(ln)}</div>`;
+      }).join("");
+      sxp+=`<h2>수의사 번식 진료 기록 <small class="muted" style="font-size:13px;font-weight:600">${esc(vp.date||"")}</small></h2><div class="card">${vb}<div class="muted" style="margin-top:8px;font-size:12.5px">사진 판독 정리 · 앱에만 저장(외부 미반영)</div></div>`;}
     if(F){const st=F?.status||{},mPreg=st["임신"]??null,mOpen=(st["분만"]||0)+(st["수정"]||0),sPreg=num(sx.fert?.preg),sOpen=num(sx.fert?.open);
       const row=(lab,a,b2,note)=>`<tr><td>${lab}${note?`<br>${note}`:""}</td><td class="num">${a??"–"}</td><td class="num">${b2??"–"}</td></tr>`;
       const gap=(a,b2)=>a!=null&&b2!=null&&Math.abs(a-b2)>=3?`<span class="pill w">차이 ${Math.abs(a-b2)}두</span>`:a!=null&&b2!=null?`<span class="pill g">일치</span>`:"";
