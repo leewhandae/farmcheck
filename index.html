@@ -1093,7 +1093,7 @@ function consultParts(farm){const D=consultData(farm);
           return `<div style="margin:5px 0;font-size:14px;line-height:1.5">${esc(ln)}</div>`;
         };
         const vb=body.map(vrow).join("");
-        sxp+=`<h2>수의사 번식 진료 기록 <small class="muted" style="font-size:13px;font-weight:600">${esc(vp.date||"")}</small></h2>${key}<div class="card">${vb}<div class="muted" style="margin-top:8px;font-size:12.5px">사진 판독 정리 · 앱에만 저장(외부 미반영)</div></div>`;}}
+        breed+=`<h2>수의사 번식 진료 기록 <small class="muted" style="font-size:13px;font-weight:600">${esc(vp.date||"")}</small></h2>${key}<div class="card">${vb}<div class="muted" style="margin-top:8px;font-size:12.5px">사진 판독 정리 · 앱에만 저장(외부 미반영)</div></div>`;}}
     if(F){const st=F?.status||{},mPreg=st["임신"]??null,mOpen=(st["분만"]||0)+(st["수정"]||0),sPreg=num(sx.fert?.preg),sOpen=num(sx.fert?.open);
       const row=(lab,a,b2,note)=>`<tr><td>${lab}${note?`<br>${note}`:""}</td><td class="num">${a??"–"}</td><td class="num">${b2??"–"}</td></tr>`;
       const gap=(a,b2)=>a!=null&&b2!=null&&Math.abs(a-b2)>=3?`<span class="pill w">차이 ${Math.abs(a-b2)}두</span>`:a!=null&&b2!=null?`<span class="pill g">일치</span>`:"";
