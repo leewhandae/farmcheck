@@ -1,6 +1,6 @@
 // 앱 화면을 휴대폰에 보관해 인터넷이 약한 우사에서도 열리게 합니다.
 // 사이트 파일은 '새 것 먼저, 안 되면 보관본', 외부 도구(엑셀·Firebase·글꼴)는 '보관본 먼저'.
-const CACHE = "farmcheck-v7";
+const CACHE = "farmcheck-v8";
 const SHELL = ["./", "index.html", "config.js", "manifest.webmanifest", "icon.svg", "icon-192.png", "apple-touch-icon.png"];
 // 엑셀 읽기 도구는 화면이 뜰 때 안 불러오지만, 우사에서 인터넷 없이도 쓸 수 있게 미리 보관해 둡니다(실패해도 설치는 계속).
 const LAZY = ["https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"];

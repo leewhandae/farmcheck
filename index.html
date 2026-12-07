@@ -804,7 +804,7 @@ function paintItem(id){
   updateCkBadges();
 }
 function paintThi(){const v=thiCalc(cur.thi?.t,cur.thi?.rh);const[l,t]=thiLevel(v);$("#thiV").textContent=v??"–";const p=$("#thiL");p.className="pill "+l;p.textContent=t}
-function paintHeader(){$("#hdrFarm").textContent=(cur.farm.trim()||"새 점검")+(cur.date?" · "+cur.date.slice(5).replace("-","/"):"")}
+function paintHeader(){$("#hdrFarm").textContent=(cur.farm.trim()||"새 점검")+(cur.date?" · "+cur.date.slice(5).replace("-","/"):"");if(ckPane==="photo"&&!$("#v-check").hidden)renderPhotos()}
 
 $("#cats").addEventListener("click",e=>{
   const b=e.target.closest(".seg button");if(!b||readOnly)return;
