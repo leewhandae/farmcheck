@@ -1065,7 +1065,7 @@ function consultParts(farm){const D=consultData(farm);
     if(D.hp.length)sxp+=`<h2>건강 확인할 소</h2><div class="cl"><div class="cl-h">건강 플러스 <span class="pill b">${D.hp.length}두</span><small>smaXtec ${day}</small></div>${D.hp.map(r=>cowRow(r,`<span class="pill ${condTone(r.cond)}">${esc(r.cond||"건강 알림")}</span>`)).join("")}</div>`;
     if(D.ins.length)sxp+=`<h2>수정 대상 (발정 감지)</h2><div class="cl"><div class="cl-h">수정 대상 <span class="pill g">${D.ins.length}두</span><small>smaXtec ${day}</small></div>${D.ins.map(r=>cowRow(r,`<span class="pill g">발정 ${esc(r.at||"")}</span>`,r.m&&(r.m.services||0)>=3?`<b style="color:var(--warn)">반복수정 주의</b>`:"")).join("")}</div>`;
     if(sx.breed&&sx.breed.length)sxp+=`<h2>번식기록 <small class="muted" style="font-size:13px;font-weight:600">smaXtec · 개체별 수정·임신 (매일 갱신)</small></h2><div class="card" style="overflow-x:auto"><table class="t"><thead><tr><th>번호</th><th>산차</th><th>착유일</th><th>최근수정</th><th>수정후</th><th>상태</th><th>최근발정</th><th>임신감정</th></tr></thead><tbody>${sx.breed.map(b=>`<tr><td><b>${esc(b.no||"")}</b></td><td class="num">${esc(b.lact||"")}</td><td class="num">${esc(b.dim||"")}</td><td class="num">${esc(b.ai_date||"")}</td><td class="num">${b.ai_days?esc(b.ai_days)+"일":""}</td><td>${b.state?`<span class="pill ${b.state==="임신"?"g":"n"}">${esc(b.state)}</span>`:""}</td><td class="num">${esc(b.heat||"")}</td><td>${b.preg_check?`<span class="pill ${b.preg_check==="예정"?"w":"g"}">${esc(b.preg_check)}</span>`:""}</td></tr>`).join("")}</tbody></table><div class="muted" style="margin-top:6px;font-size:13px">smaXtec의 개체별 최근 수정일·수정 후 일수·임신상태·임신감정을 자동으로 모읍니다.</div></div>`;
-                                  {const vp=Object.values(photoDocs).filter(p=>p.farm===D.f&&p.tag==="번식 진료(수의사)"&&p.ai).sort((a,b)=>(b.date||"").localeCompare(a.date||"")||(b.createdAt||0)-(a.createdAt||0))[0];
+                                  {const vp=Object.values(photoDocs).filter(p=>p.farm===D.f&&p.tag==="번식 진료(수의사)"&&p.ai).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)||(b.date||"").localeCompare(a.date||""))[0];
       if(vp){const lines=(vp.ai||"").split("\n").map(s=>s.trim()).filter(Boolean);
         const cats=[],notes=[],body=[],allno=new Set();
         lines.forEach(l=>{
@@ -1093,7 +1093,7 @@ function consultParts(farm){const D=consultData(farm);
           return `<div style="margin:5px 0;font-size:14px;line-height:1.5">${esc(ln)}</div>`;
         };
         const vb=body.map(vrow).join("");
-        breed+=`<h2>수의사 번식 진료 기록 <small class="muted" style="font-size:13px;font-weight:600">${esc(vp.date||"")}</small></h2>${key}<div class="card">${vb}<div class="muted" style="margin-top:8px;font-size:12.5px">사진 판독 정리 · 앱에만 저장(외부 미반영)</div></div>`;}}
+        breed+=`<h2>수의사 번식 진료 기록 <small class="muted" style="font-size:13px;font-weight:600">올린 ${vp.createdAt?(new Date(vp.createdAt).getMonth()+1)+"/"+new Date(vp.createdAt).getDate():esc(vp.date||"")}</small></h2>${key}<div class="card">${vb}<div class="muted" style="margin-top:8px;font-size:12.5px">사진 판독 정리 · 앱에만 저장(외부 미반영)</div></div>`;}}
     if(F){const st=F?.status||{},mPreg=st["임신"]??null,mOpen=(st["분만"]||0)+(st["수정"]||0),sPreg=num(sx.fert?.preg),sOpen=num(sx.fert?.open);
       const row=(lab,a,b2,note)=>`<tr><td>${lab}${note?`<br>${note}`:""}</td><td class="num">${a??"–"}</td><td class="num">${b2??"–"}</td></tr>`;
       const gap=(a,b2)=>a!=null&&b2!=null&&Math.abs(a-b2)>=3?`<span class="pill w">차이 ${Math.abs(a-b2)}두</span>`:a!=null&&b2!=null?`<span class="pill g">일치</span>`:"";
@@ -1881,15 +1881,16 @@ $("#ph_file").addEventListener("change",async e=>{const files=[...e.target.files
   setStatus(ok?"ok":"err",ok?`사진 ${ok}장 저장됨`:"사진 저장 실패");if(ok){$("#ph_note").value="";toast(`사진 ${ok}장을 저장했습니다`)}if(ok&&vetId)photoAI(vetId)});
 $("#phFilter").addEventListener("click",e=>{const b=e.target.closest("[data-phf]");if(b){phFilter=b.dataset.phf;renderPhotos()}});
 function photoPrompt(p){const tt=curTest(p.farm).t,c=tt?(tt.cows||[]).find(x=>x.id===p.cow):null;
-    if(p.tag==="번식 진료(수의사)")return `수의사 번식 진료 기록 사진(개체별 진료·처치 내용)입니다.${p.note?`\n현장 메모: ${p.note}`:""}\n사진에 적힌 내용만 근거로 개체별로 깔끔히 정리하세요. 한국어, 마크다운 기호 없이.\n개체마다 한 줄로: 관리번호 · 날짜(있으면) · 진단·소견(임신·공태·발정·자궁 등) · 처치·투약 · 다음 조치/재검일\n관리번호 순으로 정렬. 안 보이거나 애매한 글자는 ?로 표시하고, 사진에 없는 내용은 지어내지 마세요.\n맨 끝에 요약 2~3줄: 임신감정 대상·재수정 필요·주의 개체.`;
+    if(p.tag==="번식 진료(수의사)")return `${p.farm?p.farm+" 목장의 ":""}수의사 번식 진료 기록 사진입니다.${p.note?`\n현장 메모: ${p.note}`:""}\n맨 첫 줄에 대괄호로 [${p.farm||"목장"} · ${p.date||""}] 머리말을 쓰세요. 단, 사진 속 목장명이나 소 번호가 ${p.farm||"이 목장"}과 다르게 보이면 머리말에 "목장 확인 필요"와 그 이유를 적으세요.\n사진에 적힌 내용만 근거로 개체별로 깔끔히 정리하세요. 한국어, 마크다운 기호 없이.\n개체마다 한 줄로: 관리번호 · 날짜(있으면) · 진단·소견(임신·공태·발정·자궁 등) · 처치·투약 · 다음 조치/재검일\n관리번호 순으로 정렬. 안 보이거나 애매한 글자는 ?로 표시하고, 사진에 없는 내용은 지어내지 마세요.\n맨 끝에 요약 2~3줄: 임신감정 대상·재수정 필요·주의 개체.`;
     const cl=c?`${tt.testDate} 검정: ${c.parity??"?"}산, 비유 ${c.dim??"?"}일, 유량 ${c.milk??"?"}kg, 체세포 ${c.scc??"?"}천, 번식상태 ${c.status||"?"}${c.last_ai?` (최종수정 ${c.last_ai})`:""}, BCS ${c.bcs??"?"}, 공태 ${c.open_days??"?"}일, 수정 ${c.services??"?"}회`:"";
     const prompt=`젖소 목장 번식 컨설팅 현장 사진입니다.\n분류: ${p.tag}\n${p.cow?`개체 관리번호: ${p.cow}\n`:""}${cl?`최근 검정 기록: ${cl}\n`:""}${p.note?`현장 메모: ${p.note}\n`:""}\n사진에서 실제로 보이는 것만 근거로 한국어로 짧게 답하세요.\n1) 관찰 소견 (2~4줄)\n2) 의심되는 상태와 그 이유\n3) 현장에서 바로 확인하거나 조치할 것 (2~3개)\n마지막 줄에 확진과 치료는 수의사 진찰이 필요하다는 안내를 한 줄로 씁니다.\n사진으로 판단할 수 없으면 그렇다고 말하고 어떤 사진이 더 필요한지 적습니다. 마크다운 기호 없이 씁니다.`;
   return prompt}
 async function photoAI(id){const p=photoDocs[id];if(!p)return;
-  openOv(`<h3>사진 판독 질문</h3><div class="muted">① <b>사진 내려받기</b>로 사진을 기기에 저장합니다. ② <b>질문 복사 · Claude 열기</b>를 누르고, Claude 입력창에 질문을 붙여넣은 뒤 저장한 사진을 첨부해 보냅니다. ③ 받은 답은 사진 카드의 <b>판독 저장</b>에 붙여넣습니다.</div>
-    <img class="full" data-blob="${esc(p.asset)}" alt="${esc(p.tag)}"><div class="rec-act"><a class="btn" id="phDl" download="${esc((p.farm||"")+"_"+(p.date||"")+"_"+(p.cow||p.tag||"사진"))}.jpg">사진 내려받기</a><button class="btn primary" type="button" id="phQ">질문 복사 · Claude 열기</button></div>`);
+  openOv(`<h3>사진 분석 보내기</h3><div class="muted">아래 버튼 한 번이면 <b>사진 저장 · 질문 복사 · Claude 열기</b>까지 됩니다. Claude 입력창에 질문을 붙여넣고 방금 저장된 사진을 첨부해 보낸 뒤, 받은 답을 사진 카드의 <b>판독 저장</b>에 붙여넣으세요.<br><b>${esc(p.farm||"")}</b> 목장 · ${esc(p.date||"")} 자료 — 다른 목장 사진이면 올리기 전에 목장을 바꿔 주세요.</div>
+    <img class="full" data-blob="${esc(p.asset)}" alt="${esc(p.tag)}"><div class="rec-act"><button class="btn primary" type="button" id="phGo">사진 저장 + 질문 복사 · Claude 열기</button></div>
+    <a id="phDl" download="${esc((p.farm||"")+"_"+(p.date||"")+"_"+(p.cow||p.tag||"사진"))}.jpg" hidden></a>`);
   blobUrl(p.asset).then(u=>{const a=$("#phDl");if(a)a.href=u}).catch(()=>{});
-  $("#phQ").onclick=async()=>{window.open(CLAUDE_URL,"_blank");await copyText(photoPrompt(p),"질문을 복사했습니다. Claude에 붙여넣고 사진을 첨부하세요")}}
+  $("#phGo").onclick=()=>{window.open(CLAUDE_URL,"_blank");const a=$("#phDl");if(a&&a.href)a.click();copyText(photoPrompt(p),"사진 저장·질문 복사됨 — Claude에 붙여넣고 사진을 첨부하세요")}}
 async function photoClick(e){const card=e.target.closest("[data-ph]");if(!card)return false;const id=card.dataset.ph,p=photoDocs[id];
   if(e.target.closest("[data-cow]")){openCow(e.target.closest("[data-cow]").dataset.cow);return true}
   if(e.target.closest("[data-zoom]")&&p){openOv(`<img class="full" data-blob="${okAsset(p.asset)?p.asset:""}" alt="${esc(p.tag)}"><div><span class="pill n">${esc(p.tag)}</span> ${p.cow?esc(p.cow)+"번 · ":""}<span class="num">${esc(p.date)}</span></div>${p.note?`<div>${esc(p.note)}</div>`:""}${p.ai?`<div class="card ai-t">${esc(p.ai)}</div>`:""}`);return true}
