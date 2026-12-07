@@ -1065,18 +1065,34 @@ function consultParts(farm){const D=consultData(farm);
     if(D.hp.length)sxp+=`<h2>건강 확인할 소</h2><div class="cl"><div class="cl-h">건강 플러스 <span class="pill b">${D.hp.length}두</span><small>smaXtec ${day}</small></div>${D.hp.map(r=>cowRow(r,`<span class="pill ${condTone(r.cond)}">${esc(r.cond||"건강 알림")}</span>`)).join("")}</div>`;
     if(D.ins.length)sxp+=`<h2>수정 대상 (발정 감지)</h2><div class="cl"><div class="cl-h">수정 대상 <span class="pill g">${D.ins.length}두</span><small>smaXtec ${day}</small></div>${D.ins.map(r=>cowRow(r,`<span class="pill g">발정 ${esc(r.at||"")}</span>`,r.m&&(r.m.services||0)>=3?`<b style="color:var(--warn)">반복수정 주의</b>`:"")).join("")}</div>`;
     if(sx.breed&&sx.breed.length)sxp+=`<h2>번식기록 <small class="muted" style="font-size:13px;font-weight:600">smaXtec · 개체별 수정·임신 (매일 갱신)</small></h2><div class="card" style="overflow-x:auto"><table class="t"><thead><tr><th>번호</th><th>산차</th><th>착유일</th><th>최근수정</th><th>수정후</th><th>상태</th><th>최근발정</th><th>임신감정</th></tr></thead><tbody>${sx.breed.map(b=>`<tr><td><b>${esc(b.no||"")}</b></td><td class="num">${esc(b.lact||"")}</td><td class="num">${esc(b.dim||"")}</td><td class="num">${esc(b.ai_date||"")}</td><td class="num">${b.ai_days?esc(b.ai_days)+"일":""}</td><td>${b.state?`<span class="pill ${b.state==="임신"?"g":"n"}">${esc(b.state)}</span>`:""}</td><td class="num">${esc(b.heat||"")}</td><td>${b.preg_check?`<span class="pill ${b.preg_check==="예정"?"w":"g"}">${esc(b.preg_check)}</span>`:""}</td></tr>`).join("")}</tbody></table><div class="muted" style="margin-top:6px;font-size:13px">smaXtec의 개체별 최근 수정일·수정 후 일수·임신상태·임신감정을 자동으로 모읍니다.</div></div>`;
-    {const vp=Object.values(photoDocs).filter(p=>p.farm===D.f&&p.tag==="번식 진료(수의사)"&&p.ai).sort((a,b)=>(b.date||"").localeCompare(a.date||"")||(b.createdAt||0)-(a.createdAt||0))[0];
-      if(vp){const vb=(vp.ai||"").split("\n").map(s=>s.trim()).filter(Boolean).map(ln=>{
-        if(/^\[.*\]$/.test(ln))return `<div class="muted" style="font-size:12.5px;margin-bottom:6px">${esc(ln.replace(/^\[|\]$/g,""))}</div>`;
-        if(/^주의/.test(ln))return `<div style="margin-top:10px;font-size:13px;color:var(--warn);font-weight:600">${esc(ln)}</div>`;
-        if(/^→/.test(ln))return `<div class="muted" style="margin:2px 0 8px 4px;font-size:13px">${esc(ln)}</div>`;
-        const m=ln.match(/^(?:[●•▶]\s*)?([^:：]+)[:：]\s*(.+)$/);
-        if(m&&/\d/.test(m[2])){const lab=m[1].trim(),nums=m[2].split(/·/).map(s=>s.trim()).filter(Boolean);
-          const tone=/임박|주의/.test(lab)?"w":/임신|감정|수정|발정|PG|GnRH|처치|낭종/.test(lab)?"g":"n";
-          return `<div style="margin:10px 0"><span class="pill ${tone}" style="font-size:13px">${esc(lab)}</span><div class="chips" style="margin-top:6px;gap:5px">${nums.map(n=>`<span class="chip" style="font-size:13px;padding:3px 9px;cursor:default">${esc(n)}</span>`).join("")}</div></div>`;}
-        return `<div style="margin:5px 0;font-size:14px">${esc(ln)}</div>`;
-      }).join("");
-      sxp+=`<h2>수의사 번식 진료 기록 <small class="muted" style="font-size:13px;font-weight:600">${esc(vp.date||"")}</small></h2><div class="card">${vb}<div class="muted" style="margin-top:8px;font-size:12.5px">사진 판독 정리 · 앱에만 저장(외부 미반영)</div></div>`;}}
+                {const vp=Object.values(photoDocs).filter(p=>p.farm===D.f&&p.tag==="번식 진료(수의사)"&&p.ai).sort((a,b)=>(b.date||"").localeCompare(a.date||"")||(b.createdAt||0)-(a.createdAt||0))[0];
+      if(vp){const lines=(vp.ai||"").split("\n").map(s=>s.trim()).filter(Boolean);
+        const cats=[],notes=[],body=[],allno=new Set();
+        lines.forEach(l=>{
+          if(/^\[.*\]$/.test(l)){body.push(l);return}
+          if(/^(요약|핵심|주의|재수정|임신감정 대상|→)/.test(l)){notes.push(l.replace(/^(요약|핵심|정리|종합)\s*[:：]?\s*/,""));if(/^→/.test(l))body.push(l);return}
+          const m=l.match(/^([^:：]+)[:：]\s*(.+)$/);
+          if(m&&/\d/.test(m[2])){const lab=m[1].trim(),nums=m[2].split(/·/).map(s=>s.trim()).filter(Boolean);
+            nums.forEach(x=>{const d=(x.match(/\d+/)||[])[0];if(d)allno.add(d)});
+            cats.push({lab,n:nums.length,tone:/임박|주의/.test(lab)?"w":/임신|감정|수정|발정|PG|GnRH|처치|낭종|배란/.test(lab)?"g":"n"});
+            body.push(l);return}
+          body.push(l);
+        });
+        const chips=cats.map(c=>`<span class="pill ${c.tone}" style="font-size:13px;margin:0 6px 6px 0;display:inline-block"><b>${esc(c.lab)}</b> ${c.n}두</span>`).join("");
+        const key=(cats.length||notes.length)?`<div class="card" style="border-left:4px solid var(--good);background:var(--sunk);margin-bottom:10px"><div style="font-weight:700;font-size:13px;color:var(--good);margin-bottom:8px">◆ 핵심 정리${allno.size?` · 총 ${allno.size}두`:""}</div>${chips?`<div style="margin-bottom:${notes.length?"4px":"0"}">${chips}</div>`:""}${notes.map(l=>`<div style="font-size:14px;margin:5px 0 0;line-height:1.5;color:var(--warn);font-weight:600">${esc(l)}</div>`).join("")}</div>`:"";
+        const vrow=ln=>{
+          if(/^\[.*\]$/.test(ln))return `<div class="muted" style="font-size:12.5px;margin-bottom:6px">${esc(ln.replace(/^\[|\]$/g,""))}</div>`;
+          if(/^→/.test(ln))return `<div class="muted" style="margin:2px 0 8px 18px;font-size:13px">${esc(ln)}</div>`;
+          const mn=ln.match(/^(?:[●•▶\-]\s*)?(\d{1,5})\s*번?\s*[·:：\-]\s*(.+)$/);
+          if(mn)return `<div class="cl-row" style="align-items:flex-start;padding:8px 2px;gap:9px"><span class="cl-no num" style="flex:0 0 auto">${esc(mn[1])}</span><span style="flex:1;font-size:14px;line-height:1.55">${esc(mn[2])}</span></div>`;
+          const m=ln.match(/^(?:[●•▶]\s*)?([^:：]+)[:：]\s*(.+)$/);
+          if(m&&/\d/.test(m[2])){const lab=m[1].trim(),nums=m[2].split(/·/).map(s=>s.trim()).filter(Boolean);
+            const tone=/임박|주의/.test(lab)?"w":/임신|감정|수정|발정|PG|GnRH|처치|낭종|배란/.test(lab)?"g":"n";
+            return `<div style="margin:9px 0"><span class="pill ${tone}" style="font-size:13px">${esc(lab)}</span><div class="chips" style="margin-top:6px;gap:5px">${nums.map(n=>`<span class="chip" style="font-size:13px;padding:3px 9px;cursor:default">${esc(n)}</span>`).join("")}</div></div>`;}
+          return `<div style="margin:5px 0;font-size:14px;line-height:1.5">${esc(ln)}</div>`;
+        };
+        const vb=body.map(vrow).join("");
+        sxp+=`<h2>수의사 번식 진료 기록 <small class="muted" style="font-size:13px;font-weight:600">${esc(vp.date||"")}</small></h2>${key}<div class="card">${vb}<div class="muted" style="margin-top:8px;font-size:12.5px">사진 판독 정리 · 앱에만 저장(외부 미반영)</div></div>`;}}
     if(F){const st=F?.status||{},mPreg=st["임신"]??null,mOpen=(st["분만"]||0)+(st["수정"]||0),sPreg=num(sx.fert?.preg),sOpen=num(sx.fert?.open);
       const row=(lab,a,b2,note)=>`<tr><td>${lab}${note?`<br>${note}`:""}</td><td class="num">${a??"–"}</td><td class="num">${b2??"–"}</td></tr>`;
       const gap=(a,b2)=>a!=null&&b2!=null&&Math.abs(a-b2)>=3?`<span class="pill w">차이 ${Math.abs(a-b2)}두</span>`:a!=null&&b2!=null?`<span class="pill g">일치</span>`:"";
@@ -1857,11 +1873,11 @@ async function shrinkOnce(file,max,quality){const url=URL.createObjectURL(file);
 function photoErr(e){return{decode:"사진을 읽지 못했습니다. HEIC 사진은 JPEG로 바꿔 올리세요.",too_large:"사진이 너무 큽니다.",unsupported_type:"이 형식의 사진은 올릴 수 없습니다.",quota_or_state:"사진 저장 공간이 찼습니다. 안 쓰는 사진을 지워 주세요.","resource-exhausted":"오늘 무료 사용량을 넘었습니다. 내일 다시 올려 주세요.",rate_limited:"너무 자주 올렸습니다. 잠시 뒤 다시 하세요.",not_granted:"사진을 올릴 권한이 없습니다.","permission-denied":"사진을 올릴 권한이 없습니다."}[e?.code]||"사진을 저장하지 못했습니다."}
 $("#ph_file").addEventListener("change",async e=>{const files=[...e.target.files];e.target.value="";const f=cur.farm.trim();if(!files.length)return;
   if(!f){toast("목장 이름을 먼저 넣으세요");return}if(!assets||readOnly){toast("사진을 올릴 권한이 없습니다");return}
-  let ok=0;for(const [n,file] of files.entries()){setStatus("",`사진 올리는 중 ${n+1}/${files.length}`);
+  let ok=0,vetId=null;for(const [n,file] of files.entries()){setStatus("",`사진 올리는 중 ${n+1}/${files.length}`);
     try{const blob=await shrink(file),r=await assets.upload(blob,{farm:f});
-      await pcol.add({farm:f,date:$("#ph_date").value||cur.date,cow:$("#ph_cow").value.trim(),tag:$("#ph_tag").value,note:$("#ph_note").value.trim(),asset:r.id,createdAt:Date.now()});logAct("photo",f);ok++}
+      const _d={farm:f,date:$("#ph_date").value||cur.date,cow:$("#ph_cow").value.trim(),tag:$("#ph_tag").value,note:$("#ph_note").value.trim(),asset:r.id,createdAt:Date.now()};const _r=await pcol.add(_d);photoDocs[_r.id]=_d;if(_d.tag==="번식 진료(수의사)")vetId=_r.id;logAct("photo",f);ok++}
     catch(err){toast(photoErr(err));break}}
-  setStatus(ok?"ok":"err",ok?`사진 ${ok}장 저장됨`:"사진 저장 실패");if(ok){$("#ph_note").value="";toast(`사진 ${ok}장을 저장했습니다`)}});
+  setStatus(ok?"ok":"err",ok?`사진 ${ok}장 저장됨`:"사진 저장 실패");if(ok){$("#ph_note").value="";toast(`사진 ${ok}장을 저장했습니다`)}if(ok&&vetId)photoAI(vetId)});
 $("#phFilter").addEventListener("click",e=>{const b=e.target.closest("[data-phf]");if(b){phFilter=b.dataset.phf;renderPhotos()}});
 function photoPrompt(p){const tt=curTest(p.farm).t,c=tt?(tt.cows||[]).find(x=>x.id===p.cow):null;
     if(p.tag==="번식 진료(수의사)")return `수의사 번식 진료 기록 사진(개체별 진료·처치 내용)입니다.${p.note?`\n현장 메모: ${p.note}`:""}\n사진에 적힌 내용만 근거로 개체별로 깔끔히 정리하세요. 한국어, 마크다운 기호 없이.\n개체마다 한 줄로: 관리번호 · 날짜(있으면) · 진단·소견(임신·공태·발정·자궁 등) · 처치·투약 · 다음 조치/재검일\n관리번호 순으로 정렬. 안 보이거나 애매한 글자는 ?로 표시하고, 사진에 없는 내용은 지어내지 마세요.\n맨 끝에 요약 2~3줄: 임신감정 대상·재수정 필요·주의 개체.`;
