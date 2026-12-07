@@ -2063,7 +2063,13 @@ function startApp(colf){
   readOnly=myRole==="viewer";hideGate();
   const ab=$("#acctBtn");ab.hidden=false;ab.textContent=myRole==="owner"?"관리":"계정";
   setStatus("",readOnly?"보기 전용":"목장 이름을 넣으면 저장됩니다");
-  const lt=setTimeout(()=>{if(!records.length)setStatus("err","기록을 아직 못 불러왔습니다")},10000);
+  const lt=setTimeout(()=>{if(records.length)return;
+    let tried=false;try{tried=sessionStorage.getItem("fc-autofix")==="1"}catch(e){}
+    if(tried){setStatus("err","기록을 아직 못 불러왔습니다 — 앱을 다시 열어 주세요");return}
+    try{sessionStorage.setItem("fc-autofix","1")}catch(e){}
+    const f=firebase.firestore();
+    f.terminate().then(()=>f.clearPersistence()).catch(()=>{}).then(()=>location.reload());
+  },12000);
   col.onSnapshot(s=>{if(!s.metadata.fromCache)clearTimeout(lt);records=s.docs.map(d=>({id:d.id,data:normalize(d.data())}));refreshViews();
     if(!curId&&!cur.farm&&records.length&&!readOnly)setStatus("","기록 "+records.length+"건")},
    e=>{clearTimeout(lt);setStatus("err",e?.code==="permission-denied"?"권한이 없습니다":"기록을 불러오지 못했습니다")});
