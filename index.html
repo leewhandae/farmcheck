@@ -1356,7 +1356,7 @@ document.querySelectorAll(".tabs button").forEach(b=>b.addEventListener("click",
 let ckPane=(()=>{try{return localStorage.getItem("ckPane")||"insp"}catch(e){return"insp"}})();
 function setCkPane(p){ckPane=p;try{localStorage.setItem("ckPane",p)}catch(e){}
   document.querySelectorAll("#ckSeg button").forEach(b=>b.classList.toggle("on",b.dataset.ck===p));
-  document.querySelectorAll(".ck-pane").forEach(x=>x.hidden=x.dataset.ckp!==p);if(p==="photo")renderPhotos();scrollTo(0,0)}
+  document.querySelectorAll(".ck-pane").forEach(x=>x.hidden=x.dataset.ckp!==p);if(p==="photo")setTimeout(renderPhotos,0);scrollTo(0,0)}
 $("#ckSeg").addEventListener("click",e=>{const b=e.target.closest("[data-ck]");if(b)setCkPane(b.dataset.ck)});
 setCkPane(ckPane);
 let tt;function toast(m){const t=$("#toast");t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,2400)}
@@ -1852,6 +1852,7 @@ $("#ph_file").addEventListener("change",async e=>{const files=[...e.target.files
   setStatus(ok?"ok":"err",ok?`사진 ${ok}장 저장됨`:"사진 저장 실패");if(ok){$("#ph_note").value="";toast(`사진 ${ok}장을 저장했습니다`)}});
 $("#phFilter").addEventListener("click",e=>{const b=e.target.closest("[data-phf]");if(b){phFilter=b.dataset.phf;renderPhotos()}});
 function photoPrompt(p){const tt=curTest(p.farm).t,c=tt?(tt.cows||[]).find(x=>x.id===p.cow):null;
+    if(p.tag==="번식 진료(수의사)")return `수의사 번식 진료 기록 사진(개체별 진료·처치 내용)입니다.${p.note?`\n현장 메모: ${p.note}`:""}\n사진에 적힌 내용만 근거로 개체별로 깔끔히 정리하세요. 한국어, 마크다운 기호 없이.\n개체마다 한 줄로: 관리번호 · 날짜(있으면) · 진단·소견(임신·공태·발정·자궁 등) · 처치·투약 · 다음 조치/재검일\n관리번호 순으로 정렬. 안 보이거나 애매한 글자는 ?로 표시하고, 사진에 없는 내용은 지어내지 마세요.\n맨 끝에 요약 2~3줄: 임신감정 대상·재수정 필요·주의 개체.`;
     const cl=c?`${tt.testDate} 검정: ${c.parity??"?"}산, 비유 ${c.dim??"?"}일, 유량 ${c.milk??"?"}kg, 체세포 ${c.scc??"?"}천, 번식상태 ${c.status||"?"}${c.last_ai?` (최종수정 ${c.last_ai})`:""}, BCS ${c.bcs??"?"}, 공태 ${c.open_days??"?"}일, 수정 ${c.services??"?"}회`:"";
     const prompt=`젖소 목장 번식 컨설팅 현장 사진입니다.\n분류: ${p.tag}\n${p.cow?`개체 관리번호: ${p.cow}\n`:""}${cl?`최근 검정 기록: ${cl}\n`:""}${p.note?`현장 메모: ${p.note}\n`:""}\n사진에서 실제로 보이는 것만 근거로 한국어로 짧게 답하세요.\n1) 관찰 소견 (2~4줄)\n2) 의심되는 상태와 그 이유\n3) 현장에서 바로 확인하거나 조치할 것 (2~3개)\n마지막 줄에 확진과 치료는 수의사 진찰이 필요하다는 안내를 한 줄로 씁니다.\n사진으로 판단할 수 없으면 그렇다고 말하고 어떤 사진이 더 필요한지 적습니다. 마크다운 기호 없이 씁니다.`;
   return prompt}
