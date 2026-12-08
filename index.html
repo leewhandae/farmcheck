@@ -889,7 +889,7 @@ function farmData(name){
   let ins=records.filter(r=>r.data.farm.trim()===n).map(r=>r.id===curId?{id:r.id,data:cur,now:true}:r);
   if(!curId&&n)ins.push({id:null,data:cur,now:true});
   ins.sort((a,b)=>(a.data.date||"").localeCompare(b.data.date||""));
-  let ms=Object.values(milkDocs).filter(d=>d.farm===n).map(d=>d.month===selMonth?{...d,weeks:mcur,now:true}:d);
+  let ms=Object.values(milkDocs).filter(d=>d.farm===n).map(d=>d.month===selMonth?{...d,weeks:hasWeeks(mcur)?mcur:d.weeks,now:true}:d);
   if(n&&hasWeeks(mcur)&&!ms.some(d=>d.month===selMonth))ms.push({farm:n,month:selMonth,weeks:mcur,now:true});
   ms.sort((a,b)=>a.month.localeCompare(b.month));
   return{ins,ms};
