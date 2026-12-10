@@ -1125,6 +1125,26 @@ function consultText(farm){const D=consultData(farm);if(!D)return"";const {t,F,P
   if(D.hp.length)L.push("",`■ 건강 플러스 ${D.hp.length}두`,...D.hp.map(r=>`- ${r.no} ${r.cond||""}${r.m?` (${r.m.parity??"?"}산, 비유 ${r.m.dim??"?"}일${r.m.scc>200?", 체세포 "+r.m.scc:""})`:""}`));
   if(D.ins.length)L.push("",`■ 수정 대상 ${D.ins.length}두`,...D.ins.map(r=>`- ${r.no} 발정 ${r.at||""}${r.m?.services?` (수정 ${r.m.services}회)`:""}`));
   return L.join("\n")}
+/* 카톡 보고서 기간 분할: 그달=전체(consultText), 그주·당일=그 기간에 올라온 자료만 짧게 */
+function periodWin(period){const T=today();if(period==="day")return[T,T];const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());d.setDate(d.getDate()-6);return[d.toISOString().slice(0,10),T]}
+function consultShort(farm,period){const f=(farm||"").trim();if(!f)return"";
+  const [s,e]=periodWin(period),lab=period==="day"?"당일":"이번 주";
+  const pd=p=>((p.date||"").slice(0,10))||(p.createdAt?new Date(p.createdAt-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10):"");
+  const inw=d=>{d=(d||"").slice(0,10);return!!d&&d>=s&&d<=e};
+  const L=[`[${lab} 보고] ${f}${ownerOf(f)?" ("+ownerOf(f)+")":""} · ${period==="day"?e:s+"~"+e}`];
+  const D=consultData(f);
+  if(D&&D.F){const dg=diagnoses(D.F).slice(0,3);if(dg.length){L.push("","■ 핵심");dg.forEach((x,n)=>L.push(`${n+1}. ${x.p}: ${x.e}`,`   → ${x.a}`))}}
+  let any=false;
+  const vp=Object.values(photoDocs).filter(p=>p.farm===f&&p.tag==="번식 진료(수의사)"&&p.ai&&inw(pd(p))).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0))[0];
+  if(vp){any=true;L.push("",`■ 수의사 번식 진료 (${pd(vp)})`);(vp.ai||"").split("\n").map(x=>x.trim()).filter(Boolean).slice(0,12).forEach(x=>L.push("- "+x.replace(/^[-●•▶]\s*/,"")))}
+  records.filter(r=>r.data.farm===f&&inw(r.data.date)).sort((a,b)=>(b.data.date||"").localeCompare(a.data.date||"")).forEach(r=>{const n=(r.data.notes||"").trim();if(n){any=true;L.push("",`■ 현장 점검 (${r.data.date})`,...n.split("\n").map(x=>x.trim()).filter(Boolean).map(x=>"- "+x))}});
+  const ph=Object.values(photoDocs).filter(p=>p.farm===f&&p.tag!=="번식 진료(수의사)"&&inw(pd(p))&&(p.note||"").trim());
+  if(ph.length){any=true;L.push("","■ 사진 메모");ph.sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)).forEach(p=>L.push(`- ${pd(p)}${p.tag?" ["+p.tag+"]":""} ${(p.note||"").trim()}`))}
+  if(D&&D.sx&&inw(D.sx.date)){
+    if(D.ins&&D.ins.length){any=true;L.push("",`■ 수정 대상 ${D.ins.length}두 (smaXtec ${D.sx.date})`,...D.ins.map(r=>`- ${r.no} 발정 ${r.at||""}`))}
+    if(D.hp&&D.hp.length){any=true;L.push("",`■ 건강 확인 ${D.hp.length}두`,...D.hp.map(r=>`- ${r.no} ${r.cond||""}`))}}
+  if(!any)L.push("",`· ${lab}에 올라온 새 자료(진료기록·점검·사진·발정)가 없습니다.`);
+  return L.join("\n")}
 
 let repTab=(()=>{try{return localStorage.getItem("repTab")||"prod"}catch(e){return"prod"}})();
 function renderReport(){
@@ -1154,7 +1174,9 @@ function renderReport(){
   <div class="card stack"><pre class="out" id="repText"></pre><button class="btn primary" id="copyRep" type="button">점검 결과 글 복사</button></div>`;
   const TABS=[["prod","생산성"],["breed","번식"],...(C.hasSx?[["sx","smaXtec"]]:[]),["insp","현장 점검"]];if(!TABS.some(x=>x[0]===repTab))repTab="prod";
   V.innerHTML=`<div class="sec-h">리포트 <small>최신 검정·smaXtec 기준 · 자동 갱신</small></div>${C.head}
-  <div class="rec-act" style="margin:0 0 4px"><button class="btn" type="button" id="mrOpen"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/></svg> 월별 성적 리포트 (인쇄)</button><button class="btn" type="button" id="cCopy">카톡 보고서 복사</button></div>
+  <div class="rec-act" style="margin:0 0 4px"><button class="btn" type="button" id="mrOpen"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/></svg> 월별 성적 리포트 (인쇄)</button></div>
+  <div class="muted" style="margin:8px 0 3px;font-size:13px">카톡 보고서 복사 — 기간 선택</div>
+  <div class="rec-act" style="margin:0 0 4px"><button class="btn" type="button" id="cDay">당일</button><button class="btn" type="button" id="cWeek">그주</button><button class="btn" type="button" id="cCopy">그달(전체)</button></div>
   <div class="seg2 rep-seg" id="repSeg">${TABS.map(([k,l])=>`<button type="button" data-rt="${k}" class="${k===repTab?"on":""}">${l}</button>`).join("")}</div>
   <div class="rep-pane" data-pane="prod"${repTab!=="prod"?" hidden":""}>${C.prod}${milkCard}</div>
   <div class="rep-pane" data-pane="breed"${repTab!=="breed"?" hidden":""}>${C.breed}</div>
@@ -1164,7 +1186,9 @@ function renderReport(){
   $("#repSeg").onclick=e=>{const bt=e.target.closest("[data-rt]");if(!bt)return;repTab=bt.dataset.rt;try{localStorage.setItem("repTab",repTab)}catch(_){}
     V.querySelectorAll("[data-rt]").forEach(x=>x.classList.toggle("on",x===bt));V.querySelectorAll(".rep-pane").forEach(x=>x.hidden=x.dataset.pane!==repTab)};
   $("#mrOpen").onclick=()=>openMonthlyReport(cur.farm,selTest[(cur.farm||"").trim()]);
-  $("#cCopy").onclick=()=>{const txt=consultText(cur.farm);if(!txt){toast("보낼 검정·smaXtec 자료가 없습니다");return}copyText(txt,"보고서를 복사했습니다. 카톡에 붙여넣으세요")};
+  $("#cCopy").onclick=()=>{const txt=consultText(cur.farm);if(!txt){toast("보낼 검정·smaXtec 자료가 없습니다");return}copyText(txt,"그달(전체) 보고서를 복사했습니다. 카톡에 붙여넣으세요")};
+  $("#cDay").onclick=()=>{if(!cur.farm.trim()){toast("맨 위에서 목장을 먼저 고르세요");return}copyText(consultShort(cur.farm,"day"),"당일 보고서를 복사했습니다. 카톡에 붙여넣으세요")};
+  $("#cWeek").onclick=()=>{if(!cur.farm.trim()){toast("맨 위에서 목장을 먼저 고르세요");return}copyText(consultShort(cur.farm,"week"),"이번 주 보고서를 복사했습니다. 카톡에 붙여넣으세요")};
   $("#copyRep").onclick=()=>{const txt=reportText(d,curId);navigator.clipboard.writeText(txt).then(()=>toast("복사했습니다. 카톡에 붙여넣으세요"),()=>{const r=document.createRange();r.selectNodeContents($("#repText"));const s=getSelection();s.removeAllRanges();s.addRange(r);toast("글을 선택했습니다. 길게 눌러 복사하세요")})};
 }
 
