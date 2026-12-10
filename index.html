@@ -1889,7 +1889,7 @@ new MutationObserver(()=>hydrate()).observe(document.body,{childList:true,subtre
 function photoCard(id,p,withCow=true){return`<div class="ph" data-ph="${esc(id)}">${okAsset(p.asset)?`<img data-blob="${p.asset}" alt="${esc(p.tag)} ${esc(p.cow||"")}" data-zoom>`:`<div style="aspect-ratio:4/3;background:var(--sunk)"></div>`}
   <div class="ph-b"><div class="chips"><span class="pill n">${esc(p.tag||"기타")}</span>${p.cow&&withCow?`<button type="button" class="chip cowchip" data-cow="${esc(p.cow)}">${esc(p.cow)}</button>`:""}</div>
   <span class="muted num">${esc(p.date||"")}</span>${p.note?`<span>${esc(p.note)}</span>`:""}
-  ${p.ai?`<details><summary>Claude 판독</summary><div class="ai-t">${esc(p.ai)}</div></details>`:""}
+  ${p.ai?`<details><summary>Claude 판독</summary><div class="ai-t">${esc(p.ai)}</div></details>`:(p.tag==="번식 진료(수의사)"?`<span class="pill w" style="font-size:12px">분석 대기 중…</span>`:"")}
   <div class="rec-act">${!readOnly&&assets?`<button class="btn sm" type="button" data-phai>판독 질문</button><button class="btn sm" type="button" data-phpaste>${p.ai?"판독 수정":"판독 저장"}</button><button class="btn sm danger" type="button" data-phdel>삭제</button>`:""}</div></div></div>`}
 function renderPhotos(){if(phRunning)return;const f=cur.farm.trim(),G=$("#phGrid"),N=$("#phNote");
   if(!$("#ph_date").value)$("#ph_date").value=cur.date||today();
@@ -1911,7 +1911,7 @@ $("#ph_file").addEventListener("change",async e=>{const files=[...e.target.files
     try{const blob=await shrink(file),r=await assets.upload(blob,{farm:f});
       const _d={farm:f,date:$("#ph_date").value||cur.date,cow:$("#ph_cow").value.trim(),tag:$("#ph_tag").value,note:$("#ph_note").value.trim(),asset:r.id,createdAt:Date.now()};const _r=await pcol.add(_d);photoDocs[_r.id]=_d;if(_d.tag==="번식 진료(수의사)")vetId=_r.id;logAct("photo",f);ok++}
     catch(err){toast(photoErr(err));break}}
-  setStatus(ok?"ok":"err",ok?`사진 ${ok}장 저장됨`:"사진 저장 실패");if(ok){$("#ph_note").value="";toast(`사진 ${ok}장을 저장했습니다`)}if(ok&&vetId)photoAI(vetId)});
+  setStatus(ok?"ok":"err",ok?`사진 ${ok}장 저장됨`:"사진 저장 실패");if(ok){$("#ph_note").value="";toast(vetId?`✓ 사진 ${ok}장 올라갔습니다. 수의 진료 사진은 곧 자동 분석됩니다`:`✓ 사진 ${ok}장을 저장했습니다`)}});
 $("#phFilter").addEventListener("click",e=>{const b=e.target.closest("[data-phf]");if(b){phFilter=b.dataset.phf;renderPhotos()}});
 function photoPrompt(p){const tt=curTest(p.farm).t,c=tt?(tt.cows||[]).find(x=>x.id===p.cow):null;
     if(p.tag==="번식 진료(수의사)")return `${p.farm?p.farm+" 목장의 ":""}수의사 번식 진료 기록 사진입니다.${p.note?`\n현장 메모: ${p.note}`:""}\n맨 첫 줄에 대괄호로 [${p.farm||"목장"} · ${p.date||""}] 머리말을 쓰세요. 단, 사진 속 목장명이나 소 번호가 ${p.farm||"이 목장"}과 다르게 보이면 머리말에 "목장 확인 필요"와 그 이유를 적으세요.\n사진에 적힌 내용만 근거로 개체별로 깔끔히 정리하세요. 한국어, 마크다운 기호 없이.\n개체마다 한 줄로: 관리번호 · 날짜(있으면) · 진단·소견(임신·공태·발정·자궁 등) · 처치·투약 · 다음 조치/재검일\n관리번호 순으로 정렬. 안 보이거나 애매한 글자는 ?로 표시하고, 사진에 없는 내용은 지어내지 마세요.\n맨 끝에 요약 2~3줄: 임신감정 대상·재수정 필요·주의 개체.`;
