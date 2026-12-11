@@ -1054,11 +1054,16 @@ function consultParts(farm){const D=consultData(farm);
     prod+=dxCard(dgAll.filter(d=>!BREED_DX.test(d.p)).slice(0,4),"생산성 핵심","생산성 지표가 기준 안에 있습니다. 지금 관리를 유지하세요.")}
   /* ----- 번식 ----- */
   let breed="";
+  // 최신 검정에 기술분석표가 없으면 수정횟수·초종부는 가장 최근 있는 검정에서 보완(옆에 '○월' 표시)
+  const _tt=farmTests(D.f).map(x=>({x,ind:factsOf(x).ind})).find(o=>o.ind&&o.ind.services_avg!=null);
+  const TB=_tt?_tt.ind:null,tbMon=_tt?(+String(_tt.x.testDate).slice(5,7)+"월"):"";
+  const sv=k=>(i&&i[k]!=null)?i[k]:(TB?TB[k]:null);
+  const svl=(lab,k)=>lab+((i&&i[k]==null&&TB&&TB[k]!=null)?` <small style="font-weight:600;color:var(--muted)">${tbMon}</small>`:"");
   if(i)breed+=`<div class="kgrid">
     ${kpiTile("평균 공태",fmt(i.days_open_avg,0),"일",dl("days_open_avg"),tn("days_open_avg"),"130일↓",jt("days_open_avg",i.days_open_avg))}
     ${kpiTile("예측 분만간격",fmt(i.ci_pred_avg,1),"개월",dl("ci_pred_avg"),tn("ci_pred_avg"),"13.5↓",jt("ci_pred_avg",i.ci_pred_avg))}
-    ${kpiTile("평균 수정횟수",fmt(i.services_avg,1),"회",dl("services_avg"),tn("services_avg"),"2.5↓",jt("services_avg",i.services_avg))}
-    ${kpiTile("평균 초종부일수",fmt(i.first_service_avg,0),"일",dl("first_service_avg"),tn("first_service_avg"),"70일↓",jt("first_service_avg",i.first_service_avg))}</div>`;
+    ${kpiTile(svl("평균 수정횟수","services_avg"),fmt(sv("services_avg"),1),"회",i.services_avg!=null?dl("services_avg"):"",tn("services_avg"),"2.5↓",jt("services_avg",sv("services_avg")))}
+    ${kpiTile(svl("평균 초종부일수","first_service_avg"),fmt(sv("first_service_avg"),0),"일",i.first_service_avg!=null?dl("first_service_avg"):"",tn("first_service_avg"),"70일↓",jt("first_service_avg",sv("first_service_avg")))}</div>`;
   breed+=breedHtml(breedLatest(D.f));
   if(F)breed+=dxCard(dgAll.filter(d=>BREED_DX.test(d.p)).slice(0,4),"번식 핵심","번식 지표가 기준 안에 있습니다.");
   {const vp=Object.values(photoDocs).filter(p=>p.farm===D.f&&p.tag==="번식 진료(수의사)"&&p.ai).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)||(b.date||"").localeCompare(a.date||""))[0];
