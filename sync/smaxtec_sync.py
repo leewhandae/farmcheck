@@ -106,6 +106,20 @@ class Smaxtec:
             return r.json() if r.content else None
         raise RuntimeError(f"권한 없음 {path_shape(path)}")
 
+    def get_json(self, path, body):
+        """JSON 바디를 싣는 GET (smaXtec /data/animals/{id}.json 가 이 방식). 값은 로그에 안 남김."""
+        styles = [self.auth_style] if self.auth_style else ["Bearer ", ""]
+        for st in styles:
+            r = self.s.get(API + path, json=body, timeout=60,
+                           headers={"Authorization": st + self.token})
+            if r.status_code in (401, 403) and not self.auth_style:
+                continue
+            if r.status_code >= 400:
+                raise RuntimeError(f"HTTP {r.status_code} {path_shape(path)}")
+            self.auth_style = st
+            return r.json() if r.content else None
+        raise RuntimeError(f"권한 없음 {path_shape(path)}")
+
 
 def path_shape(p):
     return re.sub(r"[0-9a-f]{24}", ":id", p)
@@ -508,6 +522,120 @@ def load_event_names(sx, status):
         EVENT_LABELS.setdefault(k, v)
 
 
+SERIES_METRICS = ["temp", "act", "rumination"]  # 체온·활동·반추 (반추 이름은 응답 보고 보정)
+
+
+def _epoch_ms(t):
+    """smaXtec 타임스탬프를 ms로. 초(10자리)·ms(13자리)·ISO 문자열 모두 수용."""
+    if isinstance(t, (int, float)):
+        return int(t * 1000) if t < 1e11 else int(t)
+    if isinstance(t, str):
+        s = t.strip()
+        if s.replace(".", "", 1).isdigit():
+            v = float(s)
+            return int(v * 1000) if v < 1e11 else int(v)
+        try:
+            d = datetime.datetime.fromisoformat(s.replace("Z", "+00:00"))
+            return int(d.timestamp() * 1000)
+        except ValueError:
+            return None
+    return None
+
+
+def _series_points(resp):
+    """응답에서 metric별 [(ms, 값)] 뽑기 — 응답 모양이 여러 가지라 유연하게."""
+    out = {}
+    body = resp
+    if isinstance(resp, dict) and isinstance(resp.get("data"), (list, dict)):
+        body = resp["data"]
+    items = []
+    if isinstance(body, list):
+        items = body
+    elif isinstance(body, dict):
+        if (body.get("metric") or body.get("name")) and (body.get("values") or body.get("data")):
+            items = [body]
+        else:
+            items = [{"metric": k, "values": v} for k, v in body.items()]
+    for it in items:
+        if not isinstance(it, dict):
+            continue
+        m = it.get("metric") or it.get("name") or it.get("type")
+        vals = it.get("values") or it.get("data") or it.get("points") or it.get("series")
+        if not m or not isinstance(vals, list):
+            continue
+        pts = []
+        for p in vals:
+            if isinstance(p, (list, tuple)) and len(p) >= 2:
+                ms, y = _epoch_ms(p[0]), p[1]
+            elif isinstance(p, dict):
+                ms = _epoch_ms(p.get("ts") or p.get("time") or p.get("date") or p.get("x") or p.get("timestamp"))
+                y = p.get("value", p.get("val", p.get("y")))
+            else:
+                continue
+            if ms is not None and isinstance(y, (int, float)):
+                pts.append((ms, round(float(y), 2)))
+        if pts:
+            out[str(m)] = pts
+    return out
+
+
+def _pick(points, *keys):
+    """metric 키를 느슨하게 매칭 (temp / activity(act) / rumination(rum))."""
+    for want in keys:
+        for k, v in points.items():
+            if want in k.lower():
+                return v
+    return []
+
+
+def _bucket(points, hours=2):
+    """시간 버킷(기본 2시간)으로 다운샘플 — 버킷별 마지막 값. {버킷ms: 값}."""
+    step = hours * 3600_000
+    b = {}
+    for ms, y in sorted(points):
+        b[(ms // step) * step] = y
+    return b
+
+
+def fetch_series(sx, aid, days=3):
+    """개체 센서 시계열 수집 → [{t:'MM/DD HH:MM', temp, act, rum}] (2시간 간격, 최대 48포인트). 실패 시 ([], shape)."""
+    now = datetime.datetime.now(datetime.timezone.utc)
+    frm = now - datetime.timedelta(days=days)
+    body = {"metrics": SERIES_METRICS, "from_date": frm.isoformat(), "to_date": now.isoformat()}
+    resp = sx.get_json(f"/data/animals/{aid}.json", body)
+    pts = _series_points(resp)
+    temp = _bucket(_pick(pts, "temp"))
+    act = _bucket(_pick(pts, "activ", "act"))
+    rum = _bucket(_pick(pts, "rumin", "rum"))
+    keys = sorted(set(temp) | set(act) | set(rum))[-48:]
+    out = []
+    for k in keys:
+        t = datetime.datetime.fromtimestamp(k / 1000, KST).strftime("%m/%d %H:%M")
+        out.append({"t": t, "temp": temp.get(k), "act": act.get(k), "rum": rum.get(k)})
+    return out, shape(resp)
+
+
+def _attach_series(sx, by_id, rows):
+    """hp/ins 행(알람 개체)에 센서 그래프용 series 붙이기 — 디바이스 있는 개체만, 실행당 예산 내."""
+    sp = None
+    for r in rows:
+        if getattr(sx, "_series_left", 0) <= 0:
+            break
+        a = by_id.get(r.get("_aid"))
+        if not isinstance(a, dict) or not a.get("current_device_id"):
+            continue
+        try:
+            series, shp = fetch_series(sx, a["_id"])
+            sx._series_left -= 1
+            if sp is None:
+                sp = shp  # 첫 개체 응답 모양만(진단)
+            if len(series) >= 3:
+                r["series"] = series
+        except Exception:  # noqa: BLE001
+            sx._series_left -= 1
+    return sp
+
+
 def cow_lists(sx, animals, todos, want_diag):
     by_id = {a.get("_id"): a for a in animals if isinstance(a, dict)}
     hp, ins, diag = [], [], {}
@@ -536,7 +664,7 @@ def cow_lists(sx, animals, todos, want_diag):
         if kind == "health":
             _, label = event_label(ev)
             et = ev.get("event_type") if isinstance(ev, dict) else None
-            hp.append({**row, "cond": label, "at": at, "et": str(et if et is not None else "")})
+            hp.append({**row, "_aid": d.get("animal_id"), "cond": label, "at": at, "et": str(et if et is not None else "")})
         else:
             lc = a.get("lifecycle") if isinstance(a.get("lifecycle"), dict) else {}
             # 수정 적기 = 수정 가능 시작 시각, 수정 후 일수 = 마지막 수정일부터
@@ -548,13 +676,22 @@ def cow_lists(sx, animals, todos, want_diag):
                 except ValueError:
                     pass
             # at = 발정 감지 시각(현황판 'LH'), cond = 수정 적기 시작
-            ins.append({**row, "at": iso_text(lc.get("last_heat_date")) or at, "n": dsi,
+            ins.append({**row, "_aid": d.get("animal_id"), "at": iso_text(lc.get("last_heat_date")) or at, "n": dsi,
                         "cond": f"수정 적기 {iso_text(win)}~" if iso_text(win) else ""})
     hp.sort(key=lambda r: r["no"])
     ins.sort(key=lambda r: r["no"])
+    hp, ins = hp[:60], ins[:60]
+    # 알람 개체 센서 시계열(체온·활동·반추) 붙이기 — 디바이스 있는 개체만, 실행당 예산 내
+    sp_hp = _attach_series(sx, by_id, hp)
+    sp_ins = _attach_series(sx, by_id, ins)
+    sp = sp_hp or sp_ins
+    for r in hp + ins:
+        r.pop("_aid", None)
+    if want_diag and sp:
+        diag["series_probe"] = {"endpoint": "/data/animals/:id.json", "shape": sp}
     if ev_samples:
         diag["event_samples"] = ev_samples
-    return {"hp": hp[:60], "ins": ins[:60]}, diag
+    return {"hp": hp, "ins": ins}, diag
 
 
 def _bdate(v):
@@ -781,38 +918,28 @@ def behaviour(sx, oid, animals, want_diag):
 def metric_probe(sx, animals):
     """개체별 센서 시계열(체온·활동·반추)을 받을 수 있는 API 엔드포인트 탐침 — 값은 안 남기고 모양만."""
     out = {}
-    a = next((x for x in animals if isinstance(x, dict) and x.get("_id")), None)
+    # 센서 달린 개체 우선 (없으면 아무 개체)
+    a = next((x for x in animals if isinstance(x, dict) and x.get("_id") and x.get("current_device_id")), None) \
+        or next((x for x in animals if isinstance(x, dict) and x.get("_id")), None)
     if not a:
         return {"_": "no animal"}
     aid = a.get("_id")
-    dev = a.get("device_id")
-    if not dev and isinstance(a.get("device"), dict):
-        dev = a["device"].get("_id")
     out["animal_keys"] = sorted(a.keys())[:30]
-    out["has_device"] = bool(dev)
-    now = int(time.time()); frm = now - 5 * 24 * 3600
-    gets = [
-        (f"/animals/{aid}/data", {"metrics": "temp", "from_date": frm, "to_date": now}),
-        (f"/animals/{aid}/metrics", {"from_date": frm, "to_date": now}),
-        ("/data", {"animal_id": aid, "metrics": "temp", "from_date": frm, "to_date": now}),
-        ("/data/query", {"animal_id": aid, "metrics": "temp", "from_date": frm, "to_date": now}),
-    ]
-    if dev:
-        gets.append((f"/devices/{dev}/data", {"metrics": "temp", "from_date": frm, "to_date": now}))
-    for path, params in gets:
-        try:
-            out["GET " + path_shape(path)] = shape(sx.get(path, **params))
-        except Exception as e:  # noqa: BLE001
-            out["GET " + path_shape(path)] = str(e)[:80]
-    for body in ({"animal_ids": [aid], "metrics": ["temp"], "from_date": frm, "to_date": now},):
-        try:
-            r = sx.s.post(API + "/data/query", json=body, timeout=60,
-                          headers={"Authorization": (sx.auth_style or "Bearer ") + sx.token})
-            out["POST /data/query"] = (f"{r.status_code} len={len(r.content)} "
-                                       + (json.dumps(shape(r.json()), ensure_ascii=False)[:180]
-                                          if r.status_code < 400 and r.content else r.text[:100]))
-        except Exception as e:  # noqa: BLE001
-            out["POST /data/query"] = str(e)[:80]
+    out["has_device"] = bool(a.get("current_device_id"))
+    now = datetime.datetime.now(datetime.timezone.utc)
+    frm = now - datetime.timedelta(days=3)
+    # 확인된 경로: GET /data/animals/{id}.json (JSON 바디)
+    try:
+        resp = sx.get_json(f"/data/animals/{aid}.json",
+                           {"metrics": SERIES_METRICS, "from_date": frm.isoformat(), "to_date": now.isoformat()})
+        out["GET /data/animals/:id.json"] = shape(resp)
+        out["metrics_found"] = sorted(_series_points(resp).keys())
+    except Exception as e:  # noqa: BLE001
+        out["GET /data/animals/:id.json"] = str(e)[:100]
+    try:
+        out["GET /data/animals/:id/metrics"] = shape(sx.get(f"/data/animals/{aid}/metrics"))
+    except Exception as e:  # noqa: BLE001
+        out["GET /data/animals/:id/metrics"] = str(e)[:100]
     return out
 
 
@@ -872,6 +999,7 @@ def main():
             status["diag"]["login_shape"] = getattr(sx, "login_shape", None)
             status["need_password"] = bool(getattr(sx, "login_failed", False))
         log("smaXtec 로그인 성공")
+        sx._series_left = 80  # 실행당 개체 시계열 수집 상한(API 보호)
         load_event_names(sx, status)
         status["diag"]["login_keys"] = sorted(sx.login_json.keys()) if isinstance(sx.login_json, dict) else str(type(sx.login_json))
 
