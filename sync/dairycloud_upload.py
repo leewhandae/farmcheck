@@ -254,6 +254,48 @@ def _collect_controls(page):
         return {"err": str(e)[:80]}
 
 
+def _wait_preview(page, timeout=20000):
+    """파일등록(blueimp phase1) 후 '검정성적 분석 결과' 미리보기 렌더 대기.
+    등록대상으로 보이는 개체 행수(보이는 체크박스 수, best-effort) 반환. 판단 불가 시 -1.
+    헤드리스에서 고정대기가 모자라 빈 상태로 선택등록되는 문제 방지."""
+    js = ("() => {const vis=e=>!!(e.offsetParent||e.getClientRects().length);"
+          "return Array.from(document.querySelectorAll('input[type=checkbox]')).filter(vis).length;}")
+    deadline = time.time() + timeout / 1000.0
+    last = -1
+    while time.time() < deadline:
+        try:
+            n = page.evaluate(js)
+        except Exception:
+            n = -1
+        last = n
+        if isinstance(n, int) and n >= 1:
+            page.wait_for_timeout(600)  # 살짝 안정화 후 재집계
+            try:
+                return page.evaluate(js)
+            except Exception:
+                return n
+        page.wait_for_timeout(500)
+    return last
+
+
+def _preview_diag(page):
+    """미리보기(phase1) 단계 DOM 진단 — 버튼/체크박스/테이블행수/상태 키워드. 농가자료 아님(키워드만)."""
+    js = ("() => {const vis=e=>!!(e.offsetParent||e.getClientRects().length);"
+          "const q=s=>Array.from(document.querySelectorAll(s));"
+          "const cbs=q('input[type=checkbox]').filter(vis).length;"
+          "const tr=q('table').map(t=>t.querySelectorAll('tr').length).sort((a,b)=>b-a).slice(0,5);"
+          "const btns=q('input[type=button],input[type=submit],button,a').filter(vis)"
+          ".map(e=>({name:e.name||'',id:e.id||'',val:e.value||'',txt:(e.textContent||'').trim().slice(0,20)}))"
+          ".filter(b=>b.name||b.id||b.val||b.txt).slice(0,40);"
+          "const t=(document.body.innerText||'');"
+          "const hints=(t.match(/검정성적 분석 결과|성공적으로|등록되었습니다|자료가 없습니다|등록할|대상/g)||[]).slice(0,12);"
+          "return {checkboxes:cbs, tableRows:tr, buttons:btns, hints:hints};}")
+    try:
+        return page.evaluate(js)
+    except Exception as e:
+        return {"err": str(e)[:80]}
+
+
 def _open_upload_modal(page):
     """엑셀업로드 모달을 열고, 파일 input이 나타날 때까지 대기. 모달 HTML 반환."""
     if not _click_any(page, SEL_OPEN, TXT_OPEN):
@@ -327,10 +369,22 @@ def playwright_upload(cookies, farms, months, args, report, requests_mod):
         browser = p.chromium.launch(headless=True, args=["--no-sandbox"])
         ctx = browser.new_context(user_agent=UA, ignore_https_errors=True)
         ctx.add_cookies(cookies)
-        # 완료 시 confirm/alert 자동 수락(ASP.NET WebForms 흔한 패턴)
-        ctx.on("dialog", lambda d: d.accept())
+        # 완료 시 confirm/alert 자동 수락 + 메시지 캡처("성공적으로 등록되었습니다" 등 = 커밋 성공/사유 신호)
+        dialog_msgs = []
+
+        def _on_dialog(d):
+            try:
+                dialog_msgs.append((d.message or "").strip())
+            except Exception:
+                pass
+            try:
+                d.accept()
+            except Exception:
+                pass
+
+        ctx.on("dialog", _on_dialog)
         page = ctx.new_page()
-        page.set_default_timeout(20000)
+        page.set_default_timeout(60000)
 
         # 쿠키 공유 검증: cattlebreed가 로그인페이지로 튕기면 세션전달 실패.
         page.goto(CATTLE_UPLOAD_URL, wait_until="domcontentloaded")
@@ -378,25 +432,52 @@ def playwright_upload(cookies, farms, months, args, report, requests_mod):
                         fin.set_input_files(tmp)
                         _set_feed_farm(page)  # 목장별 사료회사(이력 재사용, 없으면 퓨리나)
                         page.wait_for_timeout(400)
-                        # 1) 파일등록 = blueimp 업로드 → '검정성적 분석 결과' 미리보기
+                        # 1) 파일등록 = blueimp phase1 업로드 → '검정성적 분석 결과' 미리보기
+                        dialog_msgs.clear()  # 이 파일에 대한 서버 응답(거부/안내)만 보려고 비움
                         if not _click_any(page, SEL_UPLOAD, TXT_UPLOAD):
                             raise RuntimeError("파일등록 버튼 못 찾음(popup_excelupload_upload)")
-                        page.wait_for_timeout(1800)  # phase1(ashx) + 미리보기 렌더
+                        try:
+                            page.wait_for_load_state("networkidle", timeout=30000)
+                        except Exception:
+                            pass
+                        page.wait_for_timeout(1200)  # 거부 다이얼로그가 뜰 여유
+                        # 그 달 검정자료가 없으면(빈 DCIC 파일) 서버가 '[검정성적] 헤더를 찾을 수 없습니다'로 거부함.
+                        # 오류가 아니라 nodata로 건너뛴다(커밋 시도 안 함) — 검정 없는 달의 80/80 실패 방지.
+                        pmsg = " | ".join(m for m in dialog_msgs if m)
+                        if re.search(r"찾을\s*수\s*없|헤더.*없|검정성적.*없", pmsg):
+                            report["nodata"].append(tag + "(검정 없음)")
+                            continue
+                        # 고정대기 대신 미리보기 렌더까지 대기(헤드리스 빈커밋 방지). rows=보이는 개체 체크박스 수.
+                        rows = _wait_preview(page, timeout=20000)
+                        if not report.get("diag_preview"):  # 미리보기 단계 DOM 1회 진단(원인규명용)
+                            report["diag_preview"] = _preview_diag(page)
+                        if rows == 0:
+                            # 미리보기 0행 = 그 달 등록대상 개체 없음(예: 12월 자료 미생성). 커밋 안 함(안전).
+                            report["nodata"].append(tag + "(미리보기0행)")
+                            continue
+                        dialog_msgs.clear()
                         # 2) 선택등록 = 실제 개체 등록(커밋). 전개체 기본선택이라 행선택 불필요.
                         if not _click_any(page, SEL_SAVE, TXT_SAVE):
                             raise RuntimeError("선택등록 버튼 못 찾음(btn_excelparsing_save)")
-                        page.wait_for_timeout(1800)  # 완료 포스트백("성공적으로 등록되었습니다")
+                        try:
+                            page.wait_for_load_state("networkidle", timeout=30000)
+                        except Exception:
+                            pass
+                        page.wait_for_timeout(1500)  # 완료 포스트백/다이얼로그 처리 여유
+                        msg = " | ".join(m for m in dialog_msgs if m)[:140]
                         try:
                             os.remove(tmp)
                         except Exception:
                             pass
-                        # 검증: 이력표에 그 달 파일이 생겼는지 모달 재확인(가장 견고)
+                        # 검증: (1) 완료 다이얼로그 "성공...등록" 또는 (2) 이력표 재확인(가장 견고)
+                        ok_msg = ("성공" in msg and "등록" in msg)
                         page.goto(CATTLE_UPLOAD_URL, wait_until="domcontentloaded")
                         after = _open_upload_modal(page)
-                        if history_has_month(after, mon):
+                        if history_has_month(after, mon) or ok_msg:
                             report["upload"].append(tag)
                         else:
-                            report["error"].append(tag + ": 완료후 이력 미확인")
+                            detail = msg or (("미리보기%s행" % rows) if rows >= 0 else "미리보기미확인")
+                            report["error"].append(tag + ": 완료후 이력 미확인 [" + detail + "]")
                         time.sleep(1)
                     except Exception as e:
                         report["error"].append(f"{tag}: {str(e)[:60]}")
@@ -485,7 +566,7 @@ def main():
     log(f"대상 월({len(months)}): {', '.join(months)}")
 
     report = {"months": months, "skip": [], "upload": [], "nodata": [], "error": [], "no_code": [],
-              "diag": {}}
+              "diag": {}, "diag_preview": {}}
     try:
         playwright_upload(it.cookies_for_playwright(), farms, months, args, report, requests)
     except Exception as e:
@@ -506,6 +587,7 @@ def main():
                 "dry": bool(args.dry_run),
                 "ok": not report["error"],
                 "diag": report.get("diag", {}),  # 모달 컨트롤 인벤토리(셀렉터 보정용)
+                "diag_preview": report.get("diag_preview", {}),  # 미리보기(phase1) 단계 진단(커밋 원인규명용)
             })
             log("Firestore 상태기록 완료(capimeta/dairycloud_upload)")
         except Exception as e:
