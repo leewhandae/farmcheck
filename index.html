@@ -993,7 +993,7 @@ function reportText(data,id){
   return L.join("\n");
 }
 /* ---------- 새 버전 알림: 고칠 때마다 APP_VER를 올리면, 열려 있는 앱에 '새로고침' 안내가 뜹니다 ---------- */
-const APP_VER="2026-12-01.8";
+const APP_VER="2026-12-01.9";
 async function checkVersion(){try{const t=await fetch(location.pathname+"?vc="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=t.match(/const APP_VER="([^"]+)"/);if(m&&m[1]!==APP_VER)$("#verBanner").hidden=false}catch(e){}}
 /* 휴대폰에서 앱을 오래 뒤에 두면 서버 연결이 끊긴 채 화면이 예전 자료에 머무를 수 있어, 돌아올 때 다시 연결합니다 */
 let hidAt=0;
@@ -1095,6 +1095,13 @@ function consultParts(farm){const D=consultData(farm);
     ${kpiTile(svl("평균 수정횟수","services_avg"),fmt(sv("services_avg"),1),"회",i.services_avg!=null?dl("services_avg"):"",tn("services_avg"),"2.5↓",jt("services_avg",sv("services_avg")))}
     ${kpiTile(svl("평균 초종부일수","first_service_avg"),fmt(sv("first_service_avg"),0),"일",i.first_service_avg!=null?dl("first_service_avg"):"",tn("first_service_avg"),"70일↓",jt("first_service_avg",sv("first_service_avg")))}</div>`;
   breed+=breedHtml(breedLatest(D.f));
+  // 건강 확인할 소(건강플러스)·발정 개체를 종합진단에도 노출 — 번호를 눌러 펼치면 smaXtec 상태·발정 + MILCO 정보가 연동돼 보임
+  if(D.hp.length||D.ins.length){
+    const grp=(lab,arr,mk)=>arr.length?`<details class="rost"><summary class="num" style="cursor:pointer;padding:6px 2px">${lab} <b>${arr.length}</b>두 <small class="muted">smaXtec${sx?" "+esc((sx.date||"").slice(5).replace("-","/")):""}</small></summary><div class="cl" style="margin-top:4px">${arr.map(mk).join("")}</div></details>`:"";
+    breed+=`<h2>건강 확인할 소 <small class="muted" style="font-size:13px;font-weight:600">smaXtec 연동 · 번호를 눌러 펼쳐 보세요</small></h2><div class="card">`
+      +grp("건강 플러스",D.hp,r=>cowRow(r,`<span class="pill ${condTone(r.cond)}">${esc(r.cond||"건강 알림")}</span>`))
+      +grp("수정 대상 (발정)",D.ins,r=>cowRow(r,`<span class="pill g">발정 ${esc(r.at||"")}</span>`,r.m&&(r.m.services||0)>=3?`<b style="color:var(--warn)">반복수정 주의</b>`:""))
+      +`</div>`;}
   if(F)breed+=dxCard(dgAll.filter(d=>BREED_DX.test(d.p)).slice(0,4),"번식 핵심","번식 지표가 기준 안에 있습니다.");
   {const vp=Object.values(photoDocs).filter(p=>p.farm===D.f&&p.tag==="번식 진료(수의사)"&&p.ai).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)||(b.date||"").localeCompare(a.date||""))[0];
       if(vp){const lines=(vp.ai||"").split("\n").map(s=>s.trim()).filter(Boolean);
