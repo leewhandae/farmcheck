@@ -778,6 +778,44 @@ def behaviour(sx, oid, animals, want_diag):
     return beh, diag
 
 
+def metric_probe(sx, animals):
+    """개체별 센서 시계열(체온·활동·반추)을 받을 수 있는 API 엔드포인트 탐침 — 값은 안 남기고 모양만."""
+    out = {}
+    a = next((x for x in animals if isinstance(x, dict) and x.get("_id")), None)
+    if not a:
+        return {"_": "no animal"}
+    aid = a.get("_id")
+    dev = a.get("device_id")
+    if not dev and isinstance(a.get("device"), dict):
+        dev = a["device"].get("_id")
+    out["animal_keys"] = sorted(a.keys())[:30]
+    out["has_device"] = bool(dev)
+    now = int(time.time()); frm = now - 5 * 24 * 3600
+    gets = [
+        (f"/animals/{aid}/data", {"metrics": "temp", "from_date": frm, "to_date": now}),
+        (f"/animals/{aid}/metrics", {"from_date": frm, "to_date": now}),
+        ("/data", {"animal_id": aid, "metrics": "temp", "from_date": frm, "to_date": now}),
+        ("/data/query", {"animal_id": aid, "metrics": "temp", "from_date": frm, "to_date": now}),
+    ]
+    if dev:
+        gets.append((f"/devices/{dev}/data", {"metrics": "temp", "from_date": frm, "to_date": now}))
+    for path, params in gets:
+        try:
+            out["GET " + path_shape(path)] = shape(sx.get(path, **params))
+        except Exception as e:  # noqa: BLE001
+            out["GET " + path_shape(path)] = str(e)[:80]
+    for body in ({"animal_ids": [aid], "metrics": ["temp"], "from_date": frm, "to_date": now},):
+        try:
+            r = sx.s.post(API + "/data/query", json=body, timeout=60,
+                          headers={"Authorization": (sx.auth_style or "Bearer ") + sx.token})
+            out["POST /data/query"] = (f"{r.status_code} len={len(r.content)} "
+                                       + (json.dumps(shape(r.json()), ensure_ascii=False)[:180]
+                                          if r.status_code < 400 and r.content else r.text[:100]))
+        except Exception as e:  # noqa: BLE001
+            out["POST /data/query"] = str(e)[:80]
+    return out
+
+
 # ---------------------------------------------------------------- main
 def main():
     import requests
@@ -893,6 +931,10 @@ def main():
                     diag["animals"] = len(animals)
                     if first_diag:
                         diag["animal_fields"] = value_counts(animals)
+                        try:
+                            diag["metric_probe"] = metric_probe(sx, animals)
+                        except Exception as e:  # noqa: BLE001
+                            diag["metric_probe_error"] = str(e)[:80]
                 except Exception as e:  # noqa: BLE001
                     diag["animals_error"] = str(e)
                 try:
