@@ -993,7 +993,7 @@ function reportText(data,id){
   return L.join("\n");
 }
 /* ---------- 새 버전 알림: 고칠 때마다 APP_VER를 올리면, 열려 있는 앱에 '새로고침' 안내가 뜹니다 ---------- */
-const APP_VER="2026-12-01.9";
+const APP_VER="2026-12-01.10";
 async function checkVersion(){try{const t=await fetch(location.pathname+"?vc="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=t.match(/const APP_VER="([^"]+)"/);if(m&&m[1]!==APP_VER)$("#verBanner").hidden=false}catch(e){}}
 /* 휴대폰에서 앱을 오래 뒤에 두면 서버 연결이 끊긴 채 화면이 예전 자료에 머무를 수 있어, 돌아올 때 다시 연결합니다 */
 let hidAt=0;
@@ -1025,6 +1025,19 @@ function sxTrend(farm){const md=d=>String(d||"").slice(5).replace("-","/");
     return`<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid rgba(255,255,255,.07)"><span style="flex:0 0 72px;font-size:13px">${lab}</span><b class="num" style="flex:0 0 38px;color:${col}">${last==null?"–":last}</b><span class="num muted" style="flex:0 0 40px;font-size:12px">${dl}</span><span style="flex:1;text-align:right">${sp||'<small class="muted">기록 부족</small>'}</span></div>`}).filter(Boolean).join("");
   if(!rows)return"";
   return`<h2>smaXtec 추이 <small class="muted" style="font-size:13px;font-weight:600">최근 ${recs.length}회 기록</small></h2><div class="card">${rows}<div class="muted" style="margin-top:6px;font-size:12px">기록일: ${recs.map(r=>md(r.date)).join(" · ")}</div></div>`}
+/* 개체별 센서 시계열 미니 그래프: smaXtec 볼루스의 체온·활동·반추 추이를 작은 다중선으로. r.series=[{t,temp,act,rum}] */
+function sxCowGraph(r){const s=r&&r.series;if(!Array.isArray(s)||s.length<3)return"";
+  const W=280,H=66,pad=4,n=s.length;
+  const line=(key,col)=>{const vs=s.map(p=>p&&p[key]!=null&&p[key]!==""?+p[key]:null);const real=vs.filter(v=>v!=null&&!isNaN(v));if(real.length<2)return"";
+    const mx=Math.max(...real),mn=Math.min(...real),rng=mx-mn||1;
+    const pts=vs.map((v,i)=>(v==null||isNaN(v))?null:[pad+i/(n-1)*(W-2*pad),H-pad-((v-mn)/rng)*(H-2*pad)]).filter(Boolean);
+    if(pts.length<2)return"";
+    const d=pts.map((p,i)=>(i?"L":"M")+p[0].toFixed(1)+" "+p[1].toFixed(1)).join(" ");
+    return`<path d="${d}" fill="none" stroke="${col}" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" opacity=".92"/>`};
+  const paths=line("temp","#38bdf8")+line("act","#a78bfa")+line("rum","#34d399");
+  if(!paths)return"";
+  const t0=(s[0]&&s[0].t)||"",t1=(s[n-1]&&s[n-1].t)||"";
+  return`<div class="cl-graph" style="padding:2px 4px 7px"><svg width="100%" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="height:${H}px;display:block;overflow:visible">${paths}</svg><div class="muted" style="font-size:11px;display:flex;gap:10px"><span style="color:#38bdf8">● 체온</span><span style="color:#a78bfa">● 활동</span><span style="color:#34d399">● 반추</span><span style="margin-left:auto">${esc(t0)} ~ ${esc(t1)}</span></div></div>`}
 /* 번식 현황: smaXtec · MILCO · 종합기술표(DCIC) 중 날짜가 가장 최근인 자료의 값을 항목마다 고릅니다 */
 function breedLatest(f){const ts=farmTests(f).filter(x=>(x.cows||[]).length),t=ts[0]||null,sx=sxLatest(f,"");if(!t&&!sx)return null;
   const F=t?factsOf(t):null,st=F?.status||{},M=v=>t&&v!=null?{v,d:t.testDate,src:"MILCO"}:null,S=v=>sx&&v!=null&&v!==""&&!isNaN(+v)?{v:+v,d:sx.date,src:"smaXtec"}:null;
@@ -1072,7 +1085,7 @@ function consultParts(farm){const D=consultData(farm);
   const dgAll=F?diagnoses(F):[];
   const dxCard=(list,title,empty)=>`<h2>${title}</h2><div class="card">${list.length?`<ol class="key3">${list.map(d=>`<li><b>${esc(d.p)}</b><span>${esc(d.e)}</span><em>→ ${esc(d.a)}</em></li>`).join("")}</ol>`:`<span class="muted">${empty}</span>`}</div>`;
   const cowRow=(r,pill,extra)=>{const m=r.m;const info=m?[m.parity!=null?(m.parity===0?"미경산":m.parity+"산"):"",m.dim!=null?"비유 "+fmt(m.dim,0)+"일":"",m.milk!=null?"유량 "+fmt(m.milk,1)+"kg":"",m.scc!=null&&m.scc>200?`<b style="color:var(--bad)">체세포 ${fmt(m.scc,0)}</b>`:"",m.services?"수정 "+m.services+"회":"",m.open_days!=null&&m.status!=="임신"?"공태 "+m.open_days+"일":"",m.status?"MILCO "+m.status:""].filter(Boolean).join(" · "):`<span class="muted">${cowMeta(r)} · MILCO 검정에 없음</span>`;
-    return`<div class="cl-row"><span class="cl-no num">${esc(r.no||"?")}</span><span class="cl-main">${pill}</span><span class="cl-at num">${esc(r.at||"")}</span><span class="cl-meta">${info}${extra?" · "+extra:""}</span></div>`};
+    return`<div class="cl-row"><span class="cl-no num">${esc(r.no||"?")}</span><span class="cl-main">${pill}</span><span class="cl-at num">${esc(r.at||"")}</span><span class="cl-meta">${info}${extra?" · "+extra:""}</span></div>`+sxCowGraph(r)};
   /* ----- 생산성 ----- */
   let prod="";
   if(i){prod+=`<div class="kgrid">
