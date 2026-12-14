@@ -1048,7 +1048,7 @@ function breedHtml(B){if(!B||!B.rows.length)return"";const md=d=>String(d||"").s
   return table+breedRoster(B,md)}
 /* 각 두수 뒤의 실제 개체번호 명단: 임신/공태/분만/임신감정은 MILCO 검정 로스터에서, 수정 대상(발정)은 smaXtec에서 */
 function breedRoster(B,md){const t=B.t,cows=(t&&t.cows)||[],F=t?factsOf(t):null;
-  const chips=arr=>arr.map(c=>`<span class="pill n num" style="margin:2px 3px">${esc(c.id||c.no||"?")}${c.dim!=null&&c.status!=="임신"?` <small class="muted">${fmt(c.dim,0)}일</small>`:""}</span>`).join("")||`<span class="muted">명단 없음</span>`;
+  const chips=arr=>arr.map(c=>{const no=typeof c==="string"?c:(c.id||c.no||"?");const dim=(c&&typeof c==="object"&&c.dim!=null&&c.status!=="임신")?` <small class="muted">${fmt(c.dim,0)}일</small>`:"";return`<span class="pill n num" style="margin:2px 3px">${esc(no)}${dim}</span>`}).join("")||`<span class="muted">명단 없음</span>`;
   const det=(lab,arr,note)=>arr&&arr.length?`<details class="rost"><summary class="num" style="cursor:pointer;padding:5px 2px">${esc(lab)} <b>${arr.length}</b>두${note?` <small class="muted">${esc(note)}</small>`:""}</summary><div style="padding:4px 2px 8px">${chips(arr)}</div></details>`:"";
   let r="";
   if(cows.length){
