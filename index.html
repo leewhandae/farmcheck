@@ -1009,6 +1009,22 @@ function consultData(farm){const f=(farm||"").trim();if(!f)return null;
   const cowMap={};(t?.cows||[]).forEach(c=>cowMap[normId(c.id)]=c);
   const pick=r=>({...r,m:cowMap[normId(r.no)]||null});
   return{f,t,prev,F,PF,sx,hp:(sx?.hp||[]).map(pick),ins:(sx?.ins||[]).map(pick)}}
+/* smaXtec 추이: 최근 기록일들의 번식 숫자를 미니 그래프(스파크라인)로 보여 가독성을 높임 */
+function sxTrend(farm){const md=d=>String(d||"").slice(5).replace("-","/");
+  const recs=sxList(farm).slice(0,8).reverse();if(recs.length<2)return"";
+  const spark=(vals,col)=>{const nn=vals.map(v=>v==null?null:+v),real=nn.filter(v=>v!=null);if(real.length<2)return"";
+    const mx=Math.max(...real),mn=Math.min(...real),rng=mx-mn||1,W=130,H=30,n=nn.length;
+    const pts=nn.map((v,i)=>v==null?null:[i/(n-1)*W,H-3-((v-mn)/rng)*(H-6)]).filter(Boolean);
+    const d=pts.map((p,i)=>(i?"L":"M")+p[0].toFixed(1)+" "+p[1].toFixed(1)).join(" "),lp=pts[pts.length-1];
+    return`<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="vertical-align:middle;overflow:visible"><path d="${d}" fill="none" stroke="${col}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${lp[0].toFixed(1)}" cy="${lp[1].toFixed(1)}" r="2.8" fill="${col}"/></svg>`};
+  const series=[["임신우",r=>num(r.fert&&r.fert.preg),"#34d399"],["공태우",r=>num(r.fert&&r.fert.open),"#9aa6b2"],["분만우",r=>num(r.fert&&r.fert.fresh),"#9aa6b2"],["임신감정",r=>num(r.todo&&r.todo.preg_check),"#fbbf24"],["수정 대상",r=>((r.ins||[]).length||num(r.todo&&r.todo.insem)),"#34d399"]];
+  const rows=series.map(([lab,f,col])=>{const vals=recs.map(f);if(vals.every(v=>v==null))return"";
+    const rev=vals.slice().reverse().filter(v=>v!=null),last=rev[0],prev=rev.length>1?rev[1]:null;
+    const dl=last!=null&&prev!=null?(last>prev?"▲"+(last-prev):last<prev?"▼"+(prev-last):"→"):"";
+    const sp=spark(vals,col);
+    return`<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid rgba(255,255,255,.07)"><span style="flex:0 0 72px;font-size:13px">${lab}</span><b class="num" style="flex:0 0 38px;color:${col}">${last==null?"–":last}</b><span class="num muted" style="flex:0 0 40px;font-size:12px">${dl}</span><span style="flex:1;text-align:right">${sp||'<small class="muted">기록 부족</small>'}</span></div>`}).filter(Boolean).join("");
+  if(!rows)return"";
+  return`<h2>smaXtec 추이 <small class="muted" style="font-size:13px;font-weight:600">최근 ${recs.length}회 기록</small></h2><div class="card">${rows}<div class="muted" style="margin-top:6px;font-size:12px">기록일: ${recs.map(r=>md(r.date)).join(" · ")}</div></div>`}
 /* 번식 현황: smaXtec · MILCO · 종합기술표(DCIC) 중 날짜가 가장 최근인 자료의 값을 항목마다 고릅니다 */
 function breedLatest(f){const ts=farmTests(f).filter(x=>(x.cows||[]).length),t=ts[0]||null,sx=sxLatest(f,"");if(!t&&!sx)return null;
   const F=t?factsOf(t):null,st=F?.status||{},M=v=>t&&v!=null?{v,d:t.testDate,src:"MILCO"}:null,S=v=>sx&&v!=null&&v!==""&&!isNaN(+v)?{v:+v,d:sx.date,src:"smaXtec"}:null;
@@ -1027,8 +1043,22 @@ function breedLatest(f){const ts=farmTests(f).filter(x=>(x.cows||[]).length),t=t
   add("pci","직전 분만간격","일",[T(TI?.ci_prev_avg)]);
   return{rows,t,sx,tech}}
 function breedHtml(B){if(!B||!B.rows.length)return"";const md=d=>String(d||"").slice(5).replace("-","/");
-  return`<h2>번식 현황 <small class="muted" style="font-size:14px;font-weight:600">smaXtec · MILCO · 종합기술표 중 최근 자료</small></h2><div class="card"><table class="t cmp"><thead><tr><th>항목</th><th>값</th><th>자료 · 날짜</th></tr></thead><tbody>${B.rows.map(r=>{const alt=r.alt.filter(a=>Math.abs(a.v-r.v)>=(r.unit==="두"?3:r.unit==="개월"?.5:10));
-    return`<tr><td>${r.lab}</td><td class="num"><b>${fmt(r.v,r.dec)}</b><small> ${r.unit}</small></td><td><span class="pill ${r.src==="smaXtec"?"g":"n"}">${esc(r.src)}</span> <span class="num">${esc(md(r.d))}</span>${alt.map(a=>`<br><small class="muted">${esc(a.src)} ${esc(md(a.d))}: ${fmt(a.v,r.dec)}${r.unit}</small>`).join("")}</td></tr>`}).join("")}</tbody></table></div>`}
+  const table=`<h2>번식 현황 <small class="muted" style="font-size:14px;font-weight:600">smaXtec · MILCO · 종합기술표 중 최근 자료</small></h2><div class="card"><table class="t cmp"><thead><tr><th>항목</th><th>값</th><th>자료 · 날짜</th></tr></thead><tbody>${B.rows.map(r=>{const alt=r.alt.filter(a=>Math.abs(a.v-r.v)>=(r.unit==="두"?3:r.unit==="개월"?.5:10));
+    return`<tr><td>${r.lab}</td><td class="num"><b>${fmt(r.v,r.dec)}</b><small> ${r.unit}</small></td><td><span class="pill ${r.src==="smaXtec"?"g":"n"}">${esc(r.src)}</span> <span class="num">${esc(md(r.d))}</span>${alt.map(a=>`<br><small class="muted">${esc(a.src)} ${esc(md(a.d))}: ${fmt(a.v,r.dec)}${r.unit}</small>`).join("")}</td></tr>`}).join("")}</tbody></table></div>`;
+  return table+breedRoster(B,md)}
+/* 각 두수 뒤의 실제 개체번호 명단: 임신/공태/분만/임신감정은 MILCO 검정 로스터에서, 수정 대상(발정)은 smaXtec에서 */
+function breedRoster(B,md){const t=B.t,cows=(t&&t.cows)||[],F=t?factsOf(t):null;
+  const chips=arr=>arr.map(c=>`<span class="pill n num" style="margin:2px 3px">${esc(c.id||c.no||"?")}${c.dim!=null&&c.status!=="임신"?` <small class="muted">${fmt(c.dim,0)}일</small>`:""}</span>`).join("")||`<span class="muted">명단 없음</span>`;
+  const det=(lab,arr,note)=>arr&&arr.length?`<details class="rost"><summary class="num" style="cursor:pointer;padding:5px 2px">${esc(lab)} <b>${arr.length}</b>두${note?` <small class="muted">${esc(note)}</small>`:""}</summary><div style="padding:4px 2px 8px">${chips(arr)}</div></details>`:"";
+  let r="";
+  if(cows.length){
+    r+=det("임신우",cows.filter(c=>c.status==="임신"),"MILCO 명단");
+    r+=det("공태우 (미임신)",cows.filter(c=>c.status==="수정"||c.status==="분만"),"MILCO 명단");
+    r+=det("분만우 (30일↓)",cows.filter(c=>c.dim!=null&&c.dim<=30),"MILCO 명단");
+    if(F)r+=det("임신감정 대상",(F.actions&&F.actions["2"])||[],"MILCO 명단");}
+  const ins=(B.sx&&B.sx.ins)||[];
+  if(ins.length)r+=`<details class="rost"><summary class="num" style="cursor:pointer;padding:5px 2px">수정 대상 (발정) <b>${ins.length}</b>두 <small class="muted">smaXtec</small></summary><div style="padding:4px 2px 8px">${ins.map(x=>`<span class="pill g num" style="margin:2px 3px">${esc(x.no||"?")}${x.at?` <small>발정 ${esc(x.at)}</small>`:""}</span>`).join("")}</div></details>`;
+  return r?`<div class="card" style="margin-top:8px"><div class="muted" style="margin-bottom:4px">개체 명단 — 항목을 눌러 번호를 펼쳐 보세요${t?` · MILCO 검정 ${esc(md(t.testDate))}`:""}</div>${r}</div>`:""}
 function breedText(B){if(!B||!B.rows.length)return[];const md=d=>String(d||"").slice(5).replace("-","/");
   return["","■ 번식 현황 (smaXtec·MILCO·종합기술표 중 최근 자료)",...B.rows.map(r=>`- ${r.lab} ${fmt(r.v,r.dec)}${r.unit} (${r.src} ${md(r.d)})`)]}
 const jt=(k,v)=>{const r=IND_MAP[k]?.[5];return r&&v!=null?(r(v)?"":"b"):""};
@@ -1103,6 +1133,7 @@ function consultParts(farm){const D=consultData(farm);
   if(sx){const H=sx.herd||{},day=esc((sx.date||"").slice(5).replace("-","/"));
     sxp+=`<div class="ch"><div><b>smaXtec</b><span>현황 기준일 <b>${esc(sx.date)}</b>${sx.source==="api"?" · 자동 연동":" · 손입력"}</span></div></div>`;
     sxp+=`<div class="card"><div class="kv"><div><span>착유</span><b class="num">${esc(H.milking||"–")}</b></div><div><span>건유</span><b class="num">${esc(H.dry||"–")}</b></div><div><span>육성</span><b class="num">${esc(H.heifer||"–")}</b></div><div><span>임신 / 공태</span><b class="num">${esc(sx.fert?.preg||"–")} / ${esc(sx.fert?.open||"–")}</b></div></div></div>`;
+    sxp+=sxTrend(D.f);
     {const bd=behLatest(D.f,"");if(bd)sxp+=`<h2>소 편안함: 행동</h2><div class="card">${behHtml(bd,{head:false})}<div class="muted" style="margin-top:6px">${esc(behDay(bd))} 기준${bd.beh.src==="api"?" (자동 연동)":""}${bd.beh.group?" · "+esc(bd.beh.group):""} · 참고 기준: 누움 12h↑, 반추 450분↑·누워서 65%↑, 동시 누움 80%↑</div></div>`}
     if(D.hp.length)sxp+=`<h2>건강 확인할 소</h2><div class="cl"><div class="cl-h">건강 플러스 <span class="pill b">${D.hp.length}두</span><small>smaXtec ${day}</small></div>${D.hp.map(r=>cowRow(r,`<span class="pill ${condTone(r.cond)}">${esc(r.cond||"건강 알림")}</span>`)).join("")}</div>`;
     if(D.ins.length)sxp+=`<h2>수정 대상 (발정 감지)</h2><div class="cl"><div class="cl-h">수정 대상 <span class="pill g">${D.ins.length}두</span><small>smaXtec ${day}</small></div>${D.ins.map(r=>cowRow(r,`<span class="pill g">발정 ${esc(r.at||"")}</span>`,r.m&&(r.m.services||0)>=3?`<b style="color:var(--warn)">반복수정 주의</b>`:"")).join("")}</div>`;
