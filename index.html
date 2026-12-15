@@ -1008,7 +1008,7 @@ function reportText(data,id){
   return L.join("\n");
 }
 /* ---------- 새 버전 알림: 고칠 때마다 APP_VER를 올리면, 열려 있는 앱에 '새로고침' 안내가 뜹니다 ---------- */
-const APP_VER="2026-12-01.15";
+const APP_VER="2026-12-01.16";
 async function checkVersion(){try{const t=await fetch(location.pathname+"?vc="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=t.match(/const APP_VER="([^"]+)"/);if(m&&m[1]!==APP_VER)$("#verBanner").hidden=false}catch(e){}}
 /* 휴대폰에서 앱을 오래 뒤에 두면 서버 연결이 끊긴 채 화면이 예전 자료에 머무를 수 있어, 돌아올 때 다시 연결합니다 */
 let hidAt=0;
@@ -1133,7 +1133,8 @@ function consultParts(farm){const D=consultData(farm);
     ${kpiTile("체세포 200천↑",i.scc_ratio==null?"–":fmt(i.scc_ratio*100,0),"%",dl("scc_ratio"),tn("scc_ratio"),"15%↓",jt("scc_ratio",i.scc_ratio))}
     ${kpiTile("MUN 이탈",i.mun_out_ratio==null?"–":fmt(i.mun_out_ratio*100,0),"%",dl("mun_out_ratio"),tn("mun_out_ratio"),"30%↓",jt("mun_out_ratio",i.mun_out_ratio))}</div>`;
     const nt=F.notable;if(nt.primiparous_305_avg||nt.multiparous_305_avg)prod+=`<div class="muted" style="margin:-4px 0 6px">305일 유량(종합기술표) 초산 ${fmt(nt.primiparous_305_avg,0)}kg · 경산 ${fmt(nt.multiparous_305_avg,0)}kg${nt.primiparous_305_avg&&nt.multiparous_305_avg?` (초산/경산 ${fmt(nt.primiparous_305_avg/nt.multiparous_305_avg*100,0)}%, 목표 80%↑)`:""}</div>`;
-    prod+=dxCard(dgAll.filter(d=>!BREED_DX.test(d.p)).slice(0,4),"생산성 핵심","생산성 지표가 기준 안에 있습니다. 지금 관리를 유지하세요.")}
+    prod+=dxCard(dgAll.filter(d=>!BREED_DX.test(d.p)).slice(0,4),"생산성 핵심","생산성 지표가 기준 안에 있습니다. 지금 관리를 유지하세요.");
+    prod+=transitionCard(F,t)}
   /* ----- 번식 ----- */
   let breed="";
   // 최신 검정에 기술분석표가 없으면 수정횟수·초종부는 가장 최근 있는 검정에서 보완(옆에 '○월' 표시)
@@ -1733,6 +1734,24 @@ function diagnoses(F){const i=F.ind,a=F.actions,nt=F.notable,L=F.lists,out=[],P=
   if(i.md_fcs_fls>=Math.max(3,i.herd*.15))out.push({w:4,p:"과비·지방간 위험",e:`MILCO FCS/FLS 판정 ${i.md_fcs_fls}두, 임신우 BCS 3.5 이상 ${nt.fcs_preg_bcs35}두.`,a:"비유말기·건유 전 에너지를 조절하고 건유우 전용 TMR을 씁니다."});
   return out.sort((x,y)=>y.w-x.w);
 }
+
+/* 전환기(건유·분만 전후) 관리 — NASEM 2021(낙농 사양 8판) 전환기 원칙 + MILCO 자료 기반 주의 개체 */
+function transitionCard(F,t){if(!F||!t)return"";
+  const cows=t.cows||[],nt=F.notable;
+  const keto=nt.early_fp_over||[];
+  const overPreg=cows.filter(c=>c.status==="임신"&&(c.bcs||0)>=3.75).map(c=>c.id);
+  const dryDue=F.lists["17"]||[];
+  const row=(lab,ids,note)=>ids.length?`<div class="act"><div class="act-h"><b>${esc(lab)}</b><span class="muted">${ids.length}두</span></div><div class="muted" style="font-size:13px;margin:-2px 0 4px">${note}</div><div class="chips">${cowChips(ids,40)}</div></div>`:"";
+  const any=keto.length||overPreg.length||dryDue.length;
+  return`<h2>전환기 관리 <small class="muted" style="font-size:13px;font-weight:600">건유·분만 전후</small></h2><div class="card">`
+    +`<div class="muted" style="font-size:13.5px;line-height:1.65;margin-bottom:10px">NASEM 2021 — 멀리 건유기는 에너지·단백을 낮추고, <b style="color:var(--fg)">분만 전 3주(클로즈업)에 에너지·단백을 높입니다</b>(분만 전 대사단백 약 6.7%/건물). 과잉 급여는 이득이 없고, 실제 사료섭취량(DMI)과 BCS에 맞춰 에너지를 조절해 <b style="color:var(--fg)">분만 후 케토시스</b>를 줄입니다.</div>`
+    +(any?row("분만 후 초기 케토시스 위험",keto,"지방/단백비 1.5 초과 — BHB 간이검사, 분만 전후 에너지 보강(수의·영양 상담)")
+        +row("임신말기 과비우 (BCS 3.75↑)",overPreg,"건유 전 과비는 분만 후 케토시스·지방간 위험 — 비유말기부터 에너지 조절")
+        +row("건유 예정 (2주 내)",dryDue,"클로즈업 집중관리 시작 대상")
+      :`<div class="muted">전환기 주의 개체가 없습니다.</div>`)
+    +`<div class="muted" style="margin-top:10px;font-size:13px">BCS 단계별 목표(일반 관리 기준) — 분만 3.25~3.75 · 비유 최저(~60일) 2.5~2.75 · 건유 3.0~3.5 · 분만 후 60일 손실 1.0점 이내.</div>`
+    +`<div class="econ-note">기준 출처: 전환기 에너지·단백·DMI = NASEM 2021(낙농 사양 8판) · BCS 목표 = 일반 관리 기준(extension).</div>`
+    +`</div>`}
 
 /* ---------- MILCO state & rendering ---------- */
 let milcoDocs={},photoDocs={},selTest={},pendingMilco=null,assets=null,sample=null,sampleImg=false,mcolM=null,pcol=null,phFilter="전체",aiRunning=false,phRunning=0;
