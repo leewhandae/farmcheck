@@ -327,6 +327,16 @@ ol.key3 li b{display:block;font-size:17px}ol.key3 li span{display:block;font-siz
 .econ{display:inline-block;margin:2px 0 4px;padding:2px 9px;border-radius:999px;background:color-mix(in srgb,var(--warn) 16%,transparent);color:var(--warn);font-weight:700;font-size:13.5px;font-variant-numeric:tabular-nums}
 ol.key3 li small.econ-cn{display:block;color:var(--muted);font-size:12.5px;margin-top:2px}
 .econ-note{margin-top:12px;padding-top:10px;border-top:1px solid var(--line);color:var(--muted);font-size:12.5px}
+details.econset{margin-top:14px}
+details.econset>summary{cursor:pointer;padding:9px 2px;font-weight:700;font-size:15px;list-style:none}
+details.econset>summary::-webkit-details-marker{display:none}
+details.econset>summary::before{content:"▸ ";color:var(--muted)}
+details.econset[open]>summary::before{content:"▾ "}
+.econgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.econf{display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--muted)}
+.econf input{padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--fg);font-size:15px;font-variant-numeric:tabular-nums;min-height:44px;box-sizing:border-box}
+.econf small{font-size:11.5px}
+.econbtns{display:flex;gap:8px;margin-top:12px}
 table.cmp{min-width:0}table.cmp td:nth-child(2),table.cmp td:nth-child(3){font-weight:800;font-size:18px;width:76px}
 table.cmp td:first-child{white-space:normal;font-family:var(--f-body)}table.cmp td .pill{margin-top:3px}
 @media (max-width:480px){.kgrid{grid-template-columns:repeat(2,minmax(0,1fr))}.kc b{font-size:24px}}
@@ -1008,7 +1018,7 @@ function reportText(data,id){
   return L.join("\n");
 }
 /* ---------- 새 버전 알림: 고칠 때마다 APP_VER를 올리면, 열려 있는 앱에 '새로고침' 안내가 뜹니다 ---------- */
-const APP_VER="2026-12-01.16";
+const APP_VER="2026-12-01.17";
 async function checkVersion(){try{const t=await fetch(location.pathname+"?vc="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=t.match(/const APP_VER="([^"]+)"/);if(m&&m[1]!==APP_VER)$("#verBanner").hidden=false}catch(e){}}
 /* 휴대폰에서 앱을 오래 뒤에 두면 서버 연결이 끊긴 채 화면이 예전 자료에 머무를 수 있어, 돌아올 때 다시 연결합니다 */
 let hidAt=0;
@@ -1274,13 +1284,16 @@ function renderReport(){
   <div class="muted" style="margin:8px 0 3px;font-size:13px">카톡 보고서 복사 — 기간 선택</div>
   <div class="rec-act" style="margin:0 0 4px"><button class="btn" type="button" id="cDay">당일</button><button class="btn" type="button" id="cWeek">그주</button><button class="btn" type="button" id="cCopy">그달(전체)</button></div>
   <div class="seg2 rep-seg" id="repSeg">${TABS.map(([k,l])=>`<button type="button" data-rt="${k}" class="${k===repTab?"on":""}">${l}</button>`).join("")}</div>
-  <div class="rep-pane" data-pane="prod"${repTab!=="prod"?" hidden":""}>${C.prod}${milkCard}</div>
+  <div class="rep-pane" data-pane="prod"${repTab!=="prod"?" hidden":""}>${C.prod}${milkCard}${cur.farm.trim()?econPanel():""}</div>
   <div class="rep-pane" data-pane="breed"${repTab!=="breed"?" hidden":""}>${C.breed}</div>
   ${C.hasSx?`<div class="rep-pane" data-pane="sx"${repTab!=="sx"?" hidden":""}>${C.sx}</div>`:""}
   <div class="rep-pane" data-pane="insp"${repTab!=="insp"?" hidden":""}>${insp}</div>`;
   $("#repText").textContent=reportText(d,curId);
   $("#repSeg").onclick=e=>{const bt=e.target.closest("[data-rt]");if(!bt)return;repTab=bt.dataset.rt;try{localStorage.setItem("repTab",repTab)}catch(_){}
     V.querySelectorAll("[data-rt]").forEach(x=>x.classList.toggle("on",x===bt));V.querySelectorAll(".rep-pane").forEach(x=>x.hidden=x.dataset.pane!==repTab)};
+  {const es=$("#econSave"),er=$("#econReset");
+   if(es)es.onclick=()=>{const o={...ECON};V.querySelectorAll("[data-econ]").forEach(inp=>{const v=parseFloat(inp.value);if(!isNaN(v)&&v>=0)o[inp.dataset.econ]=v});ECON={...ECON_DEF,...o};try{localStorage.setItem("econ",JSON.stringify(ECON))}catch(_){}toast("손실 단가를 저장했습니다");renderReport()};
+   if(er)er.onclick=()=>{ECON={...ECON_DEF};try{localStorage.removeItem("econ")}catch(_){}toast("기본 단가로 되돌렸습니다");renderReport()};}
   $("#mrOpen").onclick=()=>openMonthlyReport(cur.farm,selTest[(cur.farm||"").trim()]);
   $("#cCopy").onclick=()=>{const txt=consultText(cur.farm);if(!txt){toast("보낼 검정·smaXtec 자료가 없습니다");return}copyText(txt,"그달(전체) 보고서를 복사했습니다. 카톡에 붙여넣으세요")};
   $("#cDay").onclick=()=>{if(!cur.farm.trim()){toast("맨 위에서 목장을 먼저 고르세요");return}copyText(consultShort(cur.farm,"day"),"당일 보고서를 복사했습니다. 카톡에 붙여넣으세요")};
@@ -1716,8 +1729,10 @@ const LOWER=new Set(["dim_avg","late_ratio","scc_ratio","mun_out_ratio","prot_lo
 const HIGHER=new Set(["milk_avg","milk_early","milk_late","m305_avg","preg_ratio"]);
 function dTone(k,v,p){if(v==null||p==null||Math.abs(v-p)<1e-9)return"muted";const up=v>p;return LOWER.has(k)?(up?"bad":"good"):HIGHER.has(k)?(up?"good":"bad"):"muted"}
 
-/* 손실액 정량화 가정 단가 — 화면에 명시, 전문가가 조정 가능. 보수적 표준치 */
-const ECON={dayOpen:4000,service:40000,milkKg:1100,sccLossKg:1.5,sccDays:120,open60Delay:30};
+/* 손실액 정량화 가정 단가 — 화면에 명시, 전문가가 조정 가능(이 기기에 저장). 보수적 표준치 */
+const ECON_DEF={dayOpen:4000,service:40000,milkKg:1100,sccLossKg:1.5,sccDays:120,open60Delay:30};
+let ECON={...ECON_DEF};
+try{const _e=JSON.parse(localStorage.getItem("econ")||"null");if(_e&&typeof _e==="object")ECON={...ECON_DEF,..._e}}catch(_){}
 const won=v=>{v=Math.round(v||0);if(v<=0)return"";if(v>=1e8)return"약 "+(Math.round(v/1e7)/10)+"억원";if(v>=1e4)return"약 "+Math.round(v/1e4).toLocaleString()+"만원";return"약 "+v.toLocaleString()+"원"};
 function diagnoses(F){const i=F.ind,a=F.actions,nt=F.notable,L=F.lists,out=[],P=x=>fmt((x||0)*100,0)+"%",few=(xs,n=8)=>xs.slice(0,n).join(", ")+(xs.length>n?` 외 ${xs.length-n}두`:"");
   if((i.days_open_avg||0)>130||(i.ci_pred_avg||0)>13.5)out.push({w:10,p:"번식 지연",e:`평균 공태 ${fmt(i.days_open_avg,0)}일, 예측 분만간격 ${fmt(i.ci_pred_avg,1)}개월, 공태 150일 초과 ${P(i.days_open_150_ratio)}.`,a:"발정 관찰 강화와 수정 후 28~35일 임신감정을 정례화하고, 장기 공태우는 번식 검진으로 계속 수정할지 결정합니다.",c:Math.max(0,(i.days_open_avg||0)-115)*ECON.dayOpen*(i.open_n||0),cn:`공태 목표(115일) 초과분 × 미임신 ${i.open_n||0}두 · 공태 1일 ₩${ECON.dayOpen.toLocaleString()} 가정`});
@@ -1752,6 +1767,14 @@ function transitionCard(F,t){if(!F||!t)return"";
     +`<div class="muted" style="margin-top:10px;font-size:13px">BCS 단계별 목표(일반 관리 기준) — 분만 3.25~3.75 · 비유 최저(~60일) 2.5~2.75 · 건유 3.0~3.5 · 분만 후 60일 손실 1.0점 이내.</div>`
     +`<div class="econ-note">기준 출처: 전환기 에너지·단백·DMI = NASEM 2021(낙농 사양 8판) · BCS 목표 = 일반 관리 기준(extension).</div>`
     +`</div>`}
+
+/* 손실 단가 조정 패널 — 추정 손실액 계산에 쓰는 ECON을 사장님이 수정·저장(이 기기) */
+function econPanel(){const f=[["dayOpen","공태 1일 손실","원"],["service","수정 1회 비용","원"],["milkKg","유대","원/kg"],["sccLossKg","체세포 높은 소 유손실","kg/일"],["sccDays","체세포 손실 적용","일"],["open60Delay","분만후 미수정 지연","일"]];
+  return`<details class="econset"><summary>손실 단가 설정 <small class="muted">추정 손실액 계산 단가 — 목장 실정에 맞게</small></summary>`
+    +`<div class="card"><div class="econgrid">`
+    +f.map(([k,lab,u])=>`<label class="econf"><span>${lab}</span><input type="number" inputmode="decimal" data-econ="${k}" value="${ECON[k]}" min="0" step="any"><small>${u}</small></label>`).join("")
+    +`</div><div class="econbtns"><button type="button" class="btn primary" id="econSave">저장</button><button type="button" class="btn" id="econReset">기본값</button></div>`
+    +`<div class="muted" style="font-size:12.5px;margin-top:8px">이 기기에 저장됩니다. 변경하면 종합진단 추정 손실액이 바로 다시 계산됩니다.</div></div></details>`}
 
 /* ---------- MILCO state & rendering ---------- */
 let milcoDocs={},photoDocs={},selTest={},pendingMilco=null,assets=null,sample=null,sampleImg=false,mcolM=null,pcol=null,phFilter="전체",aiRunning=false,phRunning=0;
