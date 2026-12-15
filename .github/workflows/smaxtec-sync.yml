@@ -6,6 +6,10 @@ on:
     # 또는 앱에서 '지금 업데이트'를 눌렀을 때만 합니다 (sync/smaxtec_sync.py 참고).
     - cron: "2,22,42 * * * *"
   workflow_dispatch: {}      # Actions 화면의 'Run workflow' 버튼으로 바로 실행
+  push:                      # 연동 스크립트를 고쳐 올리면 예약을 기다리지 않고 즉시 1회 실행
+    paths:
+      - "sync/**"
+      - ".github/workflows/smaxtec-sync.yml"
 
 permissions:
   contents: read

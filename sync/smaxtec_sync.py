@@ -979,7 +979,7 @@ def main():
     # 언제 실제로 돌릴지: 직접 실행, 하루 3번(6·12·18시대) 정기, 앱의 '지금 업데이트' 요청
     # (smaXtec은 밤사이 음수 알림 등을 아침 늦게 올리기도 해서 하루 한 번으론 현황판과 어긋납니다)
     now_k = datetime.datetime.now(KST)
-    force = os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch"
+    force = os.environ.get("GITHUB_EVENT_NAME") in ("workflow_dispatch", "push")
     try:
         rq = db.collection("updreq").document("smaxtec").get()
         req_at = (rq.to_dict() or {}).get("at", 0) if rq.exists else 0
