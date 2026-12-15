@@ -516,6 +516,18 @@ h2.tp{border-left:5px solid var(--c);padding-left:9px;color:var(--c)}
 .gp{display:inline-block;min-width:3.2em;text-align:center;font-size:11.5px;font-weight:800;padding:1px 7px;border-radius:999px;color:var(--c);background:color-mix(in srgb,var(--c) 14%,transparent);border:1px solid color-mix(in srgb,var(--c) 40%,transparent);margin-right:4px}
 /* 생산성 탭 전체 = 파랑 */
 #v-prod{--c:var(--c-prod)}#v-prod h2,#v-prod h3{color:var(--c)}#v-prod>h2{border-left:5px solid var(--c);padding-left:9px}#v-prod>.card{border-left:3px solid color-mix(in srgb,var(--c) 55%,transparent)}
+/* 번식 현황 표: 행(두수)을 눌러 개체 명단 펼치기 */
+.brow{border-top:1px solid color-mix(in srgb,var(--muted) 24%,transparent)}
+.brow:first-child{border-top:0}
+.brsum,.brrow{display:flex;align-items:flex-start;gap:8px;padding:9px 3px}
+.brsum{cursor:pointer;list-style:none}
+.brsum::-webkit-details-marker{display:none}
+.brlab{flex:1;min-width:0}
+.brval{white-space:nowrap}
+.brsrc{text-align:right;min-width:88px;font-size:12.5px}
+.brbody{padding:2px 3px 11px}
+.caret{display:inline-block;transition:transform .15s;color:var(--muted);font-size:11px;margin-left:2px}
+details.brow[open] .caret{transform:rotate(90deg)}
 /* 점검표 분야 = 주황, 번식 분야만 분홍 */
 details.cat{border-left:4px solid var(--c-insp)}details.cat[data-cat="repro"]{border-left-color:var(--c-breed)}
 details.cat>summary .cat-name{color:var(--c-insp)}details.cat[data-cat="repro"]>summary .cat-name{color:var(--c-breed)}
@@ -993,7 +1005,7 @@ function reportText(data,id){
   return L.join("\n");
 }
 /* ---------- 새 버전 알림: 고칠 때마다 APP_VER를 올리면, 열려 있는 앱에 '새로고침' 안내가 뜹니다 ---------- */
-const APP_VER="2026-12-01.10";
+const APP_VER="2026-12-01.11";
 async function checkVersion(){try{const t=await fetch(location.pathname+"?vc="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=t.match(/const APP_VER="([^"]+)"/);if(m&&m[1]!==APP_VER)$("#verBanner").hidden=false}catch(e){}}
 /* 휴대폰에서 앱을 오래 뒤에 두면 서버 연결이 끊긴 채 화면이 예전 자료에 머무를 수 있어, 돌아올 때 다시 연결합니다 */
 let hidAt=0;
@@ -1056,9 +1068,31 @@ function breedLatest(f){const ts=farmTests(f).filter(x=>(x.cows||[]).length),t=t
   add("pci","직전 분만간격","일",[T(TI?.ci_prev_avg)]);
   return{rows,t,sx,tech}}
 function breedHtml(B){if(!B||!B.rows.length)return"";const md=d=>String(d||"").slice(5).replace("-","/");
-  const table=`<h2>번식 현황 <small class="muted" style="font-size:14px;font-weight:600">smaXtec · MILCO · 종합기술표 중 최근 자료</small></h2><div class="card"><table class="t cmp"><thead><tr><th>항목</th><th>값</th><th>자료 · 날짜</th></tr></thead><tbody>${B.rows.map(r=>{const alt=r.alt.filter(a=>Math.abs(a.v-r.v)>=(r.unit==="두"?3:r.unit==="개월"?.5:10));
-    return`<tr><td>${r.lab}</td><td class="num"><b>${fmt(r.v,r.dec)}</b><small> ${r.unit}</small></td><td><span class="pill ${r.src==="smaXtec"?"g":"n"}">${esc(r.src)}</span> <span class="num">${esc(md(r.d))}</span>${alt.map(a=>`<br><small class="muted">${esc(a.src)} ${esc(md(a.d))}: ${fmt(a.v,r.dec)}${r.unit}</small>`).join("")}</td></tr>`}).join("")}</tbody></table></div>`;
-  return table+breedRoster(B,md)}
+  // 행(두수)별 개체 목록: smaXtec 값이면 smaXtec breed[](수 일치), 아니면 MILCO 로스터
+  const cowsFor=r=>{const sx=B.sx,t=B.t,cows=(t&&t.cows)||[],F=t?factsOf(t):null,bd=(sx&&sx.breed)||[],useSx=r.src==="smaXtec"&&bd.length;
+    const dimle=c=>c.dim!=null&&c.dim!==""&&+c.dim<=30;
+    if(r.k==="insem"){const ins=(sx&&sx.ins)||[];return ins.length?{kind:"ins",arr:ins}:null}
+    if(r.k==="preg")return useSx?{kind:"bd",arr:bd.filter(c=>c.state==="임신")}:(cows.length?{kind:"mk",arr:cows.filter(c=>c.status==="임신")}:null);
+    if(r.k==="open")return useSx?{kind:"bd",arr:bd.filter(c=>c.state!=="임신")}:(cows.length?{kind:"mk",arr:cows.filter(c=>c.status==="수정"||c.status==="분만")}:null);
+    if(r.k==="fresh")return useSx?{kind:"bd",arr:bd.filter(dimle)}:(cows.length?{kind:"mk",arr:cows.filter(c=>c.dim!=null&&c.dim<=30)}:null);
+    if(r.k==="pcheck"){if(useSx){const a=bd.filter(c=>c.preg_check&&c.preg_check!=="");if(a.length)return{kind:"bd",arr:a}}
+      if(F&&F.actions&&F.actions["2"]&&F.actions["2"].length)return{kind:"mk",arr:F.actions["2"]};return null}
+    return null};
+  const bdChip=c=>{const b=[];if(c.dim!=null&&c.dim!==""&&c.state!=="임신")b.push(esc(String(c.dim))+"일");
+    if(c.ai_date)b.push("수정 "+esc(c.ai_date));else if(c.heat&&c.state!=="임신")b.push("발정 "+esc(c.heat));
+    if(c.preg_check)b.push("감정 "+esc(c.preg_check));
+    return`<span class="pill n num" style="margin:2px 3px">${esc(c.no||c.id||"?")}${b.length?` <small class="muted">${b.join(" · ")}</small>`:""}</span>`};
+  const mkChip=c=>{const no=typeof c==="string"?c:(c.id||c.no||"?");const dim=(c&&typeof c==="object"&&c.dim!=null&&c.status!=="임신")?` <small class="muted">${fmt(c.dim,0)}일</small>`:"";return`<span class="pill n num" style="margin:2px 3px">${esc(no)}${dim}</span>`};
+  const insRow=x=>`<div style="padding:4px 2px;border-top:1px solid color-mix(in srgb,var(--muted) 16%,transparent)"><span class="pill g num">${esc(x.no||"?")}</span>${x.at?` <small class="muted">발정 ${esc(x.at)}</small>`:""}${x.cond?` <small class="muted">${esc(x.cond)}</small>`:""}${sxCowGraph(x)}</div>`;
+  const body=info=>info.kind==="ins"?info.arr.map(insRow).join(""):(info.arr.map(info.kind==="bd"?bdChip:mkChip).join("")||`<span class="muted">명단 없음</span>`);
+  const rowHtml=r=>{const alt=r.alt.filter(a=>Math.abs(a.v-r.v)>=(r.unit==="두"?3:r.unit==="개월"?.5:10));
+    const meta=`<span class="pill ${r.src==="smaXtec"?"g":"n"}">${esc(r.src)}</span> <span class="num">${esc(md(r.d))}</span>${alt.map(a=>`<br><small class="muted">${esc(a.src)} ${esc(md(a.d))}: ${fmt(a.v,r.dec)}${r.unit}</small>`).join("")}`;
+    const val=`<b>${fmt(r.v,r.dec)}</b><small> ${r.unit}</small>`;
+    const info=r.unit==="두"?cowsFor(r):null;
+    if(info&&info.arr&&info.arr.length)
+      return`<details class="brow"><summary class="brsum"><span class="brlab">${esc(r.lab)}<span class="caret">▸</span></span><span class="num brval">${val}</span><span class="brsrc">${meta}</span></summary><div class="brbody">${body(info)}</div></details>`;
+    return`<div class="brow brrow"><span class="brlab">${esc(r.lab)}</span><span class="num brval">${val}</span><span class="brsrc">${meta}</span></div>`};
+  return`<h2>번식 현황 <small class="muted" style="font-size:13px;font-weight:600">smaXtec · MILCO · 종합기술표 중 최근 · 두수를 눌러 개체 보기</small></h2><div class="card">${B.rows.map(rowHtml).join("")}</div>`}
 /* 각 두수 뒤의 실제 개체번호 명단: 임신/공태/분만/임신감정은 MILCO 검정 로스터에서, 수정 대상(발정)은 smaXtec에서 */
 function breedRoster(B,md){const t=B.t,cows=(t&&t.cows)||[],F=t?factsOf(t):null;
   const chips=arr=>arr.map(c=>{const no=typeof c==="string"?c:(c.id||c.no||"?");const dim=(c&&typeof c==="object"&&c.dim!=null&&c.status!=="임신")?` <small class="muted">${fmt(c.dim,0)}일</small>`:"";return`<span class="pill n num" style="margin:2px 3px">${esc(no)}${dim}</span>`}).join("")||`<span class="muted">명단 없음</span>`;
