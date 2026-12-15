@@ -1005,7 +1005,7 @@ function reportText(data,id){
   return L.join("\n");
 }
 /* ---------- 새 버전 알림: 고칠 때마다 APP_VER를 올리면, 열려 있는 앱에 '새로고침' 안내가 뜹니다 ---------- */
-const APP_VER="2026-12-01.12";
+const APP_VER="2026-12-01.13";
 async function checkVersion(){try{const t=await fetch(location.pathname+"?vc="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=t.match(/const APP_VER="([^"]+)"/);if(m&&m[1]!==APP_VER)$("#verBanner").hidden=false}catch(e){}}
 /* 휴대폰에서 앱을 오래 뒤에 두면 서버 연결이 끊긴 채 화면이 예전 자료에 머무를 수 있어, 돌아올 때 다시 연결합니다 */
 let hidAt=0;
@@ -1066,6 +1066,7 @@ function breedLatest(f){const ts=farmTests(f).filter(x=>(x.cows||[]).length),t=t
   add("serv","평균 수정횟수","회",[T(TI?.services_avg)],1);
   add("fs","평균 초종부일수","일",[T(TI?.first_service_avg)]);
   add("pci","직전 분만간격","일",[T(TI?.ci_prev_avg)]);
+  const pi=rows.findIndex(r=>r.k==="insem");if(pi>0)rows.unshift(rows.splice(pi,1)[0]); // 수정 대상(발정)을 맨 위로 고정 — 수정 적기가 시급해 먼저 보이게
   return{rows,t,sx,tech}}
 function breedHtml(B){if(!B||!B.rows.length)return"";const md=d=>String(d||"").slice(5).replace("-","/");
   // 행(두수)별 개체 목록: smaXtec 값이면 smaXtec breed[](수 일치), 아니면 MILCO 로스터
