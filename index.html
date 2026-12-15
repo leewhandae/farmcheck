@@ -332,9 +332,9 @@ details.econset>summary{cursor:pointer;padding:9px 2px;font-weight:700;font-size
 details.econset>summary::-webkit-details-marker{display:none}
 details.econset>summary::before{content:"▸ ";color:var(--muted)}
 details.econset[open]>summary::before{content:"▾ "}
-.econgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.econf{display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--muted)}
-.econf input{padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--fg);font-size:15px;font-variant-numeric:tabular-nums;min-height:44px;box-sizing:border-box}
+.econgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.econf{display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--muted);min-width:0}
+.econf input{width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--fg);font-size:15px;font-variant-numeric:tabular-nums;min-height:44px;box-sizing:border-box}
 .econf small{font-size:11.5px}
 .econbtns{display:flex;gap:8px;margin-top:12px}
 table.cmp{min-width:0}table.cmp td:nth-child(2),table.cmp td:nth-child(3){font-weight:800;font-size:18px;width:76px}
@@ -1018,7 +1018,7 @@ function reportText(data,id){
   return L.join("\n");
 }
 /* ---------- 새 버전 알림: 고칠 때마다 APP_VER를 올리면, 열려 있는 앱에 '새로고침' 안내가 뜹니다 ---------- */
-const APP_VER="2026-12-01.18";
+const APP_VER="2026-12-01.19";
 async function checkVersion(){try{const t=await fetch(location.pathname+"?vc="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=t.match(/const APP_VER="([^"]+)"/);if(m&&m[1]!==APP_VER)$("#verBanner").hidden=false}catch(e){}}
 /* 휴대폰에서 앱을 오래 뒤에 두면 서버 연결이 끊긴 채 화면이 예전 자료에 머무를 수 있어, 돌아올 때 다시 연결합니다 */
 let hidAt=0;
