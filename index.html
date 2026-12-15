@@ -1083,7 +1083,7 @@ function reportText(data,id){
   return L.join("\n");
 }
 /* ---------- 새 버전 알림: 고칠 때마다 APP_VER를 올리면, 열려 있는 앱에 '새로고침' 안내가 뜹니다 ---------- */
-const APP_VER="2026-12-01.22";
+const APP_VER="2026-12-01.23";
 async function checkVersion(){try{const t=await fetch(location.pathname+"?vc="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=t.match(/const APP_VER="([^"]+)"/);if(m&&m[1]!==APP_VER)$("#verBanner").hidden=false}catch(e){}}
 /* 휴대폰에서 앱을 오래 뒤에 두면 서버 연결이 끊긴 채 화면이 예전 자료에 머무를 수 있어, 돌아올 때 다시 연결합니다 */
 let hidAt=0;
@@ -1402,7 +1402,7 @@ function rationCalc(items){let asfed=0,dmi=0,nel=0,cp=0,ndf=0,ca=0,p=0,fndf=0,co
     asfed+=kg;dmi+=dmk;nel+=dmk*f.nel;cp+=dmk*f.cp;ndf+=dmk*f.ndf;ca+=dmk*f.ca;p+=dmk*f.p;if(f.forage)fndf+=dmk*f.ndf;cost+=kg*(+r.price||0)});
   const d=dmi||1;return{asfed,dmi,cost,nelD:nel/d,cpD:cp/d,ndfD:ndf/d,caD:ca/d,pD:p/d,fndfD:fndf/d}}
 function rationTargets(milk){milk=milk||30;const hi=milk>=35,mid=milk>=25;
-  return[["nel","NEL(Mcal/kg)",2,hi?1.65:mid?1.60:1.52,hi?1.75:mid?1.72:1.65],["cp","조단백 CP(%)",1,15,18],["ndf","NDF(%)",0,28,34],["fndf","조사료 NDF(%)",0,19,60],["ca","칼슘 Ca(%)",2,0.60,1.0],["p","인 P(%)",2,0.32,0.45]]}
+  return[["moist","수분 함량(%)",0,45,55],["nel","NEL(Mcal/kg)",2,hi?1.65:mid?1.60:1.52,hi?1.75:mid?1.72:1.65],["cp","조단백 CP(%)",1,15,18],["ndf","NDF(%)",0,28,34],["fndf","조사료 NDF(%)",0,19,60],["ca","칼슘 Ca(%)",2,0.60,1.0],["p","인 P(%)",2,0.32,0.45]]}
 function rationSig(items){return (items||[]).map(r=>`${r.name}|${+r.kg||0}|${+r.price||0}`).sort().join(";")}
 function rationDiff(curItems,baseItems){const map=a=>{const m={};(a||[]).forEach(r=>{m[r.name]={kg:+r.kg||0,price:+r.price||0}});return m};
   const A=map(baseItems),B=map(curItems);const added=[],removed=[],changed=[];
@@ -1455,7 +1455,8 @@ function renderRationRows(){const box=$("#rRows");if(!box)return;
   box.onchange=e=>{if(e.target.classList.contains("r-name")){curRation[+e.target.closest(".rrow").dataset.i].name=e.target.value;rationDirty=true;recalcRation()}};
   box.onclick=e=>{if(e.target.classList.contains("r-del")){curRation.splice(+e.target.closest(".rrow").dataset.i,1);rationDirty=true;renderRationRows();recalcRation()}};}
 function recalcRation(){const c=rationCalc(curRation);
-  const tot=$("#rTot");if(tot)tot.innerHTML=`<div class="rtot"><span>건물섭취 <b class="num">${fmt(c.dmi,1)}</b>kg</span><span>급여 <b class="num">${fmt(c.asfed,1)}</b>kg</span><span>총 사료비 <b class="num">${(c.cost||0).toLocaleString()}</b>원/일</span></div>`;
+  const moist=c.asfed?(1-c.dmi/c.asfed)*100:0;
+  const tot=$("#rTot");if(tot)tot.innerHTML=`<div class="rtot"><span>급여 <b class="num">${fmt(c.asfed,1)}</b>kg</span><span>건물섭취 <b class="num">${fmt(c.dmi,1)}</b>kg</span><span>수분 <b class="num">${fmt(moist,0)}</b>%</span><span>총 사료비 <b class="num">${(c.cost||0).toLocaleString()}</b>원/일</span></div>`;
   const mkEl=$("#rMilk"),milk=mkEl&&mkEl.value!==""?+mkEl.value:null;const milkP=ECON.milkKg||0;
   const so=$("#rSibiOut");if(so){if(!c.cost||!milk){so.innerHTML=`<div class="muted" style="font-size:13px">${!c.cost?"배합을 입력하면":"유량을 넣으면"} 유사비가 계산됩니다.</div>`;}
     else{const income=milk*milkP,ratio=income?c.cost/income:0,iofc=income-c.cost,eff=c.dmi?milk/c.dmi:0;
@@ -1491,10 +1492,10 @@ function recalcRation(){const c=rationCalc(curRation);
     if(!b.tot){co.innerHTML=`<div class="muted" style="font-size:13px">원료마다 업체를 적으면 업체별 사료비 비중이 나옵니다.</div>`;}
     else{co.innerHTML=b.rows.map(([n,v])=>{const p=v/b.tot*100;return `<div class="cobar"><span class="col">${esc(n)}</span><div class="cot"><div class="cof" style="width:${p}%"></div></div><b class="num cov">${Math.round(v).toLocaleString()}원 <small class="muted">${Math.round(p)}%</small></b></div>`}).join("")+`<div class="muted" style="font-size:11.5px;margin-top:7px">일일 총 사료비 ${Math.round(b.tot).toLocaleString()}원 기준</div>`;}}
   const chk=$("#rChk");if(chk){if(!c.dmi){chk.innerHTML=`<div class="muted">배합을 입력하면 영양 점검이 나옵니다.</div>`;}
-    else{const T=rationTargets(milk);const val={nel:c.nelD,cp:c.cpD,ndf:c.ndfD,fndf:c.fndfD,ca:c.caD,p:c.pD};
+    else{const T=rationTargets(milk);const val={moist:moist,nel:c.nelD,cp:c.cpD,ndf:c.ndfD,fndf:c.fndfD,ca:c.caD,p:c.pD};
       chk.innerHTML=`<ol class="chklist">`+T.map(([k,lab,dec,lo,hi])=>{const v=val[k];const st=v<lo?"부족":v>hi?"과잉":"양호";const cls=st==="양호"?"g":st==="과잉"?"w":"b";
         return `<li><span class="clab">${lab}</span><b class="num cval">${fmt(v,dec)}</b><span class="pill ${cls}">${st}</span><small class="muted crng">권장 ${fmt(lo,dec)}~${k==="fndf"?"↑":fmt(hi,dec)}</small></li>`}).join("")+`</ol>`
-        +`<div class="econ-note">일반 비유우 권장범위(건물 기준) 대비 간이 점검입니다. 완전 요구량 배합은 전용 프로그램을 쓰세요. 우유 NEL식·과잉 CP 지양은 NASEM 2021 기준.</div>`;}}}
+        +`<div class="econ-note">일반 비유우 권장범위(건물 기준) 대비 간이 점검입니다. 수분 45~55%는 TMR 건물섭취·선식(사료 고르기) 방지 기준 — 너무 묽으면 섭취 저하, 너무 건조하면 선식·분리. 완전 요구량 배합은 전용 프로그램을 쓰세요. 우유 NEL식·과잉 CP 지양은 NASEM 2021 기준.</div>`;}}}
 function feedPanel(){const flds=[["dm","DM%"],["nel","NEL"],["cp","CP%"],["ndf","NDF%"],["ca","Ca%"],["p","P%"]];
   return`<details class="econset"><summary>원료 성분표 설정 <small class="muted">표준값 — 목장 사료에 맞게 수정</small></summary><div class="card">`
     +`<div class="feedtbl"><div class="fhead"><span>원료</span>${flds.map(f=>`<span>${f[1]}</span>`).join("")}<span>조사료</span><span></span></div>`
