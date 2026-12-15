@@ -337,6 +337,26 @@ details.econset[open]>summary::before{content:"▾ "}
 .econf input{width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--fg);font-size:15px;font-variant-numeric:tabular-nums;min-height:44px;box-sizing:border-box}
 .econf small{font-size:11.5px}
 .econbtns{display:flex;gap:8px;margin-top:12px}
+.rhead,.rrow{display:grid;grid-template-columns:minmax(0,1fr) 72px 84px 34px;gap:8px;align-items:center}
+.rhead{font-size:12px;color:var(--muted);padding:0 2px 6px}
+.rrow{margin-bottom:8px}
+.rrow select,.rrow input{width:100%;min-width:0;padding:9px 8px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--fg);font-size:15px;box-sizing:border-box;font-variant-numeric:tabular-nums}
+.rrow .r-del{padding:0;background:transparent;border:1px solid var(--line);border-radius:9px;color:var(--muted);min-height:38px;cursor:pointer}
+.rbtns{display:flex;gap:8px;margin-top:4px}
+.rtot{display:flex;flex-wrap:wrap;gap:12px;margin-top:12px;padding-top:10px;border-top:1px solid var(--line);font-size:13px;color:var(--muted)}
+.rtot b{color:var(--fg)}
+.rsibi-in{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:10px}
+ol.chklist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:9px}
+ol.chklist li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center}
+ol.chklist .clab{font-size:14px}
+ol.chklist .cval{font-size:15px;text-align:right}
+ol.chklist .crng{grid-column:1/-1;margin-top:-4px;font-size:11.5px}
+.feedtbl{overflow-x:auto}
+.fhead,.frow{display:grid;grid-template-columns:minmax(96px,1.4fr) repeat(6,56px) 40px 30px;gap:6px;align-items:center;min-width:560px}
+.fhead{font-size:11.5px;color:var(--muted);padding-bottom:6px}
+.frow{margin-bottom:6px}
+.frow input[type=text],.frow .f-name,.frow .f-n{width:100%;min-width:0;padding:7px 6px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--fg);font-size:13.5px;box-sizing:border-box;font-variant-numeric:tabular-nums}
+.frow .f-del{background:transparent;border:1px solid var(--line);border-radius:8px;color:var(--muted);cursor:pointer;min-height:34px}
 table.cmp{min-width:0}table.cmp td:nth-child(2),table.cmp td:nth-child(3){font-weight:800;font-size:18px;width:76px}
 table.cmp td:first-child{white-space:normal;font-family:var(--f-body)}table.cmp td .pill{margin-top:3px}
 @media (max-width:480px){.kgrid{grid-template-columns:repeat(2,minmax(0,1fr))}.kc b{font-size:24px}}
@@ -695,6 +715,9 @@ input.in-b{background:var(--bad-soft)!important;color:var(--bad)!important;font-
   <!-- 리포트 -->
   <section class="view" id="v-report" hidden></section>
 
+  <!-- 배합·유사비 -->
+  <section class="view" id="v-ration" hidden></section>
+
   <!-- 기록 -->
   <section class="view" id="v-records" hidden>
     <div class="seg2" id="recMode"><button type="button" data-rm="ov" class="on">목장 한눈에</button><button type="button" data-rm="rec">점검 기록</button><button type="button" data-rm="log">입력·접속 기록</button></div>
@@ -710,6 +733,7 @@ input.in-b{background:var(--bad-soft)!important;color:var(--bad)!important;font-
   <button type="button" data-tab="prod"><svg viewBox="0 0 24 24"><path d="M9 3h6M10 3v4l-3 4v8a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2v-8l-3-4V3"/><path d="M7 14h10"/></svg>산유성적</button>
   <button type="button" data-tab="milco"><svg viewBox="0 0 24 24"><path d="M6 3h9l3 3v15H6z"/><path d="M9 17v-3M12 17v-6M15 17v-4"/></svg>검정성적</button>
   <button type="button" data-tab="report"><svg viewBox="0 0 24 24"><path d="M4 20h16M7 16v-5M12 16V7M17 16v-8"/></svg>종합진단</button>
+  <button type="button" data-tab="ration"><svg viewBox="0 0 24 24"><path d="M3 7h18M3 12h18M3 17h18"/><circle cx="8" cy="7" r="1.6"/><circle cx="14" cy="12" r="1.6"/><circle cx="10" cy="17" r="1.6"/></svg>배합·유사비</button>
   <button type="button" data-tab="records"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>이력관리</button>
 </div></nav>
 <div class="toast" id="toast" hidden></div>
@@ -1018,7 +1042,7 @@ function reportText(data,id){
   return L.join("\n");
 }
 /* ---------- 새 버전 알림: 고칠 때마다 APP_VER를 올리면, 열려 있는 앱에 '새로고침' 안내가 뜹니다 ---------- */
-const APP_VER="2026-12-01.19";
+const APP_VER="2026-12-01.20";
 async function checkVersion(){try{const t=await fetch(location.pathname+"?vc="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=t.match(/const APP_VER="([^"]+)"/);if(m&&m[1]!==APP_VER)$("#verBanner").hidden=false}catch(e){}}
 /* 휴대폰에서 앱을 오래 뒤에 두면 서버 연결이 끊긴 채 화면이 예전 자료에 머무를 수 있어, 돌아올 때 다시 연결합니다 */
 let hidAt=0;
@@ -1302,6 +1326,96 @@ function renderReport(){
 }
 
 
+/* ================= 배합비 · 유사비 (NASEM 간이 점검 + 목장 성적 연동) =================
+   원료 성분은 표준값(DM 기준, 수정 가능). 완전 NASEM 요구량 모델이 아니라, 배합의
+   영양소 농도(%건물)를 일반 권장 범위와 대조하는 간이 점검. 정밀 배합은 전용 프로그램. */
+const FEED_DEF=[
+ {name:"완제 배합사료",dm:88,nel:1.80,cp:18,ndf:18,ca:0.90,p:0.60,forage:false},
+ {name:"옥수수(분쇄)",dm:88,nel:1.96,cp:9.4,ndf:9.5,ca:0.03,p:0.30,forage:false},
+ {name:"대두박",dm:89,nel:1.95,cp:49,ndf:15,ca:0.35,p:0.65,forage:false},
+ {name:"면실(전지)",dm:90,nel:2.00,cp:23,ndf:50,ca:0.16,p:0.60,forage:false},
+ {name:"주정박(DDGS)",dm:90,nel:2.05,cp:29,ndf:38,ca:0.08,p:0.80,forage:false},
+ {name:"비트펄프",dm:88,nel:1.65,cp:9,ndf:45,ca:0.70,p:0.10,forage:false},
+ {name:"미강",dm:90,nel:1.90,cp:13,ndf:24,ca:0.07,p:1.60,forage:false},
+ {name:"옥수수 사일리지",dm:33,nel:1.55,cp:8.5,ndf:45,ca:0.25,p:0.25,forage:true},
+ {name:"알팔파 건초",dm:89,nel:1.30,cp:19,ndf:42,ca:1.40,p:0.25,forage:true},
+ {name:"티모시/연맥 건초",dm:88,nel:1.15,cp:10,ndf:62,ca:0.40,p:0.25,forage:true},
+ {name:"볏짚",dm:90,nel:0.90,cp:4.5,ndf:70,ca:0.35,p:0.10,forage:true}
+];
+function loadFeeds(){try{const f=JSON.parse(localStorage.getItem("feedtable")||"null");if(Array.isArray(f)&&f.length)return f.map(x=>({...x}))}catch(_){}return FEED_DEF.map(x=>({...x}))}
+let FEEDS=loadFeeds();
+function saveFeeds(){try{localStorage.setItem("feedtable",JSON.stringify(FEEDS))}catch(_){}}
+function feedByName(n){return FEEDS.find(f=>f.name===n)||null}
+let rationDocs={},curRation=null,curRationFarm=null,rationDirty=false;
+function rationItems(farm){const id=sanId((farm||"").trim());const d=rationDocs[id];return d&&Array.isArray(d.items)?d.items.map(r=>({...r})):[]}
+async function saveRation(){const f=(cur.farm||"").trim();if(!f||!db||readOnly)return;const id=sanId(f);
+  const body={farm:f,items:(curRation||[]).map(r=>({name:r.name,kg:+r.kg||0,price:+r.price||0})),at:Date.now(),by:(me&&me.email)||""};
+  rationDocs[id]=body;try{await db.colf("ration").doc(id).set(body);rationDirty=false;try{logAct("ration",f)}catch(_){}toast("배합을 저장했습니다 (폰·PC 자동 반영)")}catch(e){toast("저장하지 못했습니다 ("+(e.code||"오류")+")")}}
+function rationCalc(items){let asfed=0,dmi=0,nel=0,cp=0,ndf=0,ca=0,p=0,fndf=0,cost=0;
+  (items||[]).forEach(r=>{const f=feedByName(r.name)||{dm:100,nel:0,cp:0,ndf:0,ca:0,p:0,forage:false};const kg=+r.kg||0,dmk=kg*(f.dm||0)/100;
+    asfed+=kg;dmi+=dmk;nel+=dmk*f.nel;cp+=dmk*f.cp;ndf+=dmk*f.ndf;ca+=dmk*f.ca;p+=dmk*f.p;if(f.forage)fndf+=dmk*f.ndf;cost+=kg*(+r.price||0)});
+  const d=dmi||1;return{asfed,dmi,cost,nelD:nel/d,cpD:cp/d,ndfD:ndf/d,caD:ca/d,pD:p/d,fndfD:fndf/d}}
+function rationTargets(milk){milk=milk||30;const hi=milk>=35,mid=milk>=25;
+  return[["nel","NEL(Mcal/kg)",2,hi?1.65:mid?1.60:1.52,hi?1.75:mid?1.72:1.65],["cp","조단백 CP(%)",1,15,18],["ndf","NDF(%)",0,28,34],["fndf","조사료 NDF(%)",0,19,60],["ca","칼슘 Ca(%)",2,0.60,1.0],["p","인 P(%)",2,0.32,0.45]]}
+function renderRation(){const V=$("#v-ration");if(!V)return;const f=(cur.farm||"").trim();
+  if(!f){V.innerHTML=`<div class="sec-h">배합 · 유사비</div><div class="card"><div class="muted">맨 위에서 목장을 먼저 고르면 배합비·유사비가 나옵니다.</div></div>`;return}
+  if(curRationFarm!==f){curRation=rationItems(f);curRationFarm=f;rationDirty=false}
+  const D=consultData(f);const milkAvg=D&&D.F&&D.F.ind?D.F.ind.milk_avg:null;
+  V.innerHTML=`<div class="sec-h">배합 · 유사비 <small>${esc(f)} · NASEM 간이 점검</small></div>`
+    +`<h2>유사비 분석 <small class="muted" style="font-size:13px;font-weight:600">목장 성적 연동</small></h2>`
+    +`<div class="card"><div class="rsibi-in"><label class="econf" style="max-width:150px"><span>두당 유량(kg/일)</span><input type="number" inputmode="decimal" id="rMilk" min="0" step="any" value="${milkAvg!=null?fmt(milkAvg,1):""}" placeholder="유량"></label>`
+    +`<div class="muted" style="font-size:12.5px;align-self:center">유대 ₩${(ECON.milkKg||0).toLocaleString()}/kg <small>(손실 단가 설정값)</small>${milkAvg!=null?` · 유량은 최근 검정 평균 자동입력`:""}</div></div><div id="rSibiOut"></div></div>`
+    +`<h2>배합비 <small class="muted" style="font-size:13px;font-weight:600">두당 1일 급여량(kg)·단가(원/kg)</small></h2>`
+    +`<div class="card"><div class="rhead"><span>원료</span><span>급여 kg</span><span>원/kg</span><span></span></div><div id="rRows"></div>`
+    +`<div class="rbtns"><button class="btn" type="button" id="rAdd">+ 원료 추가</button>${!readOnly?`<button class="btn primary" type="button" id="rSave">배합 저장</button>`:`<span class="muted" style="font-size:12.5px;align-self:center">보기 전용</span>`}</div><div id="rTot"></div></div>`
+    +`<h2>영양 점검 <small class="muted" style="font-size:13px;font-weight:600">배합 농도 vs 권장범위</small></h2><div class="card" id="rChk"></div>`
+    +feedPanel();
+  renderRationRows();recalcRation();
+  const add=$("#rAdd");if(add)add.onclick=()=>{curRation.push({name:FEEDS[0].name,kg:"",price:""});rationDirty=true;renderRationRows();recalcRation()};
+  const sv=$("#rSave");if(sv)sv.onclick=saveRation;
+  const mk=$("#rMilk");if(mk)mk.oninput=recalcRation;
+  wireFeedPanel();}
+function renderRationRows(){const box=$("#rRows");if(!box)return;
+  box.innerHTML=(curRation||[]).length?curRation.map((r,i)=>`<div class="rrow" data-i="${i}">`
+    +`<select class="r-name">${FEEDS.map(f=>`<option${f.name===r.name?" selected":""}>${esc(f.name)}</option>`).join("")}</select>`
+    +`<input class="r-kg" type="number" inputmode="decimal" min="0" step="any" value="${r.kg!==""&&r.kg!=null?r.kg:""}" placeholder="kg">`
+    +`<input class="r-price" type="number" inputmode="numeric" min="0" step="any" value="${r.price!==""&&r.price!=null?r.price:""}" placeholder="원/kg">`
+    +`<button class="r-del" type="button" aria-label="삭제">✕</button></div>`).join(""):`<div class="muted" style="padding:6px 2px">원료를 추가해 배합을 만드세요.</div>`;
+  box.oninput=e=>{const row=e.target.closest(".rrow");if(!row)return;const r=curRation[+row.dataset.i];
+    if(e.target.classList.contains("r-kg"))r.kg=e.target.value;else if(e.target.classList.contains("r-price"))r.price=e.target.value;rationDirty=true;recalcRation()};
+  box.onchange=e=>{if(e.target.classList.contains("r-name")){curRation[+e.target.closest(".rrow").dataset.i].name=e.target.value;rationDirty=true;recalcRation()}};
+  box.onclick=e=>{if(e.target.classList.contains("r-del")){curRation.splice(+e.target.closest(".rrow").dataset.i,1);rationDirty=true;renderRationRows();recalcRation()}};}
+function recalcRation(){const c=rationCalc(curRation);
+  const tot=$("#rTot");if(tot)tot.innerHTML=`<div class="rtot"><span>건물섭취 <b class="num">${fmt(c.dmi,1)}</b>kg</span><span>급여 <b class="num">${fmt(c.asfed,1)}</b>kg</span><span>총 사료비 <b class="num">${(c.cost||0).toLocaleString()}</b>원/일</span></div>`;
+  const mkEl=$("#rMilk"),milk=mkEl&&mkEl.value!==""?+mkEl.value:null;const milkP=ECON.milkKg||0;
+  const so=$("#rSibiOut");if(so){if(!c.cost||!milk){so.innerHTML=`<div class="muted" style="font-size:13px">${!c.cost?"배합을 입력하면":"유량을 넣으면"} 유사비가 계산됩니다.</div>`;}
+    else{const income=milk*milkP,ratio=income?c.cost/income:null,iofc=income-c.cost,eff=c.dmi?milk/c.dmi:null;
+      const rtone=ratio==null?"muted":ratio<=0.45?"good":ratio<=0.5?"warn":"bad";
+      so.innerHTML=`<div class="kgrid"><div class="kc kc-${ratio<=0.45?"ok":ratio<=0.5?"warn":"bad"}"><span>유사비</span><b class="num">${fmt(ratio*100,1)}<small>%</small></b><em class="muted">사료비÷유대수입 · 45%↓ 권장</em></div>`
+        +`<div class="kc"><span>두당 수익(IOFC)</span><b class="num">${Math.round(iofc).toLocaleString()}<small>원</small></b><em class="muted">유대수입−사료비</em></div>`
+        +`<div class="kc"><span>두당 사료비</span><b class="num">${Math.round(c.cost).toLocaleString()}<small>원</small></b><em class="muted">유대수입 ${Math.round(income).toLocaleString()}원</em></div>`
+        +`<div class="kc"><span>사료효율</span><b class="num">${fmt(eff,2)}</b><em class="muted">유량÷건물섭취 · 1.4↑ 권장</em></div></div>`;}}
+  const chk=$("#rChk");if(chk){if(!c.dmi){chk.innerHTML=`<div class="muted">배합을 입력하면 영양 점검이 나옵니다.</div>`;}
+    else{const T=rationTargets(milk);const val={nel:c.nelD,cp:c.cpD,ndf:c.ndfD,fndf:c.fndfD,ca:c.caD,p:c.pD};
+      chk.innerHTML=`<ol class="chklist">`+T.map(([k,lab,dec,lo,hi])=>{const v=val[k];const st=v<lo?"부족":v>hi?"과잉":"양호";const cls=st==="양호"?"g":st==="과잉"?"w":"b";
+        return `<li><span class="clab">${lab}</span><b class="num cval">${fmt(v,dec)}</b><span class="pill ${cls}">${st}</span><small class="muted crng">권장 ${fmt(lo,dec)}~${k==="fndf"?"↑":fmt(hi,dec)}</small></li>`}).join("")+`</ol>`
+        +`<div class="econ-note">일반 비유우 권장범위(건물 기준) 대비 간이 점검입니다. 완전 요구량 배합은 전용 프로그램을 쓰세요. 우유 NEL식·과잉 CP 지양은 NASEM 2021 기준.</div>`;}}}
+function feedPanel(){const flds=[["dm","DM%"],["nel","NEL"],["cp","CP%"],["ndf","NDF%"],["ca","Ca%"],["p","P%"]];
+  return`<details class="econset"><summary>원료 성분표 설정 <small class="muted">표준값 — 목장 사료에 맞게 수정</small></summary><div class="card">`
+    +`<div class="feedtbl"><div class="fhead"><span>원료</span>${flds.map(f=>`<span>${f[1]}</span>`).join("")}<span>조사료</span><span></span></div>`
+    +FEEDS.map((f,i)=>`<div class="frow" data-i="${i}"><input class="f-name" value="${esc(f.name)}">`
+      +flds.map(([k])=>`<input class="f-n" data-k="${k}" type="number" inputmode="decimal" step="any" value="${f[k]}">`).join("")
+      +`<input class="f-fo" type="checkbox" ${f.forage?"checked":""}><button class="f-del" type="button" aria-label="삭제">✕</button></div>`).join("")
+    +`</div><div class="rbtns"><button class="btn" type="button" id="fAdd">+ 원료</button><button class="btn" type="button" id="fReset">기본값</button></div>`
+    +`<div class="muted" style="font-size:12px;margin-top:6px">성분은 표준 추정값입니다. 사료 분석표가 있으면 그 값으로 바꾸세요. 이 기기에 저장됩니다.</div></div></details>`}
+function wireFeedPanel(){const box=$("#v-ration");if(!box)return;const tbl=box.querySelector(".feedtbl");
+  if(tbl){tbl.oninput=e=>{const row=e.target.closest(".frow");if(!row)return;const i=+row.dataset.i;
+    if(e.target.classList.contains("f-name"))FEEDS[i].name=e.target.value;else if(e.target.classList.contains("f-n"))FEEDS[i][e.target.dataset.k]=+e.target.value||0;saveFeeds();recalcRation()};
+   tbl.onchange=e=>{if(e.target.classList.contains("f-fo")){FEEDS[+e.target.closest(".frow").dataset.i].forage=e.target.checked;saveFeeds();recalcRation()}};
+   tbl.onclick=e=>{if(e.target.classList.contains("f-del")){FEEDS.splice(+e.target.closest(".frow").dataset.i,1);saveFeeds();renderRation()}};}
+  const fa=box.querySelector("#fAdd");if(fa)fa.onclick=()=>{FEEDS.push({name:"새 원료",dm:88,nel:1.6,cp:12,ndf:30,ca:0.3,p:0.3,forage:false});saveFeeds();renderRation()};
+  const fr=box.querySelector("#fReset");if(fr)fr.onclick=()=>{FEEDS=FEED_DEF.map(x=>({...x}));saveFeeds();renderRation();toast("기본 성분표로 되돌렸습니다")};}
+
 /* ================= 월별 성적 리포트 (PC·인쇄용 A4 3장): MILCO 검정 월별 추이 + 유생산 + 번식·조치 ================= */
 function mrStats(t){const cs=t.cows||[],avg=xs=>{xs=xs.filter(x=>x!=null);return xs.length?xs.reduce((a,x)=>a+x,0)/xs.length:null};
   const F=factsOf(t),i=F.ind,sum=cs.reduce((a,c)=>a+(c.milk||0),0);
@@ -1520,8 +1634,8 @@ $("#newBtn").addEventListener("click",async()=>{await flushAll();cur=blank();cur
 
 /* ---------- tabs & toast ---------- */
 function tab(n){document.querySelectorAll(".tabs button").forEach(b=>b.classList.toggle("on",b.dataset.tab===n));
-  ["check","prod","milco","report","records"].forEach(k=>$("#v-"+k).hidden=k!==n);
-  if(n==="prod"){paintProd();paintMilkCalc();renderHistory()}if(n==="milco"){renderPreview();renderMilco()}if(n==="report")renderReport();if(n==="records")renderRecords();scrollTo(0,0)}
+  ["check","prod","milco","report","ration","records"].forEach(k=>$("#v-"+k).hidden=k!==n);
+  if(n==="prod"){paintProd();paintMilkCalc();renderHistory()}if(n==="milco"){renderPreview();renderMilco()}if(n==="report")renderReport();if(n==="ration")renderRation();if(n==="records")renderRecords();scrollTo(0,0)}
 document.querySelectorAll(".tabs button").forEach(b=>b.addEventListener("click",()=>tab(b.dataset.tab)));
 /* 현장점검 안에서 점검 항목 ↔ 개체관찰 전환 */
 let ckPane=(()=>{try{return localStorage.getItem("ckPane")||"insp"}catch(e){return"insp"}})();
@@ -1564,7 +1678,7 @@ $("#farmPick").addEventListener("click",openFarmPicker);
 $("#hdrFarmBtn").addEventListener("click",openFarmPicker);
 $("#farmQuick").addEventListener("click",e=>{const b=e.target.closest("[data-qf]");if(b)selectFarm(b.dataset.qf)});
 function refreshViews(){renderFarmQuick();$("#farmNames").innerHTML=[...new Set([...records.map(r=>r.data.farm.trim()),...Object.values(sxDocs).map(d=>d.farm),...Object.values(farmDocs).map(d=>d.name)].filter(Boolean))].sort((a,b)=>a.localeCompare(b,"ko")).map(f=>`<option value="${esc(f)}"></option>`).join("");
-  if(!$("#v-records").hidden)renderRecords();if(!$("#v-report").hidden)renderReport();if(!$("#v-prod").hidden){paintProd();paintMilkCalc();renderHistory()}}
+  if(!$("#v-records").hidden)renderRecords();if(!$("#v-report").hidden)renderReport();if(!$("#v-ration").hidden)renderRation();if(!$("#v-prod").hidden){paintProd();paintMilkCalc();renderHistory()}}
 
 /* ---------- 목장 정보 관리 (관리 › 목장 정보): farms 컬렉션에 목장 이름 + 기본 정보 ---------- */
 const FARM_FIELDS=[["owner","대표자","text","예: 홍길동"],["phone","연락처","tel","010-0000-0000"],["region","지역","text","예: 김포"],["addr","주소","text","도로명 주소"],
@@ -2273,6 +2387,7 @@ function startApp(colf){
   sxcol.onSnapshot(s=>{const m={};s.docs.forEach(d=>{const x=d.data();m[d.id]={farm:String(x.farm||""),date:String(x.date||""),code:String(x.code||""),oid:String(x.oid||""),region:String(x.region||""),...sxNorm(x),beh:behNorm(x.beh),hp:sxRows(x.hp),ins:sxRows(x.ins),source:String(x.source||""),updatedAt:x.updatedAt||0}});sxDocs=m;
     if(!sxTimer&&!sxSaving){const d=cur.farm.trim()?sxDocs[sxIdFor(cur.farm,sxDate)]:null;if(d)sxCur=sxNorm(d)}paintSx();refreshViews();showUpdates()},e=>{});
   pcol.onSnapshot(s=>{const m={};s.docs.forEach(d=>{m[d.id]=d.data()});photoDocs=m;if(!$("#v-check").hidden&&ckPane==="photo")renderPhotos();if(!$("#v-records").hidden)renderRecords()},e=>{});
+  colf("ration").onSnapshot(s=>{const m={};s.docs.forEach(d=>{m[d.id]=d.data()});rationDocs=m;if(!$("#v-ration").hidden&&!rationDirty){curRationFarm=null;renderRation()}},e=>{});
   if(myRole==="owner"&&!demo)colf("members").onSnapshot(s=>{const m={};s.docs.forEach(d=>{m[d.id]=d.data()});members=m;if($("#memList"))renderMembers()},e=>{});
   colf("updreq").onSnapshot(s=>{const m={};s.docs.forEach(d=>{const x=d.data();if(x&&(x.kind==="act"||x.kind==="login"))m[d.id]=x});activityDocs=m;if(recMode==="log"&&!$("#v-records").hidden)renderActivity()},e=>{});
   logLogin();
