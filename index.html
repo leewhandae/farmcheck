@@ -1005,7 +1005,7 @@ function reportText(data,id){
   return L.join("\n");
 }
 /* ---------- 새 버전 알림: 고칠 때마다 APP_VER를 올리면, 열려 있는 앱에 '새로고침' 안내가 뜹니다 ---------- */
-const APP_VER="2026-12-01.11";
+const APP_VER="2026-12-01.12";
 async function checkVersion(){try{const t=await fetch(location.pathname+"?vc="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=t.match(/const APP_VER="([^"]+)"/);if(m&&m[1]!==APP_VER)$("#verBanner").hidden=false}catch(e){}}
 /* 휴대폰에서 앱을 오래 뒤에 두면 서버 연결이 끊긴 채 화면이 예전 자료에 머무를 수 있어, 돌아올 때 다시 연결합니다 */
 let hidAt=0;
@@ -2053,7 +2053,8 @@ function buildSx(){
   <div id="sxCows"></div>
   <div id="sxHist"></div>`}
 const SXROW_KEYS=["no","lact","dim","group","cond","at","n"];
-function sxRows(v){return Array.isArray(v)?v.slice(0,60).filter(r=>r&&typeof r==="object").map(r=>Object.fromEntries(SXROW_KEYS.map(k=>[k,String(r[k]??"").slice(0,30)]))):[]}
+const sxNz=x=>x==null||x===""?null:(isNaN(+x)?null:+x);
+function sxRows(v){return Array.isArray(v)?v.slice(0,60).filter(r=>r&&typeof r==="object").map(r=>{const o=Object.fromEntries(SXROW_KEYS.map(k=>[k,String(r[k]??"").slice(0,30)]));if(Array.isArray(r.series)&&r.series.length)o.series=r.series.slice(0,60).map(p=>({t:String((p&&p.t)||"").slice(0,16),temp:sxNz(p&&p.temp),act:sxNz(p&&p.act),rum:sxNz(p&&p.rum)}));return o}):[]}
 const condTone=c=>/상승|하한|음수/.test(c)?"b":/저하|감소/.test(c)?"w":"n";
 function cowMeta(r,extra){return[r.lact!==""&&r.lact!=null?(r.lact==="0"?"미경산":r.lact+"산"):"",r.dim?"착유 "+r.dim+"일":"",r.group,...(extra||[])].filter(Boolean).map(esc).join(" · ")}
 function sxCowTables(d){if(!d||d.source!=="api"&&!(d.hp||[]).length&&!(d.ins||[]).length)return"";const hp=d.hp||[],ins=d.ins||[],day=esc((d.date||"").slice(5).replace("-","/"));
