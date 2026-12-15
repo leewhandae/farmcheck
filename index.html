@@ -1018,7 +1018,7 @@ function reportText(data,id){
   return L.join("\n");
 }
 /* ---------- 새 버전 알림: 고칠 때마다 APP_VER를 올리면, 열려 있는 앱에 '새로고침' 안내가 뜹니다 ---------- */
-const APP_VER="2026-12-01.17";
+const APP_VER="2026-12-01.18";
 async function checkVersion(){try{const t=await fetch(location.pathname+"?vc="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=t.match(/const APP_VER="([^"]+)"/);if(m&&m[1]!==APP_VER)$("#verBanner").hidden=false}catch(e){}}
 /* 휴대폰에서 앱을 오래 뒤에 두면 서버 연결이 끊긴 채 화면이 예전 자료에 머무를 수 있어, 돌아올 때 다시 연결합니다 */
 let hidAt=0;
@@ -1702,7 +1702,7 @@ function milcoFacts(cows,baseDate){
   const actions={};ACTION_CATS.forEach(([k])=>actions[k]=[]);cows.forEach(c=>{const k=classify(c);if(k)actions[k].push(c.id)});
   const semen={};cows.forEach(c=>{if(c.semen)semen[c.semen]=(semen[c.semen]||0)+1});
   const notable={milk_drop_5kg:cows.filter(c=>(c.milk_diff||0)<=-5).map(c=>({id:c.id,dim:c.dim,milk:c.milk,diff:c.milk_diff})),
-    mun_over_15:ids(by(c=>(c.mun||0)>TH.mun_hi)),early_fp_over:ids(by(c=>(c.dim||999)<=TH.early&&(fp(c)||0)>TH.fp_hi)),preg_no_due:ids(by(c=>c.status==="임신"&&!c.due_date)),
+    mun_over_15:ids(by(c=>(c.mun||0)>TH.mun_hi)),mun_under:ids(by(c=>c.mun!=null&&c.mun<TH.mun_lo)),early_fp_over:ids(by(c=>(c.dim||999)<=TH.early&&(fp(c)||0)>TH.fp_hi)),preg_no_due:ids(by(c=>c.status==="임신"&&!c.due_date)),
     bred_since_ai_28plus:cows.filter(c=>c.status==="수정"&&(since(c)||0)>=TH.pd).map(c=>({id:c.id,days:since(c)})),
     late_open_bred:cows.filter(c=>c.status==="수정"&&(c.dim||0)>TH.late).map(c=>({id:c.id,dim:c.dim,services:c.services,open_days:c.open_days})),
     fcs_preg_bcs35:by(c=>c.status==="임신"&&(c.bcs||0)>=3.5).length,semen_usage:Object.fromEntries(Object.entries(semen).sort((a,b)=>b[1]-a[1])),
@@ -1741,7 +1741,11 @@ function diagnoses(F){const i=F.ind,a=F.actions,nt=F.notable,L=F.lists,out=[],P=
   if(i.open60>0)out.push({w:8,p:"분만 후 60일↑ 미수정",e:`${i.open60}두 (${few(a["3"])}).`,a:"번식 검진 후 발정 확인, 필요하면 수의사와 동기화 프로그램 상담.",c:(i.open60||0)*ECON.open60Delay*ECON.dayOpen,cn:`${i.open60||0}두 × 수정 지연 ${ECON.open60Delay}일 가정 · 공태 1일 ₩${ECON.dayOpen.toLocaleString()}`});
   if(nt.early_fp_over.length)out.push({w:7,p:"비유초기 케토시스 위험",e:`분만 후 100일 이내 지방/단백비 1.5 초과 ${nt.early_fp_over.length}두 (${few(nt.early_fp_over)}).`,a:"BHB 간이검사, 분만 전후 에너지 보강은 수의·영양 상담 후 결정합니다."});
   if((i.scc_ratio||0)>.15)out.push({w:7,p:"유방 건강",e:`체세포 200천 초과 ${P(i.scc_ratio)} (${L["13"].length}두), 300천 초과 ${L["14"].length}두.`,a:"CMT·배양검사, 감염우 마지막 착유, 건유 전 치료 대상 선별.",c:(L["13"].length||0)*ECON.sccLossKg*ECON.milkKg*ECON.sccDays,cn:`체세포 200천↑ ${L["13"].length||0}두 × ${ECON.sccLossKg}kg/일·${ECON.sccDays}일 · 유대 ₩${ECON.milkKg.toLocaleString()} 가정`});
-  if((i.mun_out_ratio||0)>.3)out.push({w:6,p:"단백·에너지 균형",e:`MUN 11~15 이탈 ${P(i.mun_out_ratio)}${nt.mun_over_15.length?`, 15 초과 ${nt.mun_over_15.length}두`:""}.`,a:"TMR 조단백·분해성 단백과 에너지 밀도를 다시 맞춥니다."});
+  if((i.mun_out_ratio||0)>.3){const mHi=nt.mun_over_15.length,mLo=(nt.mun_under||[]).length,dir=[];
+    if(mHi)dir.push(`15 초과 ${mHi}두(단백 과잉·질소 낭비)`);if(mLo)dir.push(`11 미만 ${mLo}두(단백 부족·미생물단백↓)`);
+    out.push({w:6,p:"단백·에너지 균형 (MUN)",e:`MUN 적정(11~15) 이탈 ${P(i.mun_out_ratio)}${dir.length?` — ${dir.join(", ")}`:""}.`,
+      a:mHi>=mLo?"조단백을 NASEM 대사단백(MP) 기준으로 낮추고 발효성 탄수화물(에너지)을 맞춰 과잉 질소를 줄입니다. 분만 후 MUN 15 초과는 임신율 저하와 연관됩니다(Ohio 데이터)."
+        :"분해성 단백(RDP)이 부족하거나 에너지가 과한지 확인해 미생물단백·유량 손실을 막습니다. 적정 MUN은 10~14(홀스타인)입니다."});}
   if(nt.milk_drop_5kg.length)out.push({w:6,p:"유량 급감 개체",e:`전월 대비 5kg 이상 감소 ${nt.milk_drop_5kg.length}두 (${few(nt.milk_drop_5kg.map(x=>x.id),6)}).`,a:"유방염·제4위전위·파행 등 건강 이상부터 확인합니다."});
   if((i.prot_low_ratio||0)>.1)out.push({w:5,p:"유단백 저하",e:`유단백 3.2% 미만 ${P(i.prot_low_ratio)} (${L["9"].length}두).`,a:"에너지(전분·발효성 탄수화물) 섭취와 건물섭취량을 확인합니다."});
   if((i.fat_low_ratio||0)>.1)out.push({w:5,p:"유지방 저하",e:`유지방 3.5% 미만 ${P(i.fat_low_ratio)} (${L["10"].length}두).`,a:"조사료 입도·유효섬유, 반추 관찰, 완충제 검토."});
