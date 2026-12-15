@@ -1005,7 +1005,7 @@ function reportText(data,id){
   return L.join("\n");
 }
 /* ---------- 새 버전 알림: 고칠 때마다 APP_VER를 올리면, 열려 있는 앱에 '새로고침' 안내가 뜹니다 ---------- */
-const APP_VER="2026-12-01.13";
+const APP_VER="2026-12-01.14";
 async function checkVersion(){try{const t=await fetch(location.pathname+"?vc="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=t.match(/const APP_VER="([^"]+)"/);if(m&&m[1]!==APP_VER)$("#verBanner").hidden=false}catch(e){}}
 /* 휴대폰에서 앱을 오래 뒤에 두면 서버 연결이 끊긴 채 화면이 예전 자료에 머무를 수 있어, 돌아올 때 다시 연결합니다 */
 let hidAt=0;
@@ -1045,11 +1045,12 @@ function sxCowGraph(r){const s=r&&r.series;if(!Array.isArray(s)||s.length<3)retu
     const pts=vs.map((v,i)=>(v==null||isNaN(v))?null:[pad+i/(n-1)*(W-2*pad),H-pad-((v-mn)/rng)*(H-2*pad)]).filter(Boolean);
     if(pts.length<2)return"";
     const d=pts.map((p,i)=>(i?"L":"M")+p[0].toFixed(1)+" "+p[1].toFixed(1)).join(" ");
-    return`<path d="${d}" fill="none" stroke="${col}" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" opacity=".92"/>`};
-  const paths=line("temp","#38bdf8")+line("act","#a78bfa")+line("rum","#34d399");
+    return`<path d="${d}" fill="none" style="stroke:${col}" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" opacity=".95"/>`};
+  const C_T="var(--bad)",C_A="var(--c-prod)",C_R="var(--good)"; // 체온=빨강 · 활동=파랑 · 반추=초록 (앱 팔레트)
+  const paths=line("temp",C_T)+line("act",C_A)+line("rum",C_R);
   if(!paths)return"";
   const t0=(s[0]&&s[0].t)||"",t1=(s[n-1]&&s[n-1].t)||"";
-  return`<div class="cl-graph" style="padding:2px 4px 7px"><svg width="100%" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="height:${H}px;display:block;overflow:visible">${paths}</svg><div class="muted" style="font-size:11px;display:flex;gap:10px"><span style="color:#38bdf8">● 체온</span><span style="color:#a78bfa">● 활동</span><span style="color:#34d399">● 반추</span><span style="margin-left:auto">${esc(t0)} ~ ${esc(t1)}</span></div></div>`}
+  return`<div class="cl-graph" style="padding:2px 4px 7px"><svg width="100%" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="height:${H}px;display:block;overflow:visible">${paths}</svg><div class="muted" style="font-size:11px;display:flex;gap:10px"><span style="color:${C_T}">● 체온</span><span style="color:${C_A}">● 활동</span><span style="color:${C_R}">● 반추</span><span style="margin-left:auto">${esc(t0)} ~ ${esc(t1)}</span></div></div>`}
 /* 번식 현황: smaXtec · MILCO · 종합기술표(DCIC) 중 날짜가 가장 최근인 자료의 값을 항목마다 고릅니다 */
 function breedLatest(f){const ts=farmTests(f).filter(x=>(x.cows||[]).length),t=ts[0]||null,sx=sxLatest(f,"");if(!t&&!sx)return null;
   const F=t?factsOf(t):null,st=F?.status||{},M=v=>t&&v!=null?{v,d:t.testDate,src:"MILCO"}:null,S=v=>sx&&v!=null&&v!==""&&!isNaN(+v)?{v:+v,d:sx.date,src:"smaXtec"}:null;
