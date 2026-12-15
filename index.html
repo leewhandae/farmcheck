@@ -324,6 +324,9 @@ table.t td{padding:9px 6px}
 .kc em{font-style:normal;font-size:13.5px;font-weight:700}.kc em i{font-style:normal;font-weight:500;color:var(--muted)}
 ol.key3{margin:0;padding-left:22px;display:flex;flex-direction:column;gap:12px}
 ol.key3 li b{display:block;font-size:17px}ol.key3 li span{display:block;font-size:15px}ol.key3 li em{display:block;font-style:normal;color:var(--accent);font-weight:600;font-size:15px}
+.econ{display:inline-block;margin:2px 0 4px;padding:2px 9px;border-radius:999px;background:color-mix(in srgb,var(--warn) 16%,transparent);color:var(--warn);font-weight:700;font-size:13.5px;font-variant-numeric:tabular-nums}
+ol.key3 li small.econ-cn{display:block;color:var(--muted);font-size:12.5px;margin-top:2px}
+.econ-note{margin-top:12px;padding-top:10px;border-top:1px solid var(--line);color:var(--muted);font-size:12.5px}
 table.cmp{min-width:0}table.cmp td:nth-child(2),table.cmp td:nth-child(3){font-weight:800;font-size:18px;width:76px}
 table.cmp td:first-child{white-space:normal;font-family:var(--f-body)}table.cmp td .pill{margin-top:3px}
 @media (max-width:480px){.kgrid{grid-template-columns:repeat(2,minmax(0,1fr))}.kc b{font-size:24px}}
@@ -1005,7 +1008,7 @@ function reportText(data,id){
   return L.join("\n");
 }
 /* ---------- 새 버전 알림: 고칠 때마다 APP_VER를 올리면, 열려 있는 앱에 '새로고침' 안내가 뜹니다 ---------- */
-const APP_VER="2026-12-01.14";
+const APP_VER="2026-12-01.15";
 async function checkVersion(){try{const t=await fetch(location.pathname+"?vc="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=t.match(/const APP_VER="([^"]+)"/);if(m&&m[1]!==APP_VER)$("#verBanner").hidden=false}catch(e){}}
 /* 휴대폰에서 앱을 오래 뒤에 두면 서버 연결이 끊긴 채 화면이 예전 자료에 머무를 수 있어, 돌아올 때 다시 연결합니다 */
 let hidAt=0;
@@ -1119,7 +1122,7 @@ function consultParts(farm){const D=consultData(farm);
   const dl=k=>i&&pi?fdl(k,i[k],pi[k]):"";const tn=k=>i&&pi?dTone(k,i[k],pi[k]):"muted";
   const head=`<div class="ch"><div><b>${esc(D.f)}${ownTag(D.f)}</b><span>${t?`MILCO 검정 <b>${esc(t.testDate)}</b> · ${i.herd}두`:"MILCO 검정 없음"}${sx?` · smaXtec <b>${esc((sx.date||"").slice(5).replace("-","/"))}</b>`:""}</span></div></div>`;
   const dgAll=F?diagnoses(F):[];
-  const dxCard=(list,title,empty)=>`<h2>${title}</h2><div class="card">${list.length?`<ol class="key3">${list.map(d=>`<li><b>${esc(d.p)}</b><span>${esc(d.e)}</span><em>→ ${esc(d.a)}</em></li>`).join("")}</ol>`:`<span class="muted">${empty}</span>`}</div>`;
+  const dxCard=(list,title,empty)=>{const hasC=list.some(d=>d.c>0);return`<h2>${title}</h2><div class="card">${list.length?`<ol class="key3">${list.map(d=>`<li><b>${esc(d.p)}</b>${d.c>0?`<span class="econ">추정 손실 ${won(d.c)}</span>`:""}<span>${esc(d.e)}</span><em>→ ${esc(d.a)}</em>${d.c>0?`<small class="econ-cn">산출: ${esc(d.cn)}</small>`:""}</li>`).join("")}</ol>${hasC?`<div class="econ-note">※ 손실액은 가정 단가 기준 <b>추정치</b>입니다 — 단가는 목장 실정에 맞게 보정해 보세요.</div>`:""}`:`<span class="muted">${empty}</span>`}</div>`};
   const cowRow=(r,pill,extra)=>{const m=r.m;const info=m?[m.parity!=null?(m.parity===0?"미경산":m.parity+"산"):"",m.dim!=null?"비유 "+fmt(m.dim,0)+"일":"",m.milk!=null?"유량 "+fmt(m.milk,1)+"kg":"",m.scc!=null&&m.scc>200?`<b style="color:var(--bad)">체세포 ${fmt(m.scc,0)}</b>`:"",m.services?"수정 "+m.services+"회":"",m.open_days!=null&&m.status!=="임신"?"공태 "+m.open_days+"일":"",m.status?"MILCO "+m.status:""].filter(Boolean).join(" · "):`<span class="muted">${cowMeta(r)} · MILCO 검정에 없음</span>`;
     return`<div class="cl-row"><span class="cl-no num">${esc(r.no||"?")}</span><span class="cl-main">${pill}</span><span class="cl-at num">${esc(r.at||"")}</span><span class="cl-meta">${info}${extra?" · "+extra:""}</span></div>`+sxCowGraph(r)};
   /* ----- 생산성 ----- */
@@ -1670,7 +1673,7 @@ function milcoFacts(cows,baseDate){
   const ind={herd:n,dim_avg:avg(cows.map(c=>c.dim)),milk_avg:avg(cows.map(c=>c.milk)),milk_early:avg(early.map(c=>c.milk)),milk_late:avg(late.map(c=>c.milk)),
     late_ratio:ratio(late.length,n),scc_ratio:ratio(sccHi.length,n),mun_out_ratio:ratio(munOut.length,n),prot_low_ratio:ratio(protLo.length,n),fat_low_ratio:ratio(fatLo.length,n),
     m305_avg:avg(cows.map(c=>c.m305||null)),preg_ratio:ratio(by(c=>c.status==="임신").length,n),bred_unconfirmed:by(c=>c.status==="수정").length,
-    open60:by(c=>c.status==="분만"&&(c.dim||0)>=60).length,days_open_avg:avg(openV),days_open_150_ratio:ratio(openV.filter(x=>x>TH.open).length,openV.length),
+    open60:by(c=>c.status==="분만"&&(c.dim||0)>=60).length,days_open_avg:avg(openV),open_n:openV.length,days_open_150_ratio:ratio(openV.filter(x=>x>TH.open).length,openV.length),
     services_avg:avg(serv),repeat_ratio:ratio(rep.length,serv.length),first_service_avg:avg(cows.map(c=>c.first_service||null)),ci_pred_avg:avg(cows.map(c=>c.ci_pred)),
     ci_prev_avg:avg(cows.map(c=>c.prev_ci||null)),md_fcs_fls:by(c=>c.md&&(c.md.includes("FCS")||c.md==="FLS")).length};
   const status={};["분만","수정","임신"].forEach(s=>status[s]=by(c=>c.status===s).length);
@@ -1712,13 +1715,16 @@ const LOWER=new Set(["dim_avg","late_ratio","scc_ratio","mun_out_ratio","prot_lo
 const HIGHER=new Set(["milk_avg","milk_early","milk_late","m305_avg","preg_ratio"]);
 function dTone(k,v,p){if(v==null||p==null||Math.abs(v-p)<1e-9)return"muted";const up=v>p;return LOWER.has(k)?(up?"bad":"good"):HIGHER.has(k)?(up?"good":"bad"):"muted"}
 
+/* 손실액 정량화 가정 단가 — 화면에 명시, 전문가가 조정 가능. 보수적 표준치 */
+const ECON={dayOpen:4000,service:40000,milkKg:1100,sccLossKg:1.5,sccDays:120,open60Delay:30};
+const won=v=>{v=Math.round(v||0);if(v<=0)return"";if(v>=1e8)return"약 "+(Math.round(v/1e7)/10)+"억원";if(v>=1e4)return"약 "+Math.round(v/1e4).toLocaleString()+"만원";return"약 "+v.toLocaleString()+"원"};
 function diagnoses(F){const i=F.ind,a=F.actions,nt=F.notable,L=F.lists,out=[],P=x=>fmt((x||0)*100,0)+"%",few=(xs,n=8)=>xs.slice(0,n).join(", ")+(xs.length>n?` 외 ${xs.length-n}두`:"");
-  if((i.days_open_avg||0)>130||(i.ci_pred_avg||0)>13.5)out.push({w:10,p:"번식 지연",e:`평균 공태 ${fmt(i.days_open_avg,0)}일, 예측 분만간격 ${fmt(i.ci_pred_avg,1)}개월, 공태 150일 초과 ${P(i.days_open_150_ratio)}.`,a:"발정 관찰 강화와 수정 후 28~35일 임신감정을 정례화하고, 장기 공태우는 번식 검진으로 계속 수정할지 결정합니다."});
-  if((i.repeat_ratio||0)>.15)out.push({w:9,p:"반복수정우 많음",e:`4회 이상 수정 ${nt.repeat_count}두 (수정 개체의 ${P(i.repeat_ratio)}), 평균 수정횟수 ${fmt(i.services_avg,2)}회.`,a:"자궁·난소 정밀검진, 정액·수정사·수정 시각 점검. 치료·호르몬은 수의사와 상의합니다."});
+  if((i.days_open_avg||0)>130||(i.ci_pred_avg||0)>13.5)out.push({w:10,p:"번식 지연",e:`평균 공태 ${fmt(i.days_open_avg,0)}일, 예측 분만간격 ${fmt(i.ci_pred_avg,1)}개월, 공태 150일 초과 ${P(i.days_open_150_ratio)}.`,a:"발정 관찰 강화와 수정 후 28~35일 임신감정을 정례화하고, 장기 공태우는 번식 검진으로 계속 수정할지 결정합니다.",c:Math.max(0,(i.days_open_avg||0)-115)*ECON.dayOpen*(i.open_n||0),cn:`공태 목표(115일) 초과분 × 미임신 ${i.open_n||0}두 · 공태 1일 ₩${ECON.dayOpen.toLocaleString()} 가정`});
+  if((i.repeat_ratio||0)>.15)out.push({w:9,p:"반복수정우 많음",e:`4회 이상 수정 ${nt.repeat_count}두 (수정 개체의 ${P(i.repeat_ratio)}), 평균 수정횟수 ${fmt(i.services_avg,2)}회.`,a:"자궁·난소 정밀검진, 정액·수정사·수정 시각 점검. 치료·호르몬은 수의사와 상의합니다.",c:(nt.repeat_count||0)*2*ECON.service,cn:`반복수정 ${nt.repeat_count||0}두 × 추가 2회 · 수정 1회 ₩${(ECON.service/1e4)}만 가정`});
   if(nt.bred_since_ai_28plus.length)out.push({w:8,p:"임신감정 지연",e:`수정 후 28일이 지났는데 임신 미확인 ${nt.bred_since_ai_28plus.length}두.`,a:"이번 주에 임신감정을 하고, 미임신우는 바로 재수정 계획을 세웁니다."});
-  if(i.open60>0)out.push({w:8,p:"분만 후 60일↑ 미수정",e:`${i.open60}두 (${few(a["3"])}).`,a:"번식 검진 후 발정 확인, 필요하면 수의사와 동기화 프로그램 상담."});
+  if(i.open60>0)out.push({w:8,p:"분만 후 60일↑ 미수정",e:`${i.open60}두 (${few(a["3"])}).`,a:"번식 검진 후 발정 확인, 필요하면 수의사와 동기화 프로그램 상담.",c:(i.open60||0)*ECON.open60Delay*ECON.dayOpen,cn:`${i.open60||0}두 × 수정 지연 ${ECON.open60Delay}일 가정 · 공태 1일 ₩${ECON.dayOpen.toLocaleString()}`});
   if(nt.early_fp_over.length)out.push({w:7,p:"비유초기 케토시스 위험",e:`분만 후 100일 이내 지방/단백비 1.5 초과 ${nt.early_fp_over.length}두 (${few(nt.early_fp_over)}).`,a:"BHB 간이검사, 분만 전후 에너지 보강은 수의·영양 상담 후 결정합니다."});
-  if((i.scc_ratio||0)>.15)out.push({w:7,p:"유방 건강",e:`체세포 200천 초과 ${P(i.scc_ratio)} (${L["13"].length}두), 300천 초과 ${L["14"].length}두.`,a:"CMT·배양검사, 감염우 마지막 착유, 건유 전 치료 대상 선별."});
+  if((i.scc_ratio||0)>.15)out.push({w:7,p:"유방 건강",e:`체세포 200천 초과 ${P(i.scc_ratio)} (${L["13"].length}두), 300천 초과 ${L["14"].length}두.`,a:"CMT·배양검사, 감염우 마지막 착유, 건유 전 치료 대상 선별.",c:(L["13"].length||0)*ECON.sccLossKg*ECON.milkKg*ECON.sccDays,cn:`체세포 200천↑ ${L["13"].length||0}두 × ${ECON.sccLossKg}kg/일·${ECON.sccDays}일 · 유대 ₩${ECON.milkKg.toLocaleString()} 가정`});
   if((i.mun_out_ratio||0)>.3)out.push({w:6,p:"단백·에너지 균형",e:`MUN 11~15 이탈 ${P(i.mun_out_ratio)}${nt.mun_over_15.length?`, 15 초과 ${nt.mun_over_15.length}두`:""}.`,a:"TMR 조단백·분해성 단백과 에너지 밀도를 다시 맞춥니다."});
   if(nt.milk_drop_5kg.length)out.push({w:6,p:"유량 급감 개체",e:`전월 대비 5kg 이상 감소 ${nt.milk_drop_5kg.length}두 (${few(nt.milk_drop_5kg.map(x=>x.id),6)}).`,a:"유방염·제4위전위·파행 등 건강 이상부터 확인합니다."});
   if((i.prot_low_ratio||0)>.1)out.push({w:5,p:"유단백 저하",e:`유단백 3.2% 미만 ${P(i.prot_low_ratio)} (${L["9"].length}두).`,a:"에너지(전분·발효성 탄수화물) 섭취와 건물섭취량을 확인합니다."});
