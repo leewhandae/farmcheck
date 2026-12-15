@@ -928,18 +928,37 @@ def metric_probe(sx, animals):
     out["has_device"] = bool(a.get("current_device_id"))
     now = datetime.datetime.now(datetime.timezone.utc)
     frm = now - datetime.timedelta(days=3)
-    # 확인된 경로: GET /data/animals/{id}.json (JSON 바디)
+    iso_f, iso_t = frm.isoformat(), now.isoformat()
+    ep_f, ep_t = int(frm.timestamp()), int(now.timestamp())
+    d_f, d_t = frm.strftime("%Y-%m-%d"), now.strftime("%Y-%m-%d")
+    hdr = {"Authorization": (sx.auth_style or "Bearer ") + sx.token}
+    p = API + f"/data/animals/{aid}.json"
+
+    def raw(method, **kw):
+        try:
+            r = getattr(sx.s, method)(p, timeout=60, headers=hdr, **kw)
+        except Exception as e:  # noqa: BLE001
+            return "EXC " + str(e)[:100]
+        if r.status_code >= 400:
+            return f"{r.status_code} {r.text[:150]}"
+        try:
+            return f"200 {json.dumps(shape(r.json()), ensure_ascii=False)[:200]}"
+        except Exception:  # noqa: BLE001
+            return f"200 {r.text[:120]}"
+
+    # 어떤 요청 형식이 통하는지 매트릭스로 1회 확인
+    out["V1 json metrics=[temp] iso"] = raw("get", json={"metrics": ["temp"], "from_date": iso_f, "to_date": iso_t})
+    out["V2 query metrics=temp iso"] = raw("get", params={"metrics": "temp", "from_date": iso_f, "to_date": iso_t})
+    out["V3 query metrics=temp epoch"] = raw("get", params={"metrics": "temp", "from_date": ep_f, "to_date": ep_t})
+    out["V4 json metrics=[temp] epochms"] = raw("get", json={"metrics": ["temp"], "from_date": ep_f * 1000, "to_date": ep_t * 1000})
+    out["V5 json metrics=[temp] dateonly"] = raw("get", json={"metrics": ["temp"], "from_date": d_f, "to_date": d_t})
+    # 사용 가능한 지표 이름들(식별자, 값 아님)
     try:
-        resp = sx.get_json(f"/data/animals/{aid}.json",
-                           {"metrics": SERIES_METRICS, "from_date": frm.isoformat(), "to_date": now.isoformat()})
-        out["GET /data/animals/:id.json"] = shape(resp)
-        out["metrics_found"] = sorted(_series_points(resp).keys())
+        ms = sx.get(f"/data/animals/{aid}/metrics")
+        names = [it.get("metric") for it in ms[:20] if isinstance(it, dict) and it.get("metric")] if isinstance(ms, list) else str(type(ms))
+        out["metric_names"] = names
     except Exception as e:  # noqa: BLE001
-        out["GET /data/animals/:id.json"] = str(e)[:100]
-    try:
-        out["GET /data/animals/:id/metrics"] = shape(sx.get(f"/data/animals/{aid}/metrics"))
-    except Exception as e:  # noqa: BLE001
-        out["GET /data/animals/:id/metrics"] = str(e)[:100]
+        out["metric_names"] = str(e)[:80]
     return out
 
 
