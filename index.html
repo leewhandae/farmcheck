@@ -1197,7 +1197,7 @@ function sxCowGraph(r){const s=r&&r.series;if(!Array.isArray(s)||s.length<3)retu
 function breedLatest(f){const ts=farmTests(f).filter(x=>(x.cows||[]).length),t=ts[0]||null,sx=sxLatest(f,"");if(!t&&!sx)return null;
   const F=t?factsOf(t):null,st=F?.status||{},M=v=>t&&v!=null?{v,d:t.testDate,src:"MILCO"}:null,S=v=>sx&&v!=null&&v!==""&&!isNaN(+v)?{v:+v,d:sx.date,src:"smaXtec"}:null;
   const tech=ts.find(x=>factsOf(x).ind.services_avg!=null),TI=tech?factsOf(tech).ind:null,T=v=>tech&&v!=null?{v,d:tech.testDate,src:/DCIC/.test(tech.techSource||"")?"종합기술표":"MILCO 기술분석표"}:null;
-  const Y=breedSync(f),yn=Y?{preg:Y.facts.status["임신"],open:Y.facts.status["분만"]+Y.facts.status["수정"],fresh:Y.cows.filter(c=>c.dim!=null&&c.dim<=30).length,pcheck:Y.cows.filter(c=>c.status==="수정"&&Y.facts.since(c)>=TH.pd).length}:null;
+  const Y=breedSync(f),yn=Y?{preg:Y.facts.status["임신"],open:Y.facts.status["분만"]+Y.facts.status["수정"],fresh:Y.cows.filter(c=>c.dim!=null&&c.dim<=30).length,pcheck:Y.cows.filter(c=>c.status==="수정"&&Y.facts.since(c)>=TH.pd).length,open60:Y.facts.ind.open60}:null;
   const rows=[];const add=(k,lab,unit,list,dec)=>{const y=yn&&yn[k]!=null?{v:yn[k],d:Y.date,src:"최신 합산"}:null;if(y)list=[y,...list.filter(x=>x&&x.src==="MILCO")];const c=y||list.filter(Boolean).sort((a,b)=>String(b.d).localeCompare(String(a.d)))[0];if(c)rows.push({k,lab,unit,dec:dec||0,...c,alt:list.filter(x=>x&&x!==c)})};
   add("preg","임신우","두",[M(F?st["임신"]??0:null),S(sx?.fert?.preg)]);
   add("open","공태우 (미임신)","두",[M(F?(st["분만"]||0)+(st["수정"]||0):null),S(sx?.fert?.open)]);
@@ -1218,7 +1218,7 @@ function breedHtml(B){if(!B||!B.rows.length)return"";const md=d=>String(d||"").s
     const dimle=c=>c.dim!=null&&c.dim!==""&&+c.dim<=30;
     const pick=(b,m)=>(b&&b.length)?{kind:"bd",arr:b}:((m&&m.length)?{kind:"mk",arr:m}:null); // smaXtec 개체 로스터 우선, 없으면 MILCO 명단으로 대체(전 목장 공통)
     if(r.k==="insem"){const ins=(sx&&sx.ins)||[];return ins.length?{kind:"ins",arr:ins}:null}
-    if(r.src==="최신 합산"){const C=B.Y.cows,S=B.Y.facts.since;return{kind:"mk",sync:1,arr:r.k==="preg"?C.filter(c=>c.status==="임신"):r.k==="open"?C.filter(c=>c.status==="수정"||c.status==="분만"):r.k==="fresh"?C.filter(dimle):C.filter(c=>c.status==="수정"&&S(c)>=TH.pd)}}
+    if(r.src==="최신 합산"){const C=B.Y.cows,S=B.Y.facts.since;return{kind:"mk",sync:1,arr:r.k==="preg"?C.filter(c=>c.status==="임신"):r.k==="open"?C.filter(c=>c.status==="수정"||c.status==="분만"):r.k==="fresh"?C.filter(dimle):r.k==="open60"?C.filter(c=>c.status==="분만"&&(c.dim||0)>=60):C.filter(c=>c.status==="수정"&&S(c)>=TH.pd)}}
     if(r.k==="preg")return pick(bd.filter(c=>c.state==="임신"),cows.filter(c=>c.status==="임신"));
     if(r.k==="open")return pick(bd.filter(c=>c.state&&c.state!=="임신"),cows.filter(c=>c.status==="수정"||c.status==="분만"));
     if(r.k==="fresh")return pick(bd.filter(dimle),cows.filter(c=>c.dim!=null&&c.dim<=30));
