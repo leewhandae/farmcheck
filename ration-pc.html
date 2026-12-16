@@ -243,6 +243,12 @@ tbody tr:hover{background:#eef5ff}
     <section class="panel" id="v-nut" hidden>
       <div class="card">
         <h3>우군 정보 <span class="count" id="nFarm"></span></h3>
+        <div id="hdBar" hidden style="display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;margin-bottom:12px;padding:10px 12px;background:var(--soft);border:1px solid var(--line);border-radius:10px">
+          <div class="fld"><label for="hdTest">검정일</label><select id="hdTest"></select></div>
+          <div class="fld"><label for="hdGrp">우군</label><select id="hdGrp"></select></div>
+          <button class="btn" id="hdGet" type="button">검정값으로 다시 채우기</button>
+          <span id="hdMsg" style="flex:1;min-width:240px;align-self:center"></span>
+        </div>
         <div class="ngrid" id="nForm">
           <div class="fld"><label for="nHead">우군 두수</label><input id="nHead" type="number" step="1" value=""></div>
           <div class="fld"><label for="nLact">산차</label><input id="nLact" type="number" step="1" value="2"></div>
@@ -377,7 +383,7 @@ function startApp(){
   col("farms").onSnapshot(s=>{const m={};s.docs.forEach(d=>{const x=d.data();if(x&&typeof x.name==="string"&&x.name.trim())m[d.id]={name:x.name.trim()}});farms=m;renderFarms()},()=>{});
   col("feedlib").onSnapshot(s=>{const m={};s.docs.forEach(d=>m[d.id]=d.data());feeds=m;try{localStorage.setItem("feedlib_cache",JSON.stringify(m))}catch(_){}build.forEach(r=>{const f=feedByCode(r.code);if(f)r.code=f.code});renderLib();if(view!=="lib")renderBuild()},
     e=>{ if(!Object.keys(feeds).length){try{const c=JSON.parse(localStorage.getItem("feedlib_cache")||"null");if(c)feeds=c}catch(_){}} renderLib(); });
-  col("ration").onSnapshot(s=>{const m={};s.docs.forEach(d=>m[d.id]=d.data());rationDocs=m;if(curFarm||view!=="lib")loadBuildFromDoc()},()=>{});
+  col("ration").onSnapshot(s=>{const m={};s.docs.forEach(d=>m[d.id]=d.data());rationDocs=m;if(!rationReady){rationReady=true;if(!dirty)loadedFarm=null}if(curFarm||view!=="lib")loadBuildFromDoc()},()=>{});
 }
 
 function renderFarms(){const sel=$("#farmSel");const names=Object.values(farms).map(f=>f.name).sort((a,b)=>a.localeCompare(b,"ko"));
@@ -387,7 +393,7 @@ $("#farmSel").onchange=async e=>{const sel=e.target,to=sel.value||null,from=curF
   if(dirty&&n&&to!==from){const a=await askFarmChange(to||"목장 미선택",n);if(!a){sel.value=from||"";return}keep=a==="keep"}
   curFarm=to;sel.value=to||"";const t=$("#farmTag");t.hidden=!curFarm;t.textContent=curFarm||"";
   if(!keep){dirty=false;loadBuildFromDoc();return}
-  if(from){$("#bMilk").value="";loadCow()}else if(rationDocs["nut_"+sanId(to)])loadCow();
+  const typed=from?"":$("#bMilk").value;$("#bMilk").value="";loadCow();if(!$("#bMilk").value)$("#bMilk").value=typed;
   loadedFarm=to;$("#bFarm").textContent=to?"· "+to:"· 목장 미선택";renderBuild();toast("고른 원료를 "+(to||"목장 미선택")+"(으)로 가져왔습니다")};
 
 function feedList(){return Object.values(feeds)}
@@ -644,7 +650,7 @@ function recalcBuild(){
   $("#rChkCap").textContent=items.length?"":"(원료를 넣으면 표시)";
 }
 $("#bAddRow").onclick=openPicker;
-$("#bMilk").oninput=recalcBuild;$("#bMilkP").oninput=recalcBuild;
+$("#bMilk").oninput=()=>{cowTouched=true;recalcBuild()};$("#bMilkP").oninput=recalcBuild;
 
 function loadBuildFromDoc(){
   if(dirty&&(loadedFarm===curFarm||!loadedFarm)){renderBuild();return}
@@ -653,7 +659,7 @@ function loadBuildFromDoc(){
   $("#bFarm").textContent="· "+curFarm;
   const d=rationDocs[sanId(curFarm)];
   build=(d&&Array.isArray(d.items)?d.items:[]).map(r=>({code:(feedByCode(r.name)||{}).code||r.name,kg:r.kg,price:r.price,co:r.co||""}));
-  if(d&&d.hist&&d.hist[0]&&d.hist[0].milk!=null)$("#bMilk").value=d.hist[0].milk;
+  if(!$("#bMilk").value&&d&&d.hist&&d.hist[0]&&d.hist[0].milk!=null)$("#bMilk").value=d.hist[0].milk;
   renderBuild();
 }
 $("#bSave").onclick=async()=>{
@@ -693,8 +699,37 @@ const NCOL=[["dm","DM","kg",1,1.1],["nel","NEL","Mcal",1,1.1],["cp","CP","kg",1,
   ["nfc","NFC","kg",1,44/36],["fat","Fat","kg",1,7/2.5],["ndf","NDF","kg",1,1.35],["adf","ADF","kg",1,1.4],["rndf","R_NDF","kg",1,1.6],["ca","Ca","g",0,1.6],["p","P","g",0,1.4]];
 let NS=null,ADJ=[{},{}],cmpSel=[],MIX={},mixRes=null,mixMode="near";
 const fx=(v,d=1)=>v==null||v===""||!isFinite(+v)?"–":(+v).toFixed(d),pcls=p=>p==null?"":p<95?"t-bad":p>120?"t-warn":"t-good";
-function loadCow(){cmpSel=[];const d=curFarm&&rationDocs["nut_"+sanId(curFarm)];applyCow((d&&d.cow)||{})}
-function applyCow(c){
+/* ---------- 선택한 목장의 검정 자료로 우군 정보 채우기 ---------- */
+let HERD={farm:null,tests:[]},HSRC=null,cowTouched=false,rationReady=false;const herdCache={};
+const GRP=[["all","전체 착유우",()=>true],["p1","초산",c=>c.parity<=1],["p2","2산 이상",c=>c.parity>=2],["early","비유초기 (100일 이하)",c=>c.dim<=100],["mid","비유중기 (101~200일)",c=>c.dim>100&&c.dim<=200],["late","비유후기 (200일 초과)",c=>c.dim>200],["hi","유량 상위 절반",(c,m)=>c.milk>=m],["lo","유량 하위 절반",(c,m)=>c.milk<m]];
+const milking=t=>(t&&Array.isArray(t.cows)?t.cows:[]).filter(c=>c.milk>0&&c.dim>0);
+function grpCows(t,g){const a=milking(t),m=a.map(c=>c.milk).sort((x,y)=>x-y)[a.length>>1]||0,d=GRP.find(x=>x[0]===g)||GRP[0];return a.filter(c=>d[2](c,m))}
+const savedCow=()=>{const d=curFarm&&rationDocs["nut_"+sanId(curFarm)];return(d&&d.cow)||{}};
+async function loadHerd(){const f=curFarm;if(!f){HERD={farm:null,tests:[]};$("#hdBar").hidden=true;return}
+  if(!herdCache[f]){try{const s=await col("milco").where("farm","==",f).get();herdCache[f]=s.docs.map(d=>d.data()).filter(t=>t.testDate&&milking(t).length).sort((a,b)=>b.testDate.localeCompare(a.testDate))}catch(e){if(curFarm===f){$("#hdBar").hidden=true;toast("검정 자료를 읽지 못했습니다 ("+(e.code||"오류")+")")}return}}
+  if(curFarm!==f)return;HERD={farm:f,tests:herdCache[f]};const c=savedCow(),L=HERD.tests[0];$("#hdBar").hidden=false;
+  ["hdTest","hdGrp","hdGet"].forEach(k=>$("#"+k).closest(".fld,button").hidden=!L);
+  if(!L){$("#hdMsg").textContent="이 목장은 검정 자료가 없습니다. 우군 정보를 직접 넣으세요.";return}
+  const keep=c.src&&c.src.test>=L.testDate,t=keep&&HERD.tests.find(x=>x.testDate===c.src.test)||L;
+  $("#hdTest").innerHTML=HERD.tests.map(x=>`<option${x===t?" selected":""}>${esc(x.testDate)}</option>`).join("");drawGrp(keep?c.src.grp:"all");
+  if(keep){HSRC=c.src;$("#hdMsg").textContent=`${c.src.test} 검정을 바탕으로 저장해 둔 우군 정보입니다.`;return}
+  if(!cowTouched)fillHerd()}
+const curTest=()=>HERD.tests.find(t=>t.testDate===$("#hdTest").value);
+function drawGrp(sel){const t=curTest();$("#hdGrp").innerHTML=GRP.map(g=>[g,grpCows(t,g[0]).length]).filter(x=>x[1]).map(([g,n])=>`<option value="${g[0]}"${g[0]===sel?" selected":""}>${g[1]} · ${n}두</option>`).join("")}
+function fillHerd(){const t=curTest(),g=$("#hdGrp").value,A=grpCows(t,g);if(!A.length)return;
+  const avg=k=>{const v=A.map(c=>c[k]).filter(x=>typeof x==="number"&&isFinite(x));return v.length?v.reduce((a,b)=>a+b,0)/v.length:null};
+  const wt=k=>{let s=0,m=0;A.forEach(c=>{if(c[k]>0){s+=c[k]*c.milk;m+=c.milk}});return m?s/m:null},put=(id,v,d)=>{if(v!=null)$("#"+id).value=(+v).toFixed(d)};
+  put("nHead",A.length,0);put("nLact",avg("parity"),1);put("nDim",avg("dim"),0);put("nFat",wt("fat"),2);put("nProt",wt("prot"),2);
+  const sn=wt("snf"),pr=wt("prot");if(sn&&pr)put("nLac",Math.min(5.2,Math.max(4.2,sn-pr-0.7)),1);
+  const b=avg("bcs");if(b)$("#nBcs").value=Math.min(5,Math.max(2,Math.round(b*4)/4)).toFixed(2);
+  $("#bMilk").value=avg("milk").toFixed(1);
+  const bwSaved=savedCow().nBw,p1=A.filter(c=>c.parity<=1).length/A.length,est=!bwSaved||g!==((savedCow().src||{}).grp||"all");if(est)$("#nBw").value=Math.round((600*p1+700*(1-p1))/10)*10;else $("#nBw").value=bwSaved;
+  HSRC={test:t.testDate,grp:g};cowTouched=false;const days=Math.round((Date.now()-new Date(t.testDate))/864e5);
+  $("#hdMsg").innerHTML=`<b>${esc(t.testDate)} 검정 ${A.length}두 평균</b>으로 채웠습니다.${est?" 체중은 초산 600·경산 700kg으로 본 추정값입니다.":""}${days>60?` <b class="t-warn" style="color:var(--warn)">검정이 ${days}일 전 자료입니다.</b>`:""}`;
+  recalcBuild();renderNut()}
+$("#hdTest").onchange=()=>{drawGrp($("#hdGrp").value);fillHerd()};$("#hdGrp").onchange=fillHerd;$("#hdGet").onclick=()=>{fillHerd();toast("검정값으로 채웠습니다")};
+function loadCow(){cowTouched=false;HSRC=null;cmpSel=[];const d=curFarm&&rationDocs["nut_"+sanId(curFarm)];applyCow((d&&d.cow)||{});loadHerd()}
+function applyCow(c){HSRC=c.src||null;
   COW.forEach(k=>$("#"+k).value=c[k]==null?COW_DEF[k]:c[k]);$("#nLead").checked=c.nLead!==false;
   MIX={...(c.mix||{})};
   ADJ=[0,1].map(i=>({...((Array.isArray(c.adj)&&c.adj[i])||{})}));
@@ -723,7 +758,7 @@ function renderNut(){
   NS={c,R,s,miss,has};renderRes();renderPrec();renderLog();renderDiag();if(!$("#s-mix").hidden)renderMix()}
 
 /* ---------- 분석결과 · 정밀분석 · 분석 기록 ---------- */
-const cowNow=()=>{const c={nLead:$("#nLead").checked,adj:ADJ.map(a=>({...a})),mix:JSON.parse(JSON.stringify(MIX))};[...COW,"nMilk","nMilkP"].forEach(k=>c[k]=$("#"+k).value);return c};
+const cowNow=()=>{const c={nLead:$("#nLead").checked,adj:ADJ.map(a=>({...a})),mix:JSON.parse(JSON.stringify(MIX)),src:HSRC};[...COW,"nMilk","nMilkP"].forEach(k=>c[k]=$("#"+k).value);return c};
 const BASE4=[["dm","건물","kg",1],["cp","조단백","kg",2],["nel","에너지","Mcal",1],["rndf","조사료NDF","kg",1]];
 /* 공급량: 성분값이 빠진 원료가 있으면 판정하지 않습니다 */
 const sup=k=>NS.has&&NS.s[k]!=null&&!NS.miss[k]?NS.s[k]:null;
@@ -891,9 +926,9 @@ $("#lgMx").onclick=e=>{const d=e.target.dataset;
   const x=logs().find(o=>o.id===(d.l||d.d));if(!x)return;
   if(d.d){if(myRole==="viewer"){toast("보기 권한은 지울 수 없습니다");return}if(confirm(`‘${x.name}’ 기록을 지울까요? 되돌릴 수 없습니다.`))putLog(logs().filter(o=>o.id!==x.id),"기록을 지웠습니다");return}
   if(dirty&&!confirm("저장하지 않은 배합이 있습니다. 버리고 불러올까요?"))return;
-  applyCow(x.cow||{});build=x.items.map(r=>({code:(feeds[sanId(r.code)]||feedByCode(r.name)||{}).code||r.name,kg:r.kg,price:r.price,co:r.co||""}));dirty=true;renderBuild();
+  applyCow(x.cow||{});cowTouched=true;if(HERD.tests.length&&HSRC&&HERD.tests.some(t=>t.testDate===HSRC.test)){$("#hdTest").value=HSRC.test;drawGrp(HSRC.grp)}$("#hdMsg").textContent=`‘${x.name}’ 기록의 우군 정보입니다.`;build=x.items.map(r=>({code:(feeds[sanId(r.code)]||feedByCode(r.name)||{}).code||r.name,kg:r.kg,price:r.price,co:r.co||""}));dirty=true;renderBuild();
   document.querySelector('.stab[data-s="res"]').click();toast(`‘${x.name}’을 불러왔습니다`)};
-$("#nForm").oninput=e=>{if(e.target.id==="nMilk")$("#bMilk").value=e.target.value;if(e.target.id==="nMilkP")$("#bMilkP").value=e.target.value;recalcBuild();renderNut()};
+$("#nForm").oninput=e=>{cowTouched=true;if(e.target.id==="nMilk")$("#bMilk").value=e.target.value;if(e.target.id==="nMilkP")$("#bMilkP").value=e.target.value;recalcBuild();renderNut()};
 $("#nLead").onchange=renderNut;
 $("#nSave").onclick=async()=>{if(!curFarm){toast("목장을 먼저 선택하세요");return}if(myRole==="viewer"){toast("보기 권한은 저장할 수 없습니다");return}
   const cow=cowNow();
