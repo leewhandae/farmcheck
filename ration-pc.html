@@ -77,10 +77,12 @@ tbody tr:hover{background:#eef5ff}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
 .chips button{border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:8px;padding:7px 12px;font-weight:600}
 .chips button.on{background:var(--head);border-color:var(--head);color:var(--headink)}.chips small{opacity:.7;font-weight:500}
+.usmsg{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:10px 12px;margin-bottom:10px;border-radius:8px;background:#fff6e0;font-weight:600}.usmsg span{flex:1;min-width:240px}
+#usMx input.need{border-color:#d08a00;background:#fffaf0}
 .pklist{height:min(46vh,420px);overflow:auto;border:1px solid var(--line);border-radius:10px}
-.pklist label{display:grid;grid-template-columns:24px 1fr repeat(4,74px);gap:8px;align-items:center;padding:9px 12px;border-bottom:1px solid var(--line);cursor:pointer;font-variant-numeric:tabular-nums}
+.pklist label{display:grid;grid-template-columns:24px 1fr repeat(4,70px) 92px;gap:8px;align-items:center;padding:9px 12px;border-bottom:1px solid var(--line);cursor:pointer;font-variant-numeric:tabular-nums}
 .pklist label.hd{position:sticky;top:0;background:var(--soft);font-weight:700;font-size:12.5px;cursor:default;z-index:1}
-.pklist label>span:nth-child(n+3){text-align:right}.pklist label.on{background:#eaf2fd}.pklist input{width:18px;height:18px}
+.pklist label>span:nth-child(n+3){text-align:right}.pklist label.on{background:#eaf2fd}.pklist input[type=checkbox]{width:18px;height:18px}.pklist input[type=number]{width:100%;padding:5px 7px;border:1px solid var(--line);border-radius:6px;text-align:right;font:inherit}
 .modal h3{margin:0;padding:16px 20px;border-bottom:1px solid var(--line);font-size:16px}
 .mbody{padding:18px 20px}
 .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
@@ -267,6 +269,12 @@ tbody tr:hover{background:#eef5ff}
         <label class="lead"><input type="checkbox" id="nLead" checked> 리드계수 적용 (유량 × 1.15) <span class="muted" id="nLeadV"></span></label>
         <button class="btn primary" id="nSave" type="button">우군 정보 저장</button>
       </div>
+      <div class="card nsec" id="useCard">
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px"><h3 style="margin:0">급여 원료 <span class="count" id="usN"></span></h3><span style="flex:1"></span>
+          <button class="btn" id="usPick" type="button">+ 원료 고르기</button><button class="btn" id="usSave" type="button">배합 저장</button></div>
+        <div class="usmsg" id="usMsg" hidden><span id="usTxt"></span><button class="btn primary" id="usFill" type="button">빈 급여량을 추천량으로 채우기</button></div>
+        <div class="tablewrap"><table class="mx" id="usMx"><thead></thead><tbody></tbody></table></div>
+      </div>
       <div class="subbar">
         <button class="stab on" data-s="res" type="button">분석결과</button>
         <button class="stab" data-s="prec" type="button">정밀분석</button>
@@ -430,7 +438,7 @@ function renderLib(){
   body.querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>openFeedForm(b.dataset.edit));
 }
 /* 원료 고르기: 라이브러리에서 선택한 원료를 현재 목장 배합에 담고 뺍니다 */
-const picked=code=>build.some(r=>r.code===code);
+const picked=code=>build.some(r=>r.code===code),kgOf=code=>{const r=build.find(r=>r.code===code);return r&&r.kg!=null?r.kg:""};
 function feedOptions(list,sel){return TYPES.map(t=>{const a=list.filter(f=>typeOf(f)===t);return subsOf(a).map(([s])=>`<optgroup label="${esc(t+" · "+s)}">${a.filter(f=>subOf(f)===s).sort((x,y)=>(x.name||"").localeCompare(y.name||"","ko")).map(f=>`<option value="${esc(f.code)}"${f.code===sel?" selected":""}>${esc(f.name)}</option>`).join("")}</optgroup>`).join("")}).join("")}
 /* 원료 선택창: 종류 → 소분류 → 원료. 여러 개를 한 번에 담습니다 */
 const PK={type:"조사료",sub:"",q:""};
@@ -438,7 +446,7 @@ function openPicker(){if(!feedList().length){toast("원료 라이브러리에 �
   const ov=document.createElement("div");ov.className="ov";PK.q="";
   ov.innerHTML=`<div class="modal wide" role="dialog" aria-label="원료 고르기"><h3>원료 고르기</h3><div class="mbody"><div class="chips" id="pkT"></div><div class="chips" id="pkS"></div>
     <input id="pkQ" placeholder="이름으로 찾기 (전체 원료에서 검색)" aria-label="원료 검색" style="width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:8px;margin-bottom:10px"><div class="pklist" id="pkL"></div></div>
-    <div class="mfoot"><span id="pkN" style="flex:1;align-self:center;font-weight:600"></span><button class="btn" id="pkNew" type="button">목록에 없는 원료 등록</button><button class="btn primary" id="pkOk" type="button">고르기 완료</button></div></div>`;
+    <div class="mfoot"><span id="pkN" style="flex:1;align-self:center;font-weight:600"></span><button class="btn" id="pkNew" type="button">목록에 없는 원료 등록</button><button class="btn primary" id="pkOk" type="button">고르기 완료</button>${view==="nut"?"":'<button class="btn primary" id="pkNut" type="button">완료하고 영양분석 보기</button>'}</div></div>`;
   $("#ovHost").appendChild(ov);const q=s=>ov.querySelector(s);
   const draw=()=>{const all=feedList(),cnt=t=>all.filter(f=>typeOf(f)===t).length;if(!cnt(PK.type))PK.type=TYPES.find(cnt)||"조사료";
     const inT=all.filter(f=>typeOf(f)===PK.type),subs=subsOf(inT);if(!subs.some(s=>s[0]===PK.sub))PK.sub="";
@@ -446,14 +454,15 @@ function openPicker(){if(!feedList().length){toast("원료 라이브러리에 �
     q("#pkS").innerHTML=PK.q?"":[["",inT.length],...subs].map(([s,n])=>`<button type="button" data-v="${esc(s)}" class="${s===PK.sub?"on":""}">${s?esc(s):"전체"} <small>${n}</small></button>`).join("");
     const l=(PK.q?all.filter(f=>(f.name||"").toLowerCase().includes(PK.q)||(f.code||"").toLowerCase().includes(PK.q)):inT.filter(f=>!PK.sub||subOf(f)===PK.sub)).sort((a,b)=>(a.name||"").localeCompare(b.name||"","ko"));
     const top=q("#pkL").scrollTop;
-    q("#pkL").innerHTML='<label class="hd"><span></span><span>원료</span><span>건물 %</span><span>CP %</span><span>NEL</span><span>원/kg</span></label>'+(l.map(f=>`<label class="${picked(f.code)?"on":""}"><input type="checkbox" data-c="${esc(f.code)}"${picked(f.code)?" checked":""}><span>${esc(f.name)}</span><span>${fx(f.dm,1)}</span><span>${fx(f.cp,1)}</span><span>${fx(f.nel,2)}</span><span>${f.price==null?"–":won(f.price)}</span></label>`).join("")||'<div class="empty" style="padding:24px;text-align:center">찾는 원료가 없습니다.</div>');
+    q("#pkL").innerHTML='<label class="hd"><span></span><span>원료</span><span>건물 %</span><span>CP %</span><span>NEL</span><span>원/kg</span><span>급여량 kg</span></label>'+(l.map(f=>`<label class="${picked(f.code)?"on":""}"><input type="checkbox" data-c="${esc(f.code)}"${picked(f.code)?" checked":""}><span>${esc(f.name)}</span><span>${fx(f.dm,1)}</span><span>${fx(f.cp,1)}</span><span>${fx(f.nel,2)}</span><span>${f.price==null?"–":won(f.price)}</span><span>${picked(f.code)?`<input type="number" min="0" step="0.1" data-g="${esc(f.code)}" value="${kgOf(f.code)}" placeholder="kg" aria-label="${esc(f.name)} 급여량">`:""}</span></label>`).join("")||'<div class="empty" style="padding:24px;text-align:center">찾는 원료가 없습니다.</div>');
     q("#pkL").scrollTop=top;q("#pkN").textContent=`담은 원료 ${build.filter(r=>r.code).length}종`};
   q("#pkT").onclick=e=>{const b=e.target.closest("button");if(!b)return;PK.type=b.dataset.v;PK.sub="";PK.q=q("#pkQ").value="";q("#pkL").scrollTop=0;draw()};
   q("#pkS").onclick=e=>{const b=e.target.closest("button");if(!b)return;PK.sub=b.dataset.v;q("#pkL").scrollTop=0;draw()};
   q("#pkQ").oninput=e=>{PK.q=e.target.value.trim().toLowerCase();draw()};
-  q("#pkL").onchange=e=>{const c=e.target.dataset.c;if(c==null)return;pickFeed(c,e.target.checked,true);draw()};
+  q("#pkL").onchange=e=>{const c=e.target.dataset.c;if(c==null)return;pickFeed(c,e.target.checked,true);draw();if(picked(c)){const g=[...ov.querySelectorAll("[data-g]")].find(i=>i.dataset.g===c);if(g)g.focus({preventScroll:true})}};
+  q("#pkL").oninput=e=>{const c=e.target.dataset.g;if(c==null)return;const r=build.find(r=>r.code===c);if(r){r.kg=num(e.target.value);dirty=true;renderBuild()}};
   const close=()=>{ov.remove();const z=[...document.querySelectorAll('#bRows [data-k="kg"]')].find(i=>!i.value);if(z&&view==="build")z.focus()};
-  q("#pkOk").onclick=close;ov.onclick=e=>{if(e.target===ov)close()};ov.onkeydown=e=>{if(e.key==="Escape")close()};
+  q("#pkOk").onclick=close;if(q("#pkNut"))q("#pkNut").onclick=()=>{ov.remove();document.querySelector('.tab[data-v="nut"]').click();$("#useCard").scrollIntoView({block:"center"})};ov.onclick=e=>{if(e.target===ov)close()};ov.onkeydown=e=>{if(e.key==="Escape")close()};
   q("#pkNew").onclick=()=>{ov.remove();$("#bNewFeed").click()};draw();q("#pkQ").focus()}
 /* ---------- 사진 배합비: Claude가 읽은 표를 붙여넣어 배합으로 바꿉니다 ---------- */
 const PH_Q=`목장 배합비 사진입니다. 사진에 보이는 내용만 읽어서 아래 형식으로만 답해 주세요. 설명이나 다른 글은 쓰지 마세요.
@@ -748,14 +757,14 @@ function renderNut(){
     <tr><th>요구량</th>${col.map(x=>td(x,x.q,x.dg,"q")).join("")}</tr><tr><th>공급량</th>${col.map(x=>td(x,x.v,x.dg)).join("")}</tr>
     <tr><th>균형</th>${col.map(x=>td(x,x.b,"s",x.cls)).join("")}</tr><tr><th>균형 비율(%)</th>${col.map(x=>td(x,x.p,0,x.cls)).join("")}</tr></tbody>`;
   const low=col.filter(x=>x.cls==="t-bad").map(x=>x.lb),high=col.filter(x=>x.cls==="t-warn").map(x=>x.lb),part=col.filter(x=>x.part||(has&&x.v==null&&x.k!=="lys"&&x.k!=="met")).map(x=>x.lb);
-  $("#nSum").textContent=!R?"유량·체중·비유일령·유성분을 넣으면 요구량이 계산됩니다.":!has?"배합 설계 탭에서 원료와 급여량을 넣으면 공급량과 비교됩니다.":(low.length?"부족: "+low.join(", "):(part.length?"판정한 항목 중 부족 없음":"부족 항목 없음"))+(high.length?" · 많음: "+high.join(", "):"");
+  $("#nSum").textContent=!R?"유량·체중·비유일령·유성분을 넣으면 요구량이 계산됩니다.":!has?"위 급여 원료 표에 급여량(kg)을 넣으면 공급량과 비교됩니다.":(low.length?"부족: "+low.join(", "):(part.length?"판정한 항목 중 부족 없음":"부족 항목 없음"))+(high.length?" · 많음: "+high.join(", "):"");
   $("#nNote").textContent=(part.length?`* 성분값이 없는 원료가 있어 판정하지 않은 항목: ${part.join(", ")}. `:"")+(miss.dm?`건물(DM) 값이 없는 원료 ${miss.dm}개는 계산에서 빠졌습니다.`:"");
   const full=k=>s[k]!=null&&!miss[k],pct=(a,b,x=100)=>a!=null&&b?a/b*x:null,n=g("FeedN"),meal=n&&s.conc?s.conc/n:null;
   const rows=[["수분함유량",has?(1-s.dm/s.asfed)*100:null,1,"%"],["조단백 함량",full("cp")?pct(s.cp,s.dm):null,1,"%"],["건물 중 지방함량",full("fat")?pct(s.fat,s.dm):null,1,"%"],["조사료 비율(건물)",has?pct(s.forage,s.dm):null,0,"%"],
     ["정미에너지",full("nel")?pct(s.nel,s.dm,1):null,2,"Mcal/kg"],["단백질/에너지",full("cp")&&full("nel")?pct(s.cp,s.nel,1000):null,0,"g/Mcal"],["NFC/RDP",full("nfc")&&full("rdp")?pct(s.nfc,s.rdp,1):null,1,""],["NFC/NDF",full("nfc")&&full("ndf")?pct(s.nfc,s.ndf):null,0,"%"],
     ["R-NDF/NDF",full("rndf")&&full("ndf")?pct(s.rndf,s.ndf):null,0,"%"],["Ca/P",full("ca")&&full("p")?pct(s.ca,s.p,1):null,1,""],["체중대비 건물 섭취량",has?pct(s.dm,c.bw):null,1,"%"],["체중대비 NDF 섭취량",full("ndf")?pct(s.ndf,c.bw):null,1,"%"],["농후사료 1회 급여량",meal,1,"kg"]];
   $("#nSp").innerHTML=rows.map(r=>`<div><span>${r[0]}</span><b>${r[1]==null?"–":r[1].toFixed(r[2])+" "+r[3]}</b></div>`).join("");
-  NS={c,R,s,miss,has};renderRes();renderPrec();renderLog();renderDiag();if(!$("#s-mix").hidden)renderMix()}
+  NS={c,R,s,miss,has};renderUse();renderRes();renderPrec();renderLog();renderDiag();if(!$("#s-mix").hidden)renderMix()}
 
 /* ---------- 분석결과 · 정밀분석 · 분석 기록 ---------- */
 const cowNow=()=>{const c={nLead:$("#nLead").checked,adj:ADJ.map(a=>({...a})),mix:JSON.parse(JSON.stringify(MIX)),src:HSRC};[...COW,"nMilk","nMilkP"].forEach(k=>c[k]=$("#"+k).value);return c};
@@ -794,7 +803,7 @@ function diagRows(items){const {s,miss}=nutSup(items),C=rationCalc(items),q=NS.R
   add("cap","Ca/P",s.p?s.ca/s.p:null,1.3,2.6,1,"",C.miss.ca||C.miss.p);return out}
 const nm=code=>(feedByCode(code)||{}).name||code;
 function renderDiag(){const items=build.filter(r=>r.code&&+r.kg>0),rows=diagRows(items),V=$("#dgV"),M=$("#dgMx"),O=$("#dgRec");$("#dgGo").hidden=!rows.length;
-  if(!rows.length){V.className="verdict";V.textContent=NS.R?"배합에 원료와 급여량을 넣으면 진단합니다.":"우군 정보(유량·체중·비유일령)를 넣으면 진단합니다.";$("#dgSub").textContent="";M.innerHTML="";O.innerHTML="";return}
+  if(!rows.length){V.className="verdict";const nP=build.filter(r=>r.code).length;V.textContent=NS.R?(nP?`담은 원료 ${nP}종의 급여량(kg)을 넣으면 진단합니다.`:"위 ‘+ 원료 고르기’로 원료를 담으면 진단합니다."):"우군 정보(유량·체중·비유일령)를 넣으면 진단합니다.";$("#dgSub").textContent="";M.innerHTML="";O.innerHTML="";return}
   const by=Object.fromEntries(rows.map(r=>[r.k,r])),main=["dm","nel","cp","fndf"].filter(k=>["low"].includes(by[k].st)),off=rows.filter(r=>r.st==="low"||r.st==="high"),ms=rows.filter(r=>r.st==="miss");
   const E=milkFor("nel"),C=milkFor("cp"),lim=E!=null&&C!=null?Math.min(E,C):null;
   V.className="verdict "+(main.length?"t-bad":off.length||ms.length?"t-warn":"t-good");
@@ -883,6 +892,30 @@ $("#pcCalc").onclick=()=>{recalcBuild();renderNut();toast("다시 계산했습�
 $("#mxReset").onclick=()=>{MIX={};renderMix()};$("#mxPick").onclick=openPicker;
 $("#mxAdd").onclick=e=>{const c=e.target.dataset.add;if(c)pickFeed(c,true)};
 $("#mxApply").onclick=()=>{if(!mixRes)return;const done={};build=build.filter(r=>{const x=mixRes.items.find(i=>i.code===r.code);if(!x)return true;if(done[r.code])return false;done[r.code]=1;r.kg=+x.kg.toFixed(2);if(r.price==null||r.price==="")r.price=(feedByCode(r.code)||{}).price;return true});dirty=true;renderBuild();toast("추천 급여량을 배합에 넣었습니다 — 저장은 배합 저장을 누르세요")};
+
+/* 급여 원료: 고른 원료가 급여량이 비어 있어도 영양분석 맨 위에 그대로 보입니다 */
+let usSig="";const blankKg=r=>r.code&&!(+r.kg>0);
+function renderUse(){const t=$("#usMx"),R=build.filter(r=>r.code),B=R.filter(blankKg),sig=build.map(r=>r.code).join("|")+"#"+feedList().length;
+  if(sig!==usSig){usSig=sig;t.tHead.innerHTML=R.length?'<tr><th class="l">원료</th><th class="l">종류</th><th>급여량<br><small>kg/두</small></th><th>단가<br><small>원/kg</small></th><th>건물<br><small>kg</small></th><th>구성비<br><small>건물 %</small></th><th>사료비<br><small>원</small></th><th></th></tr>':"";
+    t.tBodies[0].innerHTML=R.length?build.map((r,i)=>{if(!r.code)return"";const f=feedByCode(r.code)||{};return`<tr data-r="${i}"><td class="l">${esc(f.name||r.code)}</td><td class="l">${esc(typeOf(f))}</td><td><input type="number" step="0.1" min="0" data-f="kg" aria-label="${esc(f.name||r.code)} 급여량"></td><td><input type="number" step="1" min="0" data-f="price" aria-label="${esc(f.name||r.code)} 단가"></td><td></td><td></td><td></td><td><button class="btn sm danger" data-x="${i}" type="button">빼기</button></td></tr>`}).join("")+'<tr class="sum"><td class="l">합계</td>'+"<td></td>".repeat(7)+"</tr>":'<tr><td class="empty">담은 원료가 없습니다. ‘+ 원료 고르기’를 누르세요.</td></tr>'}
+  $("#usN").textContent=R.length?`· ${R.length}종`:"";$("#usMsg").hidden=!B.length;$("#usTxt").textContent=B.length===R.length?"급여량(kg)을 넣으면 바로 분석됩니다.":`급여량이 빈 원료 ${B.length}종은 계산에서 빠져 있습니다.`;
+  if(!R.length)return;const dm=r=>{const f=feedByCode(r.code)||{};return f.dm==null?null:(+r.kg||0)*f.dm/100},D=R.reduce((a,r)=>a+(dm(r)||0),0),C=costNow();
+  t.querySelectorAll("tr[data-r]").forEach(tr=>{const r=build[+tr.dataset.r],d=dm(r),w=(+r.kg||0)*(+r.price||0);tr.querySelectorAll("input").forEach(el=>{if(document.activeElement!==el)el.value=r[el.dataset.f]==null?"":r[el.dataset.f];if(el.dataset.f==="kg")el.classList.toggle("need",blankKg(r))});
+    [blankKg(r)?"–":fx(d,1),D&&d?fx(d/D*100,0):"–",w?won(w):"–"].forEach((v,i)=>tr.cells[i+4].textContent=v)});
+  const z=t.querySelector("tr.sum");[fx(R.reduce((a,r)=>a+(+r.kg||0),0),1),"",fx(D,1),D?"100":"–",C?won(C):"–"].forEach((v,i)=>z.cells[i+2].textContent=v)}
+/* 이미 넣은 급여량은 그대로 두고 빈 칸만 계산해 채웁니다 */
+function fillBlank(){if(!NS.R){toast("우군 정보(유량·체중·비유일령)를 먼저 넣으세요");$("#nMilk").focus();return}
+  const L=[],seen={};build.filter(r=>r.code).forEach(r=>{if(seen[r.code]){seen[r.code].kg+=+r.kg||0;return}L.push(seen[r.code]={code:r.code,kg:+r.kg||0,price:r.price})});
+  const list=L.filter(r=>mixOk(feedByCode(r.code))),keep=[MIX,mixMode];let res=null;
+  try{MIX=Object.fromEntries(list.filter(r=>r.kg>0).map(r=>[r.code,{lo:r.kg,hi:r.kg}]));mixMode="free";res=list.length?solveMix(list):null}finally{[MIX,mixMode]=keep}
+  if(!res){toast("성분값이 없어 추천량을 계산하지 못했습니다");return}
+  const zero=[];let n=0;build.filter(blankKg).forEach(r=>{const x=res.items.find(i=>i.code===r.code);if(x&&x.kg>0&&!seen[r.code].done){r.kg=+x.kg.toFixed(2);seen[r.code].done=1;n++}else zero.push(nm(r.code))});
+  if(n)dirty=true;renderBuild();toast(n?`${n}종의 급여량을 추천량으로 채웠습니다`:"추천할 급여량이 없습니다");
+  if(zero.length)$("#usTxt").textContent=`직접 넣어야 하는 원료: ${zero.join(", ")} (지금 배합에 필요 없거나 성분값이 없는 원료)`}
+$("#usFill").onclick=fillBlank;$("#usPick").onclick=openPicker;$("#usSave").onclick=()=>$("#bSave").click();
+$("#usMx").oninput=e=>{const f=e.target.dataset.f;if(!f)return;build[+e.target.closest("tr").dataset.r][f]=num(e.target.value);dirty=true;recalcBuild();renderNut()};
+$("#usMx").onkeydown=e=>{if(e.key!=="Enter"||e.target.dataset.f!=="kg")return;const a=[...document.querySelectorAll('#usMx [data-f="kg"]')],n=a[a.indexOf(e.target)+1];if(n)n.focus();else e.target.blur()};
+$("#usMx").onclick=e=>{const x=e.target.dataset.x;if(x==null)return;dirty=true;build.splice(+x,1);usSig="";renderBuild()};
 
 let pcSig="";
 function renderPrec(){const t=$("#pcMx"),sig=build.map(r=>r.code).join("|")+"#"+feedList().length;
