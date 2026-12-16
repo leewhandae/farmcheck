@@ -223,6 +223,7 @@ table,.sumtbl,.chk{font-size:14.5px}.farmpick select{min-height:42px;font-size:1
 .paper h4{font-size:17px;margin:18px 0 8px}.pm{margin:14px 0 0;font-size:16px;font-weight:700;border:1px solid #aeb9c6;padding:9px 12px}.pn{margin:10px 0 0;font-size:13.5px;color:#3d4a5a;line-height:1.6}.paper .tw{overflow-x:auto}
 @media print{#v-sheet .paper{border:0;padding:0;margin:0}.paper+.paper{break-before:page}.paper .tw{overflow:visible}.sht{font-size:15px}.sht th,.sht td{padding:7px 7px}.sht thead th{font-size:13px}.sht td.big{font-size:19px}.sht tr,.pm,.sec{break-inside:avoid}.sht tfoot{display:table-row-group}.sht.many{font-size:13px}.sht.many th,.sht.many td{padding:6px 5px}.sht.many td.big{font-size:15px}.sht.many thead th{font-size:11.5px}.pn{font-size:11.5px}#dfBar{display:none!important}}
 .csync{display:flex;gap:8px 14px;align-items:center;flex-wrap:wrap;margin:12px 0;padding:9px 14px;border-radius:10px;font-size:15px;font-weight:600;background:#e8f6ec;color:#14613a}.csync.off{background:#fbf1dc;color:#6e4500}.csync span{flex:1;min-width:220px}
+body.emb>:not(#ovHost):not(#toast){display:none!important}.emb .ov{background:var(--panel);padding:0;align-items:flex-start;overflow:auto}.emb .modal{max-height:none;min-height:100%;border-radius:0;box-shadow:none;overflow:visible}.emb .modal h3{display:none}.emb .mfoot{position:sticky;bottom:0;background:var(--panel)}
 .shg{margin-top:12px;padding:10px 14px;border:1px solid var(--line);border-radius:10px;background:var(--soft)}.shg #shGl{margin-top:8px}.fnote{display:block;font-size:13px;color:var(--muted);font-weight:400;white-space:normal;max-width:380px}.lbg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:18px}.lbg h4{margin:0 0 8px}.lbg img{max-width:100%;max-height:260px;border-radius:8px;display:block;margin-top:8px}.lbg textarea{width:100%;height:130px;font:inherit;padding:8px;border:1px solid var(--line);border-radius:8px}.lbt td:first-child,.lbt th:first-child{text-align:left}.lbt td{white-space:normal;word-break:keep-all}.lbt td label{white-space:nowrap}.lbt input[type=number]{width:84px;text-align:right;padding:5px 7px;border:1px solid var(--line);border-radius:6px}@media(max-width:760px){.lbg{grid-template-columns:1fr}}
 </style>
 </head>
@@ -581,7 +582,12 @@ async function enter(u){const email=(u.email||"").toLowerCase();me={email,name:u
 
 const col=n=>fb.db.collection(n);
 
+/* 휴대폰 앱이 이 화면을 안에 띄워 사진 등록만 쓸 때. 배합·목장 자료는 건드리지 않습니다 */
+const EMB=window.parent!==window&&new URLSearchParams(location.search).has("photo"),tell=o=>parent.postMessage({farmPhoto:1,...o},location.origin);
+function startEmbed(){document.body.classList.add("emb");let on=false;const go=()=>{if(on)return;on=true;const H=$("#ovHost");openLabel(p=>openFeedForm(null,o=>tell({feed:o}),p));new MutationObserver(()=>{if(!H.children.length)tell({close:1})}).observe(H,{childList:true});if(!H.children.length)tell({close:1})};
+  col("feedlib").onSnapshot(s=>{const m={};s.docs.forEach(d=>m[d.id]=d.data());feeds=m;go()},()=>go())}
 function startApp(){
+  if(EMB){startEmbed();return}
   openLast();
   col("farms").onSnapshot(s=>{const m={};s.docs.forEach(d=>{const x=d.data();if(x&&typeof x.name==="string"&&x.name.trim())m[d.id]={name:x.name.trim()}});farms=m;renderFarms()},()=>{});
   col("feedlib").onSnapshot(s=>{const m={};s.docs.forEach(d=>m[d.id]=d.data());feeds=m;try{localStorage.setItem("feedlib_cache",JSON.stringify(m))}catch(_){}build.forEach(r=>{const f=feedByCode(r.code);if(f)r.code=f.code});renderLib();if(view!=="lib")renderBuild()},

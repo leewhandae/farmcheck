@@ -661,6 +661,7 @@ input.in-b{background:var(--bad-soft)!important;color:var(--bad)!important;font-
 .sb-row>span:first-child{flex:1;min-width:0}.sb-row b{font-size:17px}.sb-row small{display:block;font-size:13px;color:var(--muted)}.sb-row .num{font-size:20px}
 .r-np{margin-top:12px;padding:10px 12px;border-radius:var(--r-sm);background:var(--warn-soft);font-size:14px;font-weight:600}
 #v-ration .rtot{display:grid;grid-template-columns:1fr 1fr;font-size:14.5px;gap:10px 16px}#v-ration .rtot b{font-size:18px}
+#phReg{position:fixed;inset:0;z-index:40;background:#fff;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}#phReg .phr-h{display:flex;align-items:center;justify-content:space-between;padding:8px 14px;background:#2c3e55;color:#fff;font-size:17px}#phReg .phr-h .btn{background:#fff;color:#1f2630;min-height:40px}#phReg p{position:absolute;top:90px;left:0;right:0;text-align:center;color:#556070}#phReg iframe{flex:1;border:0;width:100%;position:relative}
 </style>
 
 <header class="top"><div class="top-in">
@@ -1105,7 +1106,7 @@ function reportText(data,id){
   return L.join("\n");
 }
 /* ---------- 새 버전 알림: 고칠 때마다 APP_VER를 올리면, 열려 있는 앱에 '새로고침' 안내가 뜹니다 ---------- */
-const APP_VER="2026-12-16.29";
+const APP_VER="2026-12-16.30";
 async function checkVersion(){try{const t=await fetch(location.pathname+"?vc="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=t.match(/const APP_VER="([^"]+)"/);if(m&&m[1]!==APP_VER)$("#verBanner").hidden=false}catch(e){}}
 /* 휴대폰에서 앱을 오래 뒤에 두면 서버 연결이 끊긴 채 화면이 예전 자료에 머무를 수 있어, 돌아올 때 다시 연결합니다 */
 let hidAt=0;
@@ -1475,7 +1476,7 @@ function renderRationHist(hist){const box=$("#rHist");if(!box)return;
     +`${!readOnly?`<button class="btn sm r-soft hload" data-h="${i}" type="button">이 배합 불러오기</button>`:""}</div>`).join("");
   box.onclick=e=>{const b=e.target.closest(".hload");if(!b)return;const h=hist[+b.dataset.h];if(h&&Array.isArray(h.items)){curRation=h.items.map(r=>({...r}));rationDirty=true;renderRationRows();recalcRation();toast("이력 배합을 불러왔습니다 (저장 전까지 임시)")}}}
 function renderRation(){const V=$("#v-ration");if(!V)return;const f=(cur.farm||"").trim();
-  if(!f){V.innerHTML=`<div class="sec-h">배합 · 유사비</div><div class="card"><div class="muted">맨 위에서 목장을 고르면 배합비·유사비가 나옵니다.</div></div>`+sibiListHtml("");wireSibiList();return}
+  if(!f){V.innerHTML=`<div class="sec-h">배합 · 유사비</div><div class="card"><div class="muted">맨 위에서 목장을 고르면 배합비·유사비가 나옵니다.</div>${photoBtn()}</div>`+sibiListHtml("");wireSibiList();wirePhoto();return}
   if(curRationFarm!==f){curRation=rationItems(f);curRationFarm=f;rationDirty=false}
   const SB=sibiBase(f);const id=sanId(f);const hist=(rationDocs[id]&&Array.isArray(rationDocs[id].hist))?rationDocs[id].hist:[];
   V.innerHTML=`<div class="sec-h">배합 · 유사비 <small>${esc(f)} · NASEM 간이 점검</small></div>`
@@ -1487,7 +1488,7 @@ function renderRation(){const V=$("#v-ration");if(!V)return;const f=(cur.farm||"
     +`<h2>타목장 비교 <small class="muted" style="font-size:13px;font-weight:600">우리 앱 목장 기준</small></h2><div class="card" id="rBench"></div>`
     +`<h2>배합비 <small class="muted" style="font-size:13px;font-weight:600">두당 1일 급여량·단가·업체</small></h2>`
     +`<div class="card"><div id="rRows"></div>`
-    +`<div class="rbtns"><button class="btn r-add" type="button" id="rAdd">+ 원료 추가</button>${!readOnly?`<button class="btn r-save" type="button" id="rSave">배합 저장</button>`:`<span class="muted" style="font-size:12.5px;align-self:center">보기 전용</span>`}</div><div id="rTot"></div></div>`
+    +`<div class="rbtns"><button class="btn r-add" type="button" id="rAdd">+ 원료 추가</button>${!readOnly?`<button class="btn r-save" type="button" id="rSave">배합 저장</button>`:`<span class="muted" style="font-size:12.5px;align-self:center">보기 전용</span>`}</div>${photoBtn()}<div id="rTot"></div></div>`
     +`<h2>전 배합 대비 변화 <small class="muted" style="font-size:13px;font-weight:600">직전 저장분 기준</small></h2><div class="card" id="rDiff"></div>`
     +`<h2>업체별 사료비 <small class="muted" style="font-size:13px;font-weight:600">사료 업체 구분</small></h2><div class="card" id="rCo"></div>`
     +`<h2>영양 점검 <small class="muted" style="font-size:13px;font-weight:600">배합 농도 vs 권장범위</small></h2><div class="card" id="rChk"></div>`
@@ -1497,7 +1498,17 @@ function renderRation(){const V=$("#v-ration");if(!V)return;const f=(cur.farm||"
   const add=$("#rAdd");if(add)add.onclick=()=>{curRation.push({name:"",kg:"",price:"",co:""});rationDirty=true;renderRationRows();recalcRation()};
   const sv=$("#rSave");if(sv)sv.onclick=saveRation;
   const mk=$("#rMilk");if(mk)mk.oninput=recalcRation;$("#rMilkP").oninput=recalcRation;wireSibiList();
-  wireFeedPanel();}
+  wireFeedPanel();wirePhoto()}
+/* 제품 뒷면 사진으로 원료 등록: PC 배합설계의 등록 화면을 그대로 띄웁니다. 쓰던 배합은 그대로 남습니다 */
+const photoBtn=()=>readOnly||demo?"":`<button class="btn" type="button" id="rPhoto" style="width:100%;margin-top:10px;min-height:46px;background:#fff3d6;border-color:#e0b04a;color:#5c3a00">📷 제품 사진으로 새 원료 등록</button>`;
+function wirePhoto(){const b=$("#rPhoto");if(b)b.onclick=openPhotoReg}
+function openPhotoReg(){if($("#phReg"))return;const o=document.createElement("div");o.id="phReg";o.setAttribute("role","dialog");o.setAttribute("aria-label","제품 사진으로 원료 등록");
+  o.innerHTML=`<div class="phr-h"><b>제품 사진으로 원료 등록</b><button class="btn" type="button">닫기</button></div><p>화면을 여는 중…</p><iframe title="제품 사진으로 원료 등록" src="ration-pc.html?photo=1"></iframe>`;
+  let got=null;const end=()=>{removeEventListener("message",on);o.remove();document.body.style.overflow="";if(!got)return;LIB[sanId(String(got.code))]=got;
+    if((cur.farm||"").trim()&&curRation&&confirm(`${got.name}을(를) 등록했습니다.\n지금 배합에도 넣을까요? (급여량은 직접 넣으세요)`)){curRation.push({name:got.name,code:got.code,kg:"",price:got.price??"",co:""});rationDirty=true}
+    else toast("원료를 등록했습니다 — 원료 목록에서 고를 수 있습니다");if($("#rRows")){renderRationRows();recalcRation()}};
+  const on=e=>{if(e.origin!==location.origin||!e.data||!e.data.farmPhoto||e.source!==o.querySelector("iframe").contentWindow)return;if(e.data.feed)got=e.data.feed;if(e.data.close)end()};
+  addEventListener("message",on);o.querySelector("button").onclick=end;document.body.style.overflow="hidden";document.body.appendChild(o)}
 function renderRationRows(){const box=$("#rRows");if(!box)return;
   const cos=[...new Set((curRation||[]).map(r=>(r.co||"").trim()).filter(Boolean))];
   box.innerHTML=(curRation||[]).length?curRation.map((r,i)=>`<div class="rrow" data-i="${i}">`
