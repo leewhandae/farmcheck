@@ -134,8 +134,8 @@ tbody tr:hover{background:#eef5ff}
 .pch{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-bottom:8px}.pch h3,.pch .nsum{margin:0}.pch .nsum{flex:1;min-width:240px}
 .pck{display:flex;gap:6px 26px;flex-wrap:wrap;margin-bottom:8px;font-size:14.5px;font-weight:600;color:#3d4a5a}.pck b{font-size:19px;color:var(--ink);font-variant-numeric:tabular-nums;margin-left:5px}.pck em{font-style:normal;font-size:14px;font-weight:700;color:#1554a3;margin-left:5px}
 .nb input{width:66px;padding:4px 6px;border:1px solid var(--line);border-radius:6px;text-align:right;font-size:14.5px;font-variant-numeric:tabular-nums}.nb tr.dt th,.nb tr.dt td{background:#eef3f9}#nbNote select{padding:6px 8px;border:1px solid var(--line);border-radius:7px;font-size:14px;max-width:230px}.nb:has(input) td,.nb:has(input) th{padding:4px 5px}#nMx tr.den th,#nMx tr.den td{font-weight:700}#nMx tr.den small{font-weight:500}
-.pch .chips{margin:0}#nDnW:not([hidden])+#nMxW{margin-top:10px}#nDn th,#nDn td{text-align:right;white-space:nowrap}#nDn tbody th,#nDn th.l{text-align:left}#nDn input{width:58px;padding:3px 5px;font-size:14px}#nDn tr.res td{font-size:16px}#nDn small{font-weight:500}
-#pcRes .mx th,#pcRes .mx td{padding:5px 7px}#nMx tr.chg th,#nMx tr.chg td,#nDn tr.chg th,#nDn tr.chg td{background:#eaf2fd;color:#1554a3;font-weight:700}
+.pch .chips{margin:0}#nDnW:not([hidden])+#nMxW{margin-top:8px}#nDn,#nMx{table-layout:fixed;width:100%;min-width:1080px}#nDn col.l,#nMx col.l{width:98px}#nDn thead th,#nMx thead th{white-space:normal;line-height:1.3;vertical-align:bottom;word-break:keep-all}#nDn td:nth-child(5n+1):not(:first-child),#nMx td:nth-child(5n+1):not(:first-child){border-right:1px solid #cfd8e4}#pcRes.both #nMx tr.den{display:none}#nDn th,#nDn td{text-align:right;white-space:nowrap}#nDn tbody th,#nDn th.l{text-align:left}#nDn input{width:100%;box-sizing:border-box;padding:3px 4px;font-size:14px;text-align:right;appearance:textfield;-moz-appearance:textfield}#nDn input::-webkit-inner-spin-button{display:none}#nDn tr.res td{font-size:16px}#nDn small{font-weight:500}
+#pcRes .mx th,#pcRes .mx td{padding:5px 5px}#nMx tr.chg th,#nMx tr.chg td,#nDn tr.chg th,#nDn tr.chg td{background:#eaf2fd;color:#1554a3;font-weight:700}
 #nbCard .nbs{margin:20px 0 6px}.nbsp{display:grid;grid-template-columns:1fr 1fr;gap:0 22px}.nbsp div{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid var(--line);font-size:15px}.nbsp b{white-space:nowrap;font-variant-numeric:tabular-nums}.nbsp small{font-weight:500;color:#556070}@media(max-width:600px){.nbsp{grid-template-columns:1fr}}
 #usMx td.l small{display:block;color:#556070;font-weight:500;font-size:12.5px;margin-top:2px;white-space:nowrap}
 .sp{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:0 24px}
@@ -415,8 +415,7 @@ table,.sumtbl,.chk{font-size:14.5px}.farmpick select{min-height:42px;font-size:1
       <div class="card nsec" id="pcRes">
         <div class="pch"><h3>영양소 분석 결과</h3><p class="nsum" id="nSum"></p><div class="chips" id="pcMode"><button type="button" data-v="d" class="on">농도(%)</button><button type="button" data-v="k">요구량 대비(kg)</button><button type="button" data-v="b">둘 다</button></div><button class="btn soft sm" id="pcBase" type="button">지금 값을 비교 기준으로</button></div>
         <div class="pck" id="pcK"></div>
-        <div class="tablewrap" id="nDnW"><table class="mx" id="nDn"></table></div>
-        <div class="tablewrap" id="nMxW"><table class="mx" id="nMx"></table></div>
+        <div class="tablewrap" id="pcTw"><div id="nDnW"><table class="mx" id="nDn"></table></div><div id="nMxW"><table class="mx" id="nMx"></table></div></div>
         <div class="hint" id="nNote"></div>
       </div>
       <div class="card nsec">
@@ -972,20 +971,25 @@ function renderDens(){const D=densOf(build.filter(r=>r.code)),T=$("#nbT"),LG=log
 $("#nDn").onchange=$("#nbT").onchange=e=>{const {k,w}=e.target.dataset;if(!k)return;const r=[...densRange(k)],v=num(e.target.value);r[+w]=v!=null&&v>=0?v:null;if(r[0]!=null&&r[1]!=null&&r[0]>r[1]){toast("최소가 최대보다 큽니다");renderNut();return}RG[k]=r;dirty=true;cowTouched=true;renderNut()};
 $("#nbNote").onchange=e=>{if(e.target.id==="nbCmp"){nbCmp=e.target.value;renderNut()}};
 $("#nbNote").onclick=e=>{if(e.target.id==="rgBase"){RG={};dirty=true;cowTouched=true;renderNut();toast("기본 범위로 되돌렸습니다")}};
+/* 두 표의 같은 영양소가 위아래 같은 칸에 오도록 순서를 하나로 씁니다: [농도 항목, 요구량 항목] */
+const PCO=[["moist","dm"],["nel","nel"],["cp","cp"],["rdpc","rdp"],["rup","rup"],["spc","sp"],["nfc","nfc"],["fat","fat"],["ndf","ndf"],["adf","adf"],["fndf","rndf"],["ca","ca"],["p","p"],["cap",""],["rupc",""],["forage",""],["tdn","lys"],["ash","met"]];
+const PCN={dm:"건물",nel:"NEL",cp:"조단백",rdp:"RDP",rup:"RUP",sp:"용해성 단백",nfc:"NFC",fat:"지방",ndf:"NDF",adf:"ADF",rndf:"조사료 NDF",ca:"칼슘",p:"인",lys:"라이신",met:"메티오닌"};
+const colg=n=>'<colgroup><col class="l">'+"<col>".repeat(n)+"</colgroup>";
 /* 정밀분석의 농도표: 원료를 고치는 동안 최소·결과·최대와 변화를 함께 봅니다 */
-let pcMode="d";
+let pcMode="d";try{const m=localStorage.getItem("ration_pcmode");if(["d","k","b"].includes(m))pcMode=m}catch(_){}
+[...$("#pcMode").children].forEach(x=>x.classList.toggle("on",x.dataset.v===pcMode));
 const denSt=(k,v)=>{const [lo,hi]=densRange(k);return v==null||(lo==null&&hi==null)?"":lo!=null&&v<lo*.995?"low":hi!=null&&v>hi*1.005?"high":"ok"};
 function pcDens(){$("#nDnW").hidden=pcMode==="k";$("#nMxW").hidden=pcMode==="d";$("#nNote").hidden=pcMode==="d";$("#pcRes").classList.toggle("both",pcMode==="b");if(pcMode==="k")return;
-  const D=densOf(build.filter(r=>r.code)),T=$("#nDn");if(!D||!NS.R){T.innerHTML="";return}const B=PB&&PB.den,C={low:"t-bad",high:"t-warn",ok:"t-good"},L={low:[],high:[]},G=DN.map(([k,n,u,d,e])=>{const st=denSt(k,D[k]);if(L[st])L[st].push(n+(u==="% of CP"?"(CP 중)":""));return{k,n,u,d,e,st,v:D[k],r:densRange(k)}});
+  const D=densOf(build.filter(r=>r.code)),T=$("#nDn");if(!D||!NS.R){T.innerHTML="";return}const B=PB&&PB.den,C={low:"t-bad",high:"t-warn",ok:"t-good"},L={low:[],high:[]},G=PCO.map(o=>DN.find(x=>x[0]===o[0])).map(([k,n,u,d,e])=>{const st=denSt(k,D[k]);if(L[st])L[st].push(n+(u==="% of CP"?"(CP 중)":""));return{k,n,u,d,e,st,v:D[k],r:densRange(k)}});
   const i=(x,w)=>`<td><input type="number" step="any" min="0" data-k="${x.k}" data-w="${w}" value="${x.r[w]??""}" aria-label="${x.n} ${w?"최대":"최소"}"></td>`,row=(n,c,fn)=>`<tr class="${c}"><th>${n}</th>${G.map(fn).join("")}</tr>`;
-  T.innerHTML=`<thead><tr><th class="l">구분</th>${G.map(x=>`<th>${x.n}<br><small>${x.u}${x.e?" 추정":""}</small></th>`).join("")}</tr></thead><tbody>`+row("최소","",x=>i(x,0))+row("결과","res",x=>`<td class="${C[x.st]||""}"><b>${x.v==null?"–":x.v.toFixed(x.d)}</b></td>`)+row("최대","",x=>i(x,1))+row("판정","",x=>`<td class="${C[x.st]||""}">${{low:"부족",high:"많음",ok:"적정"}[x.st]||""}</td>`)+row("변화","chg",x=>`<td>${x.v==null||!B||B[x.k]==null?"·":sg(x.v-B[x.k],x.d)||"·"}</td>`)+"</tbody>";
-  if(pcMode==="d")$("#nSum").innerHTML=(L.low.length?`<span style="color:var(--bad)">부족: ${L.low.join(", ")}</span>`:"")+(L.low.length&&L.high.length?" · ":"")+(L.high.length?`<span style="color:#a86a00">많음: ${L.high.join(", ")}</span>`:"")||'<span style="color:var(--good)">농도는 모두 기준 범위 안입니다</span>'}
-$("#pcMode").onclick=e=>{const b=e.target.closest("button");if(!b)return;pcMode=b.dataset.v;[...$("#pcMode").children].forEach(x=>x.classList.toggle("on",x===b));renderNut()};
+  T.innerHTML=colg(G.length)+`<thead><tr><th class="l">농도</th>${G.map(x=>`<th>${x.n}<br><small>${x.u}${x.e?" 추정":""}</small></th>`).join("")}</tr></thead><tbody>`+row("최소","",x=>i(x,0))+row("결과","res",x=>`<td class="${C[x.st]||""}"><b>${x.v==null?"–":x.v.toFixed(x.d)}</b></td>`)+row("최대","",x=>i(x,1))+row("판정","",x=>`<td class="${C[x.st]||""}">${{low:"부족",high:"많음",ok:"적정"}[x.st]||""}</td>`)+row("변화","chg",x=>`<td>${x.v==null||!B||B[x.k]==null?"·":sg(x.v-B[x.k],x.d)||"·"}</td>`)+"</tbody>";
+  const kg=$("#nSum").textContent;$("#nSum").innerHTML=(pcMode==="b"?"<b>농도</b> ":"")+((L.low.length?`<span style="color:var(--bad)">부족: ${L.low.join(", ")}</span>`:"")+(L.low.length&&L.high.length?" · ":"")+(L.high.length?`<span style="color:#a86a00">많음: ${L.high.join(", ")}</span>`:"")||'<span style="color:var(--good)">농도는 모두 기준 범위 안입니다</span>')+(pcMode==="b"?"<br><b>요구량</b> "+esc(kg):"")}
+$("#pcMode").onclick=e=>{const b=e.target.closest("button");if(!b)return;pcMode=b.dataset.v;try{localStorage.setItem("ration_pcmode",pcMode)}catch(_){}[...$("#pcMode").children].forEach(x=>x.classList.toggle("on",x===b));renderNut()};
 /* 정밀분석: 고치기 전 값을 기억해 두고 바뀐 만큼 보여줍니다 */
 let PB=null,pbReset=true;
 const pcNow=(s,has)=>({den:densOf(build.filter(r=>r.code)),farm:curFarm,s:{...s},cost:costNow(),asfed:s.asfed,dm:s.dm,forage:s.forage,has});
 const sg=(d,n)=>Math.abs(d)<.5/10**n?"":(d>0?"+":"−")+Math.abs(d).toFixed(n);
-function pcChange(col){if(!PB||!PB.has)return"";const D=col.map(x=>x.v==null||PB.s[x.k]==null?"":sg(x.v-PB.s[x.k],x.dg===0?0:Math.max(x.dg,2)));return'<tr class="chg"><th>변화(공급량)</th>'+D.map(d=>`<td>${d||"·"}</td>`).join("")+"</tr>"}
+function pcChange(col){if(!PB||!PB.has)return"";const D=col.map(x=>!x?null:x.v==null||PB.s[x.k]==null?"":sg(x.v-PB.s[x.k],x.dg===0?0:Math.max(x.dg,2)));return'<tr class="chg"><th>변화</th>'+D.map(d=>`<td>${d==null?"":d||"·"}</td>`).join("")+"</tr>"}
 function pcKeys(){const {s,c,R,has}=NS;if(!has||!R){$("#pcK").innerHTML="";$("#pcBase").hidden=true;return}$("#pcBase").hidden=false;
   const E=milkFor("nel"),P=milkFor("cp"),lim=E!=null&&P!=null?Math.min(E,P):null;if(PB.lim===undefined)PB.lim=lim;
   const m=x=>x.asfed?(1-x.dm/x.asfed)*100:null,fo=x=>x.dm?x.forage/x.dm*100:null,k=(t,v,b,n,u,f=x=>x.toFixed(n))=>{const d=v!=null&&b!=null&&PB.has?sg(v-b,n):"";return`<span>${t}<b>${v==null?"–":f(v)+u}</b>${d?`<em>${n===0&&u==="원"?(d[0]+won(Math.abs(v-b))):d}</em>`:""}</span>`};
@@ -1000,11 +1004,12 @@ function renderNut(){
   if(pbReset||!PB||PB.farm!==curFarm||!PB.has){PB=pcNow(s,has);pbReset=false}
   $("#nLeadV").textContent=R?`계산 유량 ${f1(R.milk,1)}kg · 4% 보정유량 ${f1(R.fcm,1)}kg`:"";
   const col=NCOL.map(([k,lb,u,dg,hi])=>{const q=R?R[k]:null,v=has&&s[k]!=null?s[k]:null,b=q!=null&&v!=null?v-q:null,p=b!=null?v/q*100:null,part=v!=null&&miss[k]>0;
-    const cls=p==null||part?"":p<95?"t-bad":p>hi*100?"t-warn":"t-good";return{k,lb,u,dg,q,v,b,p,part,cls}});
+    const cls=p==null||part?"":p<95?"t-bad":p>hi*100?"t-warn":"t-good";return{k,lb:PCN[k]||lb,u,dg,q,v,b,p,part,cls}});
+  const sh=PCO.filter(o=>o[1]||pcMode==="b").map(o=>col.find(x=>x.k===o[1])||null),cell=fn=>sh.map(x=>x?fn(x):"<td></td>").join("");
   const td=(x,v,d,c="")=>`<td class="${c}">${v==null?"–":(d==="s"?(v>0?"+":"")+v.toFixed(x.dg):v.toFixed(d))}${v!=null&&x.part&&c!=="q"?"*":""}</td>`;
-  $("#nMx").innerHTML=`<thead><tr><th class="l">구분</th>${col.map(x=>`<th>${x.lb}<br><small>${x.u}</small></th>`).join("")}</tr></thead><tbody>
-    <tr><th>요구량</th>${col.map(x=>td(x,x.q,x.dg,"q")).join("")}</tr><tr><th>공급량</th>${col.map(x=>td(x,x.v,x.dg)).join("")}</tr>
-    <tr><th>균형</th>${col.map(x=>td(x,x.b,"s",x.cls)).join("")}</tr><tr><th>균형 비율(%)</th>${col.map(x=>td(x,x.p,0,x.cls)).join("")}</tr><tr class="den"><th>농도(건물 중)</th>${col.map(x=>`<td>${x.v==null||x.part||!has||x.k==="dm"?"–":x.k==="nel"?(x.v/s.dm).toFixed(2)+"<small> M/kg</small>":x.u==="g"?(x.v/s.dm/10).toFixed(2)+"<small>%</small>":(x.v/s.dm*100).toFixed(1)+"<small>%</small>"}</td>`).join("")}</tr>${pcChange(col)}</tbody>`;
+  $("#nMx").innerHTML=colg(sh.length)+`<thead><tr><th class="l">요구량 대비</th>${sh.map(x=>x?`<th>${x.lb}<br><small>${x.u}</small></th>`:"<th></th>").join("")}</tr></thead><tbody>
+    <tr><th>요구량</th>${cell(x=>td(x,x.q,x.dg,"q"))}</tr><tr><th>공급량</th>${cell(x=>td(x,x.v,x.dg))}</tr>
+    <tr><th>균형</th>${cell(x=>td(x,x.b,"s",x.cls))}</tr><tr><th>균형 비율(%)</th>${cell(x=>td(x,x.p,0,x.cls))}</tr><tr class="den"><th>농도(건물)</th>${cell(x=>`<td>${x.v==null||x.part||!has||x.k==="dm"?"–":x.k==="nel"?(x.v/s.dm).toFixed(2)+"<small> M/kg</small>":x.u==="g"?(x.v/s.dm/10).toFixed(2)+"<small>%</small>":(x.v/s.dm*100).toFixed(1)+"<small>%</small>"}</td>`)}</tr>${pcChange(sh)}</tbody>`;
   const low=col.filter(x=>x.cls==="t-bad").map(x=>x.lb),high=col.filter(x=>x.cls==="t-warn").map(x=>x.lb),part=col.filter(x=>x.part||(has&&x.v==null&&x.k!=="lys"&&x.k!=="met")).map(x=>x.lb);
   $("#nSum").textContent=!R?"유량·체중·비유일령·유성분을 넣으면 요구량이 계산됩니다.":!has?"위 급여 원료 표에 급여량(kg)을 넣으면 공급량과 비교됩니다.":(low.length?"부족: "+low.join(", "):(part.length?"판정한 항목 중 부족 없음":"부족 항목 없음"))+(high.length?" · 많음: "+high.join(", "):"");
   $("#nNote").textContent=(part.length?`* 성분값이 없는 원료가 있어 판정하지 않은 항목: ${part.join(", ")}. `:"")+(miss.dm?`건물(DM) 값이 없는 원료 ${miss.dm}개는 계산에서 빠졌습니다.`:"");
