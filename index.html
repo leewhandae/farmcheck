@@ -1105,7 +1105,7 @@ function reportText(data,id){
   return L.join("\n");
 }
 /* ---------- 새 버전 알림: 고칠 때마다 APP_VER를 올리면, 열려 있는 앱에 '새로고침' 안내가 뜹니다 ---------- */
-const APP_VER="2026-12-16.28";
+const APP_VER="2026-12-16.29";
 async function checkVersion(){try{const t=await fetch(location.pathname+"?vc="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=t.match(/const APP_VER="([^"]+)"/);if(m&&m[1]!==APP_VER)$("#verBanner").hidden=false}catch(e){}}
 /* 휴대폰에서 앱을 오래 뒤에 두면 서버 연결이 끊긴 채 화면이 예전 자료에 머무를 수 있어, 돌아올 때 다시 연결합니다 */
 let hidAt=0;
@@ -1420,7 +1420,12 @@ function feedOptionsHtml(r){const cur=feedOf(r),L=libList(),nm=cur?cur.name:r.na
   if(!L.length)return head+FEEDS.map(o).join("");
   return head+["조사료","배합사료","첨가제","참조사료"].map(t=>{const x=L.filter(f=>(f.type||"배합사료")===t).sort((a,b)=>a.name.localeCompare(b.name,"ko"));return x.length?`<optgroup label="${t}">${x.map(o).join("")}</optgroup>`:""}).join("")}
 let rationDocs={},curRation=null,curRationFarm=null,rationDirty=false;
+/* PC 유사비 계산표(sibi_목장)에서 가장 최근 분석일의 표 */
+function sheetOf(farm){const d=rationDocs["sibi_"+sanId((farm||"").trim())],x=d&&Array.isArray(d.log)?d.log[0]:null;if(!x||!Array.isArray(x.rows)||!x.rows.length)return null;
+  const cost=x.rows.reduce((a,r)=>a+(+r.kg||0)*(+r.price||0),0),N=(+x.milkers||0)+(+x.other||0),young=(x.st||[]).reduce((a,r)=>a+(+r.head||0)*(+r.kg||0)*(+r.price||0),0),day=(+x.milk||0)*(+x.price||0)*(+x.milkers||0),all=cost*N+young;
+  return{date:x.date,at:d.at,cost,milk:+x.milk||null,price:+x.price||null,N,young,all,r2:day&&all?all/day*100:null,items:x.rows.filter(r=>r.name&&+r.kg>0).map(r=>{const f=r.code&&LIB[sanId(String(r.code))];return{name:f?f.name:r.name,kg:+(+r.kg).toFixed(3),price:+r.price||0}})}}
 function rationSrc(farm){const id=sanId((farm||"").trim()),d=rationDocs[id],l=rationDocs["nutlog_"+id],g=l&&Array.isArray(l.log)?l.log[0]:null;
+  const x=sheetOf(farm);if(x&&x.cost&&(x.at||0)>=((d&&d.at)||0))return{items:x.items,milk:x.milk,ratio:x.milk&&x.price?x.cost/(x.milk*x.price):null,cost:x.cost,at:x.at,lab:"PC 유사비 계산표 "+(x.date||"")};
   if(d&&Array.isArray(d.items)&&d.items.length){const x=(d.hist||[])[0]||{};return{items:d.items,milk:+x.milk||null,ratio:+x.ratio||null,cost:+x.cost||0,at:d.at,lab:"저장한 배합"}}
   if(g&&Array.isArray(g.items)&&g.items.length)return{items:g.items,milk:+g.milk||null,ratio:+g.ratio?g.ratio/100:null,cost:+g.cost||0,at:g.at,lab:"PC 분석 기록 ‘"+(g.name||"")+"’"};
   return null}
@@ -1478,6 +1483,7 @@ function renderRation(){const V=$("#v-ration");if(!V)return;const f=(cur.farm||"
     +`<div class="card sibi-card"><div id="rSibiOut"></div>`
     +`<div class="rsibi-in"><label class="econf" style="max-width:150px"><span>두당 유량(kg/일)</span><input type="number" inputmode="decimal" id="rMilk" min="0" step="any" value="${SB.milk?(+SB.milk).toFixed(1):""}" placeholder="유량"></label><label class="econf" style="max-width:150px"><span>원유 단가(원/kg)</span><input type="number" inputmode="numeric" id="rMilkP" min="0" step="any" value="${SB.milkP||""}" placeholder="원/kg"></label>`
     +`<div class="muted" style="font-size:13px;flex-basis:100%;line-height:1.5">${SB.s?esc(SB.s.lab)+(SB.s.at?" · "+new Date(SB.s.at).toLocaleDateString("ko"):""):"저장된 배합이 없습니다. PC 배합설계에서 ‘배합 저장 · 폰 반영’을 누르거나 아래에서 원료를 넣으세요."}<br>유량은 ${SB.fromSave?"저장할 때 쓴 값":"최근 검정 평균"}, 원유 단가는 ${SB.savedP?"저장할 때 쓴 값":"기본 단가"}입니다. 고치면 바로 다시 계산됩니다.</div></div></div>`
+    +(()=>{const x=sheetOf(f);return x&&x.r2!=null?`<h2>목장 전체 유사비 <small class="muted" style="font-size:13px;font-weight:600">PC 계산표 ${esc(x.date||"")}</small></h2><div class="card"><div class="rtot"><span>목장 전체 <b class="num">${fmt(x.r2,1)}</b>%</span><span>하루 사료비 <b class="num">${Math.round(x.all).toLocaleString()}</b>원</span><span>육성·건유 <b class="num">${x.young?Math.round(x.young).toLocaleString()+"</b>원":"</b>미입력"}</span></div></div>`:""})()
     +`<h2>타목장 비교 <small class="muted" style="font-size:13px;font-weight:600">우리 앱 목장 기준</small></h2><div class="card" id="rBench"></div>`
     +`<h2>배합비 <small class="muted" style="font-size:13px;font-weight:600">두당 1일 급여량·단가·업체</small></h2>`
     +`<div class="card"><div id="rRows"></div>`
