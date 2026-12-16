@@ -122,12 +122,16 @@ tbody tr:hover{background:#eef5ff}
 .mx th,.mx td{padding:7px 8px}.mx tbody th{background:var(--soft);text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
 .mx td{font-variant-numeric:tabular-nums}.mx .t-bad{color:var(--bad);font-weight:700}.mx .t-warn{color:var(--warn);font-weight:700}.mx .t-good{color:var(--good);font-weight:700}
 .cowh{display:flex;gap:14px;align-items:center;flex-wrap:wrap}.cowh h3{margin:0}.cowh>span{flex:1;min-width:260px;font-size:15.5px;font-weight:600;color:#33404f}#cowBody{margin-top:14px}
-.nbgrid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(400px,1fr);gap:16px;align-items:start}#nbCard{position:sticky;top:70px}@media(max-width:1180px){.nbgrid{grid-template-columns:minmax(0,1fr);gap:0}#nbCard{position:static}}
+.nbgrid[hidden]{display:none!important}.nbgrid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(400px,1fr);gap:16px;align-items:start}#nbCard{position:sticky;top:70px}@media(max-width:1180px){.nbgrid{grid-template-columns:minmax(0,1fr);gap:0}#nbCard{position:static}}
 .nbh{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}.nbh h3,.nbh .chips{margin:0}
 .nbt{display:flex;gap:18px;align-items:flex-end;flex-wrap:wrap;padding-bottom:12px;border-bottom:1px solid var(--line)}.nbt span{display:block;font-size:14px;font-weight:600;color:#3d4a5a}.nbt b{font-size:22px;font-variant-numeric:tabular-nums}.nbt .big b{font-size:36px;line-height:1.15;letter-spacing:-1px}.nbt small{font-size:14px;font-weight:600}
 .nbv{margin:10px 0 4px;font-size:15.5px;font-weight:700;line-height:1.55}
 .nb{width:100%;border-collapse:collapse;font-size:15px}.nb th,.nb td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}.nb th{font-weight:700;color:#3d4a5a;font-size:13.5px}.nb thead th{color:#fff;background:var(--head)}.nb thead small{color:#fff}.nb tbody th{font-size:15px;color:var(--ink)}.nb .l{text-align:left}.nb small{font-weight:500;color:#556070}
 #nbCard .t-bad{color:var(--bad)}#nbCard .t-warn{color:#a86a00}#nbCard .t-good{color:var(--good)}.nb .bar{width:30%;min-width:96px;padding-left:10px}.nb .bar div{position:relative;height:12px;background:#e8edf3;border-radius:3px}.nb .bar i{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:var(--good)}.nb .bar .t-bad{background:var(--bad)}.nb .bar .t-warn{background:#d08a00}.nb .bar u{position:absolute;left:66.67%;top:-3px;bottom:-3px;width:2px;background:#1f2630}
+#pcMx input{scroll-margin:430px 0 20px}#pcRes{position:sticky;top:48px;z-index:10;padding:12px 16px;box-shadow:0 8px 18px -10px rgba(20,35,55,.35)}@media(max-width:900px),(max-height:640px){#pcRes{position:static}#pcMx input{scroll-margin:60px 0 20px}}
+.pch{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-bottom:8px}.pch h3,.pch .nsum{margin:0}.pch .nsum{flex:1;min-width:240px}
+.pck{display:flex;gap:6px 26px;flex-wrap:wrap;margin-bottom:8px;font-size:14.5px;font-weight:600;color:#3d4a5a}.pck b{font-size:19px;color:var(--ink);font-variant-numeric:tabular-nums;margin-left:5px}.pck em{font-style:normal;font-size:14px;font-weight:700;color:#1554a3;margin-left:5px}
+#pcRes .mx th,#pcRes .mx td{padding:5px 7px}#nMx tr.chg th,#nMx tr.chg td{background:#eaf2fd;color:#1554a3;font-weight:700}
 #nbCard .nbs{margin:20px 0 6px}.nbsp{display:grid;grid-template-columns:1fr 1fr;gap:0 22px}.nbsp div{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid var(--line);font-size:15px}.nbsp b{white-space:nowrap;font-variant-numeric:tabular-nums}.nbsp small{font-weight:500;color:#556070}@media(max-width:600px){.nbsp{grid-template-columns:1fr}}
 #usMx td.l small{display:block;color:#556070;font-weight:500;font-size:12.5px;margin-top:2px;white-space:nowrap}
 .sp{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:0 24px}
@@ -403,17 +407,17 @@ table,.sumtbl,.chk{font-size:14.5px}.farmpick select{min-height:42px;font-size:1
       </div>
 
       <div id="s-prec" hidden>
+      <div class="card nsec" id="pcRes">
+        <div class="pch"><h3>영양소 분석 결과</h3><p class="nsum" id="nSum"></p><button class="btn soft sm" id="pcBase" type="button">지금 값을 비교 기준으로</button></div>
+        <div class="pck" id="pcK"></div>
+        <div class="tablewrap"><table class="mx" id="nMx"></table></div>
+        <div class="hint" id="nNote"></div>
+      </div>
       <div class="card nsec">
         <h3>원료별 급여량 조정</h3>
         <div class="tablewrap"><table class="mx" id="pcMx"><thead></thead><tbody></tbody></table></div>
         <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn primary" id="pcPick" type="button">+ 원료 고르기</button><button class="btn calc" id="pcCalc" type="button">재계산</button><button class="btn calc" id="pcMix" type="button">추천 배합비 보기</button><select hidden id="pcAdd" aria-label="원료 추가" style="padding:7px 9px;border:1px solid var(--line);border-radius:8px;min-width:200px"></select><div class="spacer"></div><button class="btn save" id="pcSave" type="button">배합 저장 · 폰 반영</button></div>
-        <div class="hint">급여량을 바꾸면 아래 균형이 바로 다시 계산됩니다. 배합 설계 탭과 같은 배합입니다. ‘–’는 원료에 성분값이 없는 항목입니다.</div>
-      </div>
-      <div class="card nsec">
-        <h3>영양소 분석 결과</h3>
-        <p class="nsum" id="nSum"></p>
-        <div class="tablewrap"><table class="mx" id="nMx"></table></div>
-        <div class="hint" id="nNote"></div>
+        <div class="hint">급여량을 바꾸면 위 결과가 바로 바뀌고, ‘변화’ 줄에 고치기 전과의 차이가 나옵니다. 배합 설계 탭과 같은 배합입니다. ‘–’는 원료에 성분값이 없는 항목입니다.</div>
       </div>
       <div class="card nsec"><h3>특수정보</h3><div class="sp" id="nSp"></div></div>
       </div>
@@ -922,19 +926,30 @@ function renderBalance(col,sp,head){const {c,R,s,has}=NS,M=["ca","p"];
   const T=Object.fromEntries(rationTargets(c.milk).map(t=>[t[0],[t[3],t[4]]])),rg={"수분함유량":T.moist,"조단백 함량":T.cp,"건물 중 지방함량":[2.5,7],"조사료 비율(건물)":[40,60],"정미에너지":T.nel,"Ca/P":[1.3,2.6]};
   $("#nbSp").innerHTML=sp.map(([n,v,d,u])=>{const q=rg[n],k=v==null||!q?"":v<q[0]*.99?"t-bad":v>q[1]*1.01?"t-warn":"t-good";return`<div><span>${n}${q?` <small>${q[0]}~${q[1]}</small>`:""}</span><b class="${k}">${v==null?"–":v.toFixed(d)+" "+u}</b></div>`}).join("");
   const part=L.filter(x=>x.part);$("#nbNote").textContent=part.length?"* 성분값이 없는 원료가 있어 판정하지 않은 항목입니다.":""}
+/* 정밀분석: 고치기 전 값을 기억해 두고 바뀐 만큼 보여줍니다 */
+let PB=null,pbReset=true;
+const pcNow=(s,has)=>({farm:curFarm,s:{...s},cost:costNow(),asfed:s.asfed,dm:s.dm,forage:s.forage,has});
+const sg=(d,n)=>Math.abs(d)<.5/10**n?"":(d>0?"+":"−")+Math.abs(d).toFixed(n);
+function pcChange(col){if(!PB||!PB.has)return"";const D=col.map(x=>x.v==null||PB.s[x.k]==null?"":sg(x.v-PB.s[x.k],x.dg===0?0:Math.max(x.dg,2)));return'<tr class="chg"><th>변화(공급량)</th>'+D.map(d=>`<td>${d||"·"}</td>`).join("")+"</tr>"}
+function pcKeys(){const {s,c,R,has}=NS;if(!has||!R){$("#pcK").innerHTML="";$("#pcBase").hidden=true;return}$("#pcBase").hidden=false;
+  const E=milkFor("nel"),P=milkFor("cp"),lim=E!=null&&P!=null?Math.min(E,P):null;if(PB.lim===undefined)PB.lim=lim;
+  const m=x=>x.asfed?(1-x.dm/x.asfed)*100:null,fo=x=>x.dm?x.forage/x.dm*100:null,k=(t,v,b,n,u,f=x=>x.toFixed(n))=>{const d=v!=null&&b!=null&&PB.has?sg(v-b,n):"";return`<span>${t}<b>${v==null?"–":f(v)+u}</b>${d?`<em>${n===0&&u==="원"?(d[0]+won(Math.abs(v-b))):d}</em>`:""}</span>`};
+  $("#pcK").innerHTML=k("감당되는 유량",lim,PB.lim,1,"kg")+`<span>목표 유량<b>${fx(c.milk,1)}kg</b></span>`+k("1두 사료비",costNow()||null,PB.cost||null,0,"원",won)+k("수분",m(s),m(PB),1,"%")+k("조사료 비율",fo(s),fo(PB),0,"%")}
+$("#pcBase").onclick=()=>{pbReset=true;renderNut();toast("지금 값을 비교 기준으로 잡았습니다")};
 function renderNut(){
   ["Milk","MilkP"].forEach(k=>{const a=$("#n"+k);if(document.activeElement!==a)a.value=$("#b"+k).value});
   $("#nFarm").textContent=curFarm?"· "+curFarm:"— 목장을 먼저 선택하세요 —";
   const g=k=>num($("#n"+k).value),c={milk:g("Milk"),bw:g("Bw"),dim:g("Dim"),lact:g("Lact")||1,dbw:g("Dbw")||0,temp:g("Temp")==null?15:g("Temp"),fat:g("Fat"),prot:g("Prot"),lac:g("Lac"),lead:$("#nLead").checked};
   const ok=c.milk>0&&c.bw>0&&c.dim>=0&&c.dim!=null&&c.fat!=null&&c.prot!=null&&c.lac!=null;
   const items=build.filter(r=>r.code&&+r.kg>0),{s,miss}=nutSup(items),R=ok?nutReq(c):null,has=s.dm>0;
+  if(pbReset||!PB||PB.farm!==curFarm||!PB.has){PB=pcNow(s,has);pbReset=false}
   $("#nLeadV").textContent=R?`계산 유량 ${f1(R.milk,1)}kg · 4% 보정유량 ${f1(R.fcm,1)}kg`:"";
   const col=NCOL.map(([k,lb,u,dg,hi])=>{const q=R?R[k]:null,v=has&&s[k]!=null?s[k]:null,b=q!=null&&v!=null?v-q:null,p=b!=null?v/q*100:null,part=v!=null&&miss[k]>0;
     const cls=p==null||part?"":p<95?"t-bad":p>hi*100?"t-warn":"t-good";return{k,lb,u,dg,q,v,b,p,part,cls}});
   const td=(x,v,d,c="")=>`<td class="${c}">${v==null?"–":(d==="s"?(v>0?"+":"")+v.toFixed(x.dg):v.toFixed(d))}${v!=null&&x.part&&c!=="q"?"*":""}</td>`;
   $("#nMx").innerHTML=`<thead><tr><th class="l">구분</th>${col.map(x=>`<th>${x.lb}<br><small>${x.u}</small></th>`).join("")}</tr></thead><tbody>
     <tr><th>요구량</th>${col.map(x=>td(x,x.q,x.dg,"q")).join("")}</tr><tr><th>공급량</th>${col.map(x=>td(x,x.v,x.dg)).join("")}</tr>
-    <tr><th>균형</th>${col.map(x=>td(x,x.b,"s",x.cls)).join("")}</tr><tr><th>균형 비율(%)</th>${col.map(x=>td(x,x.p,0,x.cls)).join("")}</tr></tbody>`;
+    <tr><th>균형</th>${col.map(x=>td(x,x.b,"s",x.cls)).join("")}</tr><tr><th>균형 비율(%)</th>${col.map(x=>td(x,x.p,0,x.cls)).join("")}</tr>${pcChange(col)}</tbody>`;
   const low=col.filter(x=>x.cls==="t-bad").map(x=>x.lb),high=col.filter(x=>x.cls==="t-warn").map(x=>x.lb),part=col.filter(x=>x.part||(has&&x.v==null&&x.k!=="lys"&&x.k!=="met")).map(x=>x.lb);
   $("#nSum").textContent=!R?"유량·체중·비유일령·유성분을 넣으면 요구량이 계산됩니다.":!has?"위 급여 원료 표에 급여량(kg)을 넣으면 공급량과 비교됩니다.":(low.length?"부족: "+low.join(", "):(part.length?"판정한 항목 중 부족 없음":"부족 항목 없음"))+(high.length?" · 많음: "+high.join(", "):"");
   $("#nNote").textContent=(part.length?`* 성분값이 없는 원료가 있어 판정하지 않은 항목: ${part.join(", ")}. `:"")+(miss.dm?`건물(DM) 값이 없는 원료 ${miss.dm}개는 계산에서 빠졌습니다.`:"");
@@ -943,7 +958,7 @@ function renderNut(){
     ["정미에너지",full("nel")?pct(s.nel,s.dm,1):null,2,"Mcal/kg"],["단백질/에너지",full("cp")&&full("nel")?pct(s.cp,s.nel,1000):null,0,"g/Mcal"],["NFC/RDP",full("nfc")&&full("rdp")?pct(s.nfc,s.rdp,1):null,1,""],["NFC/NDF",full("nfc")&&full("ndf")?pct(s.nfc,s.ndf):null,0,"%"],
     ["R-NDF/NDF",full("rndf")&&full("ndf")?pct(s.rndf,s.ndf):null,0,"%"],["Ca/P",full("ca")&&full("p")?pct(s.ca,s.p,1):null,1,""],["체중대비 건물 섭취량",has?pct(s.dm,c.bw):null,1,"%"],["체중대비 NDF 섭취량",full("ndf")?pct(s.ndf,c.bw):null,1,"%"],["농후사료 1회 급여량",meal,1,"kg"]];
   $("#nSp").innerHTML=rows.map(r=>`<div><span>${r[0]}</span><b>${r[1]==null?"–":r[1].toFixed(r[2])+" "+r[3]}</b></div>`).join("");
-  NS={c,R,s,miss,has};renderBalance(col,rows,g("Head"));if(dirty&&!DRAFT)keepDraft();renderUse();renderRes();renderPrec();renderLog();renderDiag();if(!$("#s-mix").hidden)renderMix();if(!$("#s-feed").hidden)renderFeeder()}
+  NS={c,R,s,miss,has};pcKeys();renderBalance(col,rows,g("Head"));if(dirty&&!DRAFT)keepDraft();renderUse();renderRes();renderPrec();renderLog();renderDiag();if(!$("#s-mix").hidden)renderMix();if(!$("#s-feed").hidden)renderFeeder()}
 
 /* ---------- 분석결과 · 정밀분석 · 분석 기록 ---------- */
 const cowNow=()=>{const c={nLead:$("#nLead").checked,adj:ADJ.map(a=>({...a})),mix:JSON.parse(JSON.stringify(MIX)),src:HSRC};[...COW,"nMilk","nMilkP"].forEach(k=>c[k]=$("#"+k).value);return c};
@@ -1178,7 +1193,7 @@ $("#pcMx").onclick=e=>{const x=e.target.dataset.x;if(x==null)return;dirty=true;b
 $("#pcAdd").onchange=e=>{const c=e.target.value;e.target.value="";if(c)pickFeed(c,true)};
 $("#pcPick").onclick=openPicker;
 $("#pcSave").onclick=()=>$("#bSave").click();
-document.querySelectorAll(".stab").forEach(b=>b.onclick=()=>{document.querySelectorAll(".stab").forEach(x=>x.classList.toggle("on",x===b));["res","prec","mix","feed","log"].forEach(k=>$("#s-"+k).hidden=k!==b.dataset.s);if(b.dataset.s==="mix")renderMix();if(b.dataset.s==="feed")renderFeeder()});
+document.querySelectorAll(".stab").forEach(b=>b.onclick=()=>{document.querySelectorAll(".stab").forEach(x=>x.classList.toggle("on",x===b));["res","prec","mix","feed","log"].forEach(k=>$("#s-"+k).hidden=k!==b.dataset.s);$(".nbgrid").hidden=b.dataset.s==="prec";if(b.dataset.s==="prec"){pbReset=true;renderNut()}if(b.dataset.s==="mix")renderMix();if(b.dataset.s==="feed")renderFeeder()});
 
 const logId=()=>"nutlog_"+sanId(curFarm);
 const logs=()=>{const d=curFarm&&rationDocs[logId()];return d&&Array.isArray(d.log)?d.log:[]};
