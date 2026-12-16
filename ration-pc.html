@@ -214,6 +214,7 @@ tbody tr:hover{background:#eef5ff}
           </div>
           <div id="bRows"></div>
           <button class="btn primary sm" id="bAddRow" type="button" style="margin-top:4px">+ 원료 고르기</button>
+          <button class="btn sm" id="bImport" type="button" style="margin-top:4px">다른 목장 원료 가져오기</button>
           <button class="btn sm" id="bPhoto" type="button" style="margin-top:4px">사진으로 배합비 넣기</button>
           <button class="btn sm" id="bNewFeed" type="button" style="margin-top:4px">목록에 없는 원료 등록</button>
           <div style="display:flex;gap:16px;margin-top:14px;flex-wrap:wrap;align-items:flex-end">
@@ -271,7 +272,7 @@ tbody tr:hover{background:#eef5ff}
       </div>
       <div class="card nsec" id="useCard">
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px"><h3 style="margin:0">급여 원료 <span class="count" id="usN"></span></h3><span style="flex:1"></span>
-          <button class="btn" id="usPick" type="button">+ 원료 고르기</button><button class="btn" id="usSave" type="button">배합 저장</button></div>
+          <button class="btn" id="usPick" type="button">+ 원료 고르기</button><button class="btn" id="usImport" type="button">다른 목장에서 가져오기</button><button class="btn" id="usSave" type="button">배합 저장</button></div>
         <div class="usmsg" id="usMsg" hidden><span id="usTxt"></span><button class="btn primary" id="usFill" type="button">빈 급여량을 추천량으로 채우기</button></div>
         <div class="tablewrap"><table class="mx" id="usMx"><thead></thead><tbody></tbody></table></div>
       </div>
@@ -541,6 +542,34 @@ function openPhoto(){const ov=document.createElement("div");ov.className="ov";le
     const out=[];R.rows.filter(r=>r.code).forEach(r=>{const kg=perHead(r),f=feedByCode(r.code),x=out.find(z=>z.code===f.code);if(x)x.kg=Math.round((x.kg+(kg||0))*100)/100;else out.push({code:f.code,kg,price:r.price!=null?r.price:f.price})});
     build=out;dirty=true;const m=num(q("#phM").value);if(m)$("#bMilk").value=m;close();renderBuild();document.querySelector('.tab[data-v="nut"]').click();document.querySelector('.stab[data-s="res"]').click();toast("사진 배합비를 넣었습니다 — 우군 정보를 확인하세요")}}
 $("#bPhoto").onclick=openPhoto;
+/* ---------- 다른 목장에서 저장한 배합의 원료 가져오기 ---------- */
+function importSources(){const m={};const add=(f,s)=>{if(f&&f!==curFarm&&s.items&&s.items.length)(m[f]=m[f]||[]).push(s)},sig=it=>JSON.stringify(it.map(r=>[r.name,+r.kg||0]));
+  Object.values(rationDocs).forEach(d=>{if(!d)return;if(d.farm&&Array.isArray(d.items)){add(d.farm,{lb:"현재 배합",at:d.at||0,items:d.items,cur:1});
+      (d.hist||[]).forEach(x=>{if(Array.isArray(x.items)&&sig(x.items)!==sig(d.items))add(d.farm,{lb:"지난 배합",at:x.at||0,items:x.items})})}
+    else if(d.nutFor&&Array.isArray(d.log))d.log.forEach(x=>{if(Array.isArray(x.items))add(d.nutFor,{lb:"분석 기록 ‘"+x.name+"’",at:x.at||0,items:x.items})})});
+  Object.values(m).forEach(l=>l.sort((a,b)=>(b.cur||0)-(a.cur||0)||b.at-a.at));return m}
+function openImport(){const S=importSources(),names=Object.keys(S).sort((a,b)=>a.localeCompare(b,"ko"));if(!names.length){toast("배합을 저장한 다른 목장이 없습니다");return}
+  const ov=document.createElement("div");ov.className="ov";let rows=[];
+  ov.innerHTML=`<div class="modal wide" role="dialog" aria-label="다른 목장 원료 가져오기"><h3>다른 목장 원료 가져오기</h3><div class="mbody">
+    <div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:10px"><div class="fld" style="flex:1;min-width:180px"><label for="imF">가져올 목장</label><select id="imF">${names.map(n=>`<option value="${esc(n)}">${esc(n)} (${S[n][0].items.length}종)</option>`).join("")}</select></div>
+      <div class="fld" style="flex:1;min-width:220px"><label for="imS">배합</label><select id="imS"></select></div></div>
+    <label style="display:flex;gap:8px;align-items:center;margin-bottom:10px"><input type="checkbox" id="imK" checked> 급여량(kg)도 함께 가져오기</label>
+    <div class="tablewrap"><table class="mx" id="imL"></table></div><div class="hint" id="imH" style="margin-top:8px"></div></div>
+    <div class="mfoot" style="flex-wrap:wrap"><span id="imN" style="flex:1;align-self:center;font-weight:600"></span><button class="btn" data-a="x" type="button">취소</button><button class="btn" data-a="swap" type="button">지금 배합과 바꾸기</button><button class="btn primary" data-a="add" type="button">가져오기</button></div></div>`;
+  $("#ovHost").appendChild(ov);const q=s=>ov.querySelector(s),has=build.some(r=>r.code),close=()=>ov.remove();q('[data-a="swap"]').hidden=!has;q('[data-a="add"]').textContent=has?"지금 배합에 추가":"가져오기";
+  const cnt=()=>{const n=rows.filter(r=>r.on).length;q("#imN").textContent=`고른 원료 ${n}종`;ov.querySelectorAll('[data-a="add"],[data-a="swap"]').forEach(b=>b.disabled=!n);const a=q("#imA");if(a)a.checked=n>0&&n===rows.filter(r=>r.f).length};
+  const draw=()=>{const K=q("#imK").checked;q("#imL").innerHTML='<thead><tr><th><input type="checkbox" id="imA" aria-label="모두 고르기"></th><th class="l">원료</th><th>급여량<br><small>kg</small></th><th>단가<br><small>원/kg</small></th><th class="l">지금 배합</th></tr></thead><tbody>'+rows.map((r,i)=>`<tr><td><input type="checkbox" data-i="${i}"${r.on?" checked":""}${r.f?"":" disabled"} aria-label="${esc(r.name)} 고르기"></td><td class="l">${esc(r.name)}</td><td>${K&&r.kg>0?fx(r.kg,2):"–"}</td><td>${r.price==null?"–":won(r.price)}</td><td class="l">${!r.f?'<span class="t-warn">원료 라이브러리에 없음</span>':picked(r.f.code)?"이미 있음":""}</td></tr>`).join("")+"</tbody>";
+    q("#imH").textContent=(has?"‘지금 배합에 추가’는 이미 있는 원료를 그대로 두고 없는 원료만 더합니다. ":"")+"가져온 뒤 저장을 눌러야 이 목장에 저장됩니다. 원래 목장의 배합은 바뀌지 않습니다.";cnt()};
+  const load=()=>{const s=S[q("#imF").value][+q("#imS").value||0],seen={};rows=[];s.items.forEach(x=>{const f=(x.code&&feeds[sanId(x.code)])||feedByCode(x.name)||null,k=f?f.code:x.name,kg=+x.kg>0?+x.kg:0;if(seen[k]){seen[k].kg+=kg;return}rows.push(seen[k]={f,name:f?f.name:x.name,kg,price:+x.price>0?+x.price:f?f.price:null,co:x.co||"",on:!!f})});draw()};
+  const srcs=()=>{q("#imS").innerHTML=S[q("#imF").value].map((s,i)=>`<option value="${i}">${esc(s.lb)}${s.at?" · "+dstr(s.at):""} (${s.items.length}종)</option>`).join("");load()};
+  q("#imF").onchange=srcs;q("#imS").onchange=load;q("#imK").onchange=draw;
+  q("#imL").onchange=e=>{if(e.target.id==="imA")rows.forEach(r=>r.on=!!r.f&&e.target.checked);else if(e.target.dataset.i!=null)rows[+e.target.dataset.i].on=e.target.checked;else return;if(e.target.id==="imA")draw();else cnt()};
+  ov.onclick=e=>{if(e.target===ov)return close();const b=e.target.closest("[data-a]");if(!b)return;const a=b.dataset.a;if(a==="x")return close();
+    const K=q("#imK").checked,L=rows.filter(r=>r.on&&r.f);if(!L.length)return;if(a==="swap"){if(!confirm(`지금 배합의 원료 ${build.filter(r=>r.code).length}종을 빼고 ${q("#imF").value} 원료 ${L.length}종으로 바꿀까요?`))return;build=[]}
+    let n=0;L.forEach(r=>{if(picked(r.f.code))return;build.push({code:r.f.code,kg:K&&r.kg>0?Math.round(r.kg*100)/100:null,price:r.price,co:r.co});n++});
+    const from=q("#imF").value;close();if(n){dirty=true;build=build.filter(r=>r.code)}renderBuild();toast(n?`${from}에서 원료 ${n}종을 가져왔습니다`:"고른 원료가 이미 모두 들어 있습니다")};
+  ov.onkeydown=e=>{if(e.key==="Escape")close()};srcs();q("#imF").focus()}
+$("#bImport").onclick=$("#usImport").onclick=openImport;
 /* 담아 둔 원료가 있는데 목장을 바꿀 때 어떻게 할지 묻습니다 */
 function askFarmChange(to,n){return new Promise(done=>{const d=rationDocs[sanId(to)],has=d&&Array.isArray(d.items)?d.items.length:0;
   const ov=document.createElement("div");ov.className="ov";
