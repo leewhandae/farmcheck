@@ -1083,7 +1083,7 @@ function reportText(data,id){
   return L.join("\n");
 }
 /* ---------- 새 버전 알림: 고칠 때마다 APP_VER를 올리면, 열려 있는 앱에 '새로고침' 안내가 뜹니다 ---------- */
-const APP_VER="2026-12-01.24";
+const APP_VER="2026-12-01.25";
 async function checkVersion(){try{const t=await fetch(location.pathname+"?vc="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=t.match(/const APP_VER="([^"]+)"/);if(m&&m[1]!==APP_VER)$("#verBanner").hidden=false}catch(e){}}
 /* 휴대폰에서 앱을 오래 뒤에 두면 서버 연결이 끊긴 채 화면이 예전 자료에 머무를 수 있어, 돌아올 때 다시 연결합니다 */
 let hidAt=0;
@@ -2556,8 +2556,8 @@ service cloud.firestore {
     }
     // 점검·유성분·검정·사진 기록
     match /{c}/{id} {
-      allow read: if c in ['farms', 'inspections', 'milk', 'milco', 'photos', 'sx', 'milcoraw', 'updreq', 'ration'] && canRead();
-      allow write: if c in ['farms', 'inspections', 'milk', 'milco', 'photos', 'sx', 'milcoraw', 'updreq', 'ration'] && canWrite();
+      allow read: if c in ['farms', 'inspections', 'milk', 'milco', 'photos', 'sx', 'milcoraw', 'updreq', 'ration', 'feedlib'] && canRead();
+      allow write: if c in ['farms', 'inspections', 'milk', 'milco', 'photos', 'sx', 'milcoraw', 'updreq', 'ration', 'feedlib'] && canWrite();
     }
     // 자동 업데이트 상태(smaXtec·MILCO): 앱에서는 보기만, 쓰기는 GitHub 자동 프로그램(서비스 계정)만
     match /sxmeta/{id} {

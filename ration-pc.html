@@ -1,0 +1,441 @@
+<!doctype html>
+<html lang="ko"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>배합설계 (PC) · 목장 현장점검</title>
+<link rel="icon" href="icon.svg">
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
+<script src="config.js"></script>
+<style>
+:root{
+  --bg:#eef1f5; --panel:#fff; --ink:#1f2630; --muted:#6b7684; --line:#dfe4ea;
+  --accent:#1766c7; --accent-d:#0f4f9e; --head:#2c3e55; --headink:#eaf1fb;
+  --good:#1f8f4e; --warn:#c9850b; --bad:#c23b3b; --soft:#f5f7fa; --chip:#eaf1fb;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 "Segoe UI","맑은 고딕",system-ui,sans-serif}
+button{font:inherit;cursor:pointer}
+input,select{font:inherit;color:var(--ink)}
+.muted{color:var(--muted)}
+.wrap{max-width:1500px;margin:0 auto;padding:0 18px 64px}
+.top{position:sticky;top:0;z-index:20;background:var(--head);color:var(--headink);box-shadow:0 1px 0 rgba(0,0,0,.15)}
+.top-in{max-width:1500px;margin:0 auto;display:flex;align-items:center;gap:16px;padding:10px 18px}
+.brand{font-weight:700;font-size:16px;letter-spacing:-.2px;display:flex;align-items:center;gap:9px}
+.brand small{font-weight:500;color:#aebfd6;font-size:12px}
+.spacer{flex:1}
+.who{font-size:12.5px;color:#bfd0e8}
+.btn{border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:8px;padding:7px 13px;font-weight:600}
+.btn:hover{border-color:#c2ccd6}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.primary:hover{background:var(--accent-d);border-color:var(--accent-d)}
+.btn.ghost{background:transparent;border-color:#52627a;color:#dce7f5}
+.btn.ghost:hover{border-color:#8699b5}
+.btn.sm{padding:4px 9px;font-size:12.5px;border-radius:7px}
+.btn.danger{color:var(--bad);border-color:#e8c4c4}
+.btn.danger:hover{background:#fdf2f2}
+.tabs{display:flex;gap:4px;padding:12px 0 0}
+.tab{border:none;background:transparent;color:var(--muted);font-weight:700;font-size:15px;padding:9px 16px;border-radius:9px 9px 0 0}
+.tab.on{background:var(--panel);color:var(--ink);box-shadow:0 -1px 0 var(--line),-1px 0 0 var(--line),1px 0 0 var(--line)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:0 12px 12px 12px;padding:16px}
+.farmpick{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.farmpick select{min-width:220px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:#fff;font-weight:600}
+.pill{background:var(--chip);color:var(--accent-d);border-radius:999px;padding:3px 11px;font-size:12.5px;font-weight:700}
+.toolbar{display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap;background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:12px}
+.fld{display:flex;flex-direction:column;gap:4px}
+.fld label{font-size:11.5px;color:var(--muted);font-weight:700;letter-spacing:.2px}
+.fld select,.fld input{padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:#fff}
+.fld input.search{min-width:220px}
+.count{color:var(--muted);font-size:12.5px}
+.tablewrap{overflow:auto;border:1px solid var(--line);border-radius:10px}
+table{border-collapse:separate;border-spacing:0;width:100%;font-size:13px;white-space:nowrap}
+thead th{background:var(--head);color:var(--headink);font-weight:700;padding:9px 10px;text-align:right;position:sticky;top:0;border-bottom:2px solid #1b2838}
+thead th.l{text-align:left}
+tbody td{padding:7px 10px;text-align:right;border-bottom:1px solid var(--line)}
+tbody td.l{text-align:left}
+tbody tr:nth-child(even){background:#fafbfc}
+tbody tr:hover{background:#eef5ff}
+.code{color:var(--muted);font-variant-numeric:tabular-nums}
+.nm{font-weight:600;color:var(--ink)}
+.typechip{display:inline-block;font-size:11px;font-weight:700;padding:1px 7px;border-radius:999px;background:var(--chip);color:var(--accent-d)}
+.typechip.forage{background:#e8f6ec;color:var(--good)}
+.typechip.add{background:#fbf1dc;color:var(--warn)}
+.typechip.ref{background:#eef0f3;color:var(--muted)}
+.rowact{display:flex;gap:6px;justify-content:flex-end}
+.price-in{width:76px;text-align:right;padding:5px 7px;border:1px solid var(--line);border-radius:6px}
+.empty{padding:40px;text-align:center;color:var(--muted)}
+.gate{min-height:70vh;display:flex;align-items:center;justify-content:center}
+.gatebox{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:32px;max-width:420px;width:100%;text-align:center;box-shadow:0 8px 30px rgba(20,40,70,.08)}
+.gatebox h1{font-size:20px;margin:6px 0 4px}
+.gatebox p{color:var(--muted);margin:6px 0 18px}
+.notice{background:#fff7ed;border:1px solid #f3dcb5;color:#8a5a12;border-radius:10px;padding:11px 13px;font-size:13px;text-align:left;margin:10px 0}
+.ov{position:fixed;inset:0;background:rgba(15,25,40,.45);display:flex;align-items:center;justify-content:center;z-index:50;padding:18px}
+.modal{background:#fff;border-radius:14px;max-width:620px;width:100%;max-height:90vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.3)}
+.modal h3{margin:0;padding:16px 20px;border-bottom:1px solid var(--line);font-size:16px}
+.mbody{padding:18px 20px}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+.mbody .fld input,.mbody .fld select{width:100%}
+.mfoot{display:flex;justify-content:flex-end;gap:8px;padding:14px 20px;border-top:1px solid var(--line)}
+.bgrid{display:grid;grid-template-columns:1.3fr 1fr;gap:16px;align-items:start}
+@media(max-width:1100px){.bgrid{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
+.card h3{margin:0 0 10px;font-size:15px}
+.brow{display:grid;grid-template-columns:1fr 92px 86px 34px;gap:8px;align-items:center;margin-bottom:7px}
+.brow select,.brow input{padding:7px 9px;border:1px solid var(--line);border-radius:8px}
+.brow .x{border:1px solid var(--line);background:#fff;border-radius:8px;height:34px;color:var(--bad)}
+.sumtbl{width:100%;font-size:13px;border-collapse:collapse}
+.sumtbl td{padding:6px 4px;border-bottom:1px solid var(--line)}
+.sumtbl td:last-child{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+.sibi{display:flex;align-items:baseline;gap:10px;margin:4px 0 2px}
+.sibi b{font-size:34px;font-weight:800;letter-spacing:-1px}
+.sibi .u{color:var(--muted);font-size:13px}
+.judge{display:inline-block;font-weight:800;padding:3px 12px;border-radius:999px;font-size:13px}
+.j-good{background:#e8f6ec;color:var(--good)}.j-warn{background:#fbf1dc;color:var(--warn)}.j-bad{background:#fdecec;color:var(--bad)}
+.chk{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px dashed var(--line);font-size:13px}
+.chk .v{font-weight:700;font-variant-numeric:tabular-nums}
+.dot{width:9px;height:9px;border-radius:50%;display:inline-block;margin-right:6px;vertical-align:middle}
+.d-good{background:var(--good)}.d-warn{background:var(--warn)}.d-bad{background:var(--bad)}
+.hint{color:var(--muted);font-size:12px;margin-top:4px}
+.toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:#263445;color:#fff;padding:10px 18px;border-radius:10px;font-weight:600;z-index:80;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.on{opacity:1}
+</style>
+</head>
+<body>
+<div class="top"><div class="top-in">
+  <div class="brand">배합설계 <small>PC · Best Farm Build-Up</small></div>
+  <div class="spacer"></div>
+  <span class="who" id="who"></span>
+  <button class="btn ghost sm" id="btnPhone" type="button" title="휴대폰 앱 열기">휴대폰 앱</button>
+  <button class="btn ghost sm" id="btnOut" type="button" hidden>로그아웃</button>
+</div></div>
+
+<div class="wrap">
+  <div id="gate" class="gate"></div>
+
+  <div id="app" hidden>
+    <div class="farmpick" style="padding:14px 2px 2px">
+      <label style="font-weight:700;color:var(--muted);font-size:12.5px">목장</label>
+      <select id="farmSel"></select>
+      <span class="pill" id="farmTag" hidden></span>
+      <div class="spacer"></div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab on" data-v="lib" type="button">원료 라이브러리</button>
+      <button class="tab" data-v="build" type="button">배합 설계</button>
+    </div>
+
+    <!-- ===== 원료 라이브러리 ===== -->
+    <section class="panel" id="v-lib">
+      <div class="toolbar">
+        <div class="fld"><label>사료 종류</label>
+          <select id="fType">
+            <option value="">전체</option>
+            <option value="배합사료">배합사료</option>
+            <option value="조사료">조사료</option>
+            <option value="첨가제">첨가제</option>
+            <option value="참조사료">참조사료</option>
+          </select>
+        </div>
+        <div class="fld"><label>검색</label>
+          <input class="search" id="fSearch" placeholder="사료명 · 사료코드">
+        </div>
+        <div class="spacer"></div>
+        <span class="count" id="libCount"></span>
+        <button class="btn primary sm" id="btnAdd" type="button">+ 원료 추가</button>
+        <button class="btn sm" id="btnSeed" type="button">원료 파일 불러오기</button><input type="file" id="seedFile" accept=".json,application/json" hidden>
+      </div>
+      <div class="tablewrap">
+        <table id="libTbl">
+          <thead><tr>
+            <th class="l">사료코드</th><th class="l">사료명</th><th>DM</th><th>NEL</th><th>CP</th>
+            <th>SP</th><th>RDP</th><th>RUP</th><th>NFC</th><th>Fat</th><th>NDF</th><th>ADF</th>
+            <th>R_NDF</th><th>Ca</th><th>P</th><th>가격</th><th></th>
+          </tr></thead>
+          <tbody id="libBody"></tbody>
+        </table>
+      </div>
+      <div class="hint">가격은 칸에서 바로 수정됩니다(원/kg). 성분 전체 수정은 행의 ‘수정’을 누르세요. 저장 위치: 공유 클라우드(feedlib) — 폰과 PC가 같은 원료를 봅니다.</div>
+    </section>
+
+    <!-- ===== 배합 설계 ===== -->
+    <section class="panel" id="v-build" hidden>
+      <div class="bgrid">
+        <div class="card">
+          <h3>배합 구성 <span class="count" id="bFarm"></span></h3>
+          <div class="brow" style="color:var(--muted);font-size:12px;font-weight:700">
+            <span>원료</span><span style="text-align:right">kg(원물)</span><span style="text-align:right">원/kg</span><span></span>
+          </div>
+          <div id="bRows"></div>
+          <button class="btn sm" id="bAddRow" type="button" style="margin-top:4px">+ 원료 줄 추가</button>
+          <div style="display:flex;gap:16px;margin-top:14px;flex-wrap:wrap;align-items:flex-end">
+            <div class="fld"><label>산유량(kg/두)</label><input id="bMilk" type="number" step="0.1" style="width:110px;padding:7px 9px;border:1px solid var(--line);border-radius:8px"></div>
+            <div class="fld"><label>원유 단가(원/kg)</label><input id="bMilkP" type="number" step="1" style="width:120px;padding:7px 9px;border:1px solid var(--line);border-radius:8px"></div>
+            <div class="spacer"></div>
+            <button class="btn primary" id="bSave" type="button">배합 저장 · 폰 반영</button>
+          </div>
+          <div class="hint" id="bSaveHint"></div>
+        </div>
+
+        <div class="card">
+          <h3>결과</h3>
+          <div class="sibi"><span>유사비</span><b id="rSibi">–</b><span class="u">%</span><span id="rJudge"></span></div>
+          <div class="hint" id="rSibiCap"></div>
+          <table class="sumtbl" style="margin:12px 0">
+            <tr><td>급여량(원물)</td><td id="rAsfed">–</td></tr>
+            <tr><td>건물 섭취(DMI)</td><td id="rDmi">–</td></tr>
+            <tr><td>수분 함량</td><td id="rMoist">–</td></tr>
+            <tr><td>1두 사료비</td><td id="rCost">–</td></tr>
+          </table>
+          <h3 style="margin-top:6px">영양 점검 <span class="count" id="rChkCap"></span></h3>
+          <div id="rChk"></div>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<div id="ovHost"></div>
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const CFG=window.FARM_CONFIG||{};
+const configured=!!(CFG.firebase&&CFG.firebase.apiKey&&CFG.firebase.projectId&&CFG.ownerEmail);
+const sanId=x=>String(x||"").replace(/[^A-Za-z0-9가-힣]/g,"_").slice(0,48);
+const num=v=>{const n=parseFloat(v);return isNaN(n)?null:n};
+const f1=(v,d=2)=>v==null||isNaN(v)?"–":(+v).toFixed(d);
+const won=v=>v==null||isNaN(v)?"–":Math.round(v).toLocaleString("ko-KR");
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c])}
+let fb=null,me=null,myRole=null;
+let feeds={},farms={},curFarm=null,rationDocs={},build=[],view="lib";
+
+/* ---------- 성분 컬럼 정의 (데어리 클라우드와 동일) ---------- */
+const NUT=[["dm","DM",1],["nel","NEL",2],["cp","CP",1],["sp","SP",1],["rdp","RDP",1],["rup","RUP",1],
+  ["nfc","NFC",1],["fat","Fat",1],["ndf","NDF",1],["adf","ADF",1],["rndf","R_NDF",1],["ca","Ca",2],["p","P",2]];
+
+let tT=null;function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(tT);tT=setTimeout(()=>t.classList.remove("on"),2200)}
+
+function showGate(html){$("#gate").innerHTML=html;$("#gate").hidden=false;$("#app").hidden=true;$("#btnOut").hidden=true}
+function showApp(){$("#gate").hidden=true;$("#app").hidden=false;$("#btnOut").hidden=false}
+function gateLogin(msg){showGate(`<div class="gatebox">
+  <div class="brand" style="justify-content:center;color:var(--accent-d);font-size:18px">배합설계 (PC)</div>
+  <h1>목장 현장점검 계정으로 로그인</h1>
+  <p>휴대폰 앱과 같은 구글 계정으로 로그인하세요.</p>
+  ${msg?`<div class="notice">${msg}</div>`:""}
+  <button class="btn primary" id="gLogin" type="button" style="width:100%;padding:11px">Google로 로그인</button>
+</div>`);$("#gLogin").onclick=login}
+
+async function login(){const p=new firebase.auth.GoogleAuthProvider();p.setCustomParameters({prompt:"select_account"});
+  try{await fb.auth.signInWithPopup(p)}catch(e){
+    if(["auth/popup-blocked","auth/operation-not-supported-in-this-environment","auth/cancelled-popup-request"].includes(e.code)){try{await fb.auth.signInWithRedirect(p)}catch(e2){gateLogin(authErr(e2))}}
+    else if(e.code!=="auth/popup-closed-by-user")gateLogin(authErr(e))}}
+function authErr(e){return({"auth/unauthorized-domain":"이 주소가 Firebase 승인된 도메인에 없습니다.","auth/network-request-failed":"인터넷 연결을 확인하세요.","auth/operation-not-allowed":"Firebase에서 Google 로그인이 꺼져 있습니다."})[e&&e.code]||("로그인하지 못했습니다 ("+((e&&e.code)||"오류")+")")}
+async function enter(u){const email=(u.email||"").toLowerCase();me={email,name:u.displayName||""};
+  if(email===String(CFG.ownerEmail).trim().toLowerCase())myRole="owner";
+  else{try{const s=await fb.db.collection("members").doc(email).get();myRole=s.exists?(s.data().role==="editor"?"editor":"viewer"):null}catch(e){myRole=null}}
+  if(!myRole){showGate(`<div class="gatebox"><h1>아직 권한이 없습니다</h1><p><b>${esc(email)}</b> 계정은 등록되어 있지 않습니다. 관리자에게 알려 주세요.</p><button class="btn" id="gOut" type="button">다른 계정</button></div>`);$("#gOut").onclick=()=>fb.auth.signOut();return}
+  $("#who").textContent=(me.name||me.email)+" · "+({owner:"관리자",editor:"편집",viewer:"보기"})[myRole];
+  showApp();startApp()}
+
+const col=n=>fb.db.collection(n);
+
+function startApp(){
+  col("farms").onSnapshot(s=>{const m={};s.docs.forEach(d=>{const x=d.data();if(x&&typeof x.name==="string"&&x.name.trim())m[d.id]={name:x.name.trim()}});farms=m;renderFarms()},()=>{});
+  col("feedlib").onSnapshot(s=>{const m={};s.docs.forEach(d=>m[d.id]=d.data());feeds=m;try{localStorage.setItem("feedlib_cache",JSON.stringify(m))}catch(_){}renderLib();if(view==="build")renderBuildRows()},
+    e=>{ if(!Object.keys(feeds).length){try{const c=JSON.parse(localStorage.getItem("feedlib_cache")||"null");if(c)feeds=c}catch(_){}} renderLib(); });
+  col("ration").onSnapshot(s=>{const m={};s.docs.forEach(d=>m[d.id]=d.data());rationDocs=m;if(view==="build")loadBuildFromDoc()},()=>{});
+}
+
+function renderFarms(){const sel=$("#farmSel");const names=Object.values(farms).map(f=>f.name).sort((a,b)=>a.localeCompare(b,"ko"));
+  const keep=curFarm;sel.innerHTML=`<option value="">— 목장 선택 —</option>`+names.map(n=>`<option value="${esc(n)}"${n===keep?" selected":""}>${esc(n)}</option>`).join("");
+  if(keep&&names.includes(keep))sel.value=keep}
+$("#farmSel").onchange=e=>{curFarm=e.target.value||null;const t=$("#farmTag");if(curFarm){t.hidden=false;t.textContent=curFarm}else t.hidden=true;if(view==="build")loadBuildFromDoc()};
+
+function feedList(){return Object.values(feeds)}
+function typeClass(t){return t==="조사료"?"forage":t==="첨가제"?"add":t==="참조사료"?"ref":""}
+function renderLib(){
+  const body=$("#libBody");if(!body)return;
+  const ft=$("#fType").value, q=($("#fSearch").value||"").trim().toLowerCase();
+  let list=feedList();
+  if(ft)list=list.filter(f=>(f.type||"배합사료")===ft);
+  if(q)list=list.filter(f=>(f.name||"").toLowerCase().includes(q)||(f.code||"").toLowerCase().includes(q));
+  list.sort((a,b)=>(a.type||"").localeCompare(b.type||"","ko")||(a.name||"").localeCompare(b.name||"","ko"));
+  $("#libCount").textContent=`${list.length}종${feedList().length?` / 전체 ${feedList().length}종`:""}`;
+  if(!list.length){body.innerHTML=`<tr><td colspan="17" class="empty">${feedList().length?"검색 결과가 없습니다.":"원료가 없습니다. ‘원료 파일 불러오기’로 시작하세요."}</td></tr>`;return}
+  const cell=v=>v==null||v===""?'<td class="muted">·</td>':`<td>${v}</td>`;
+  body.innerHTML=list.map(f=>{const id=sanId(f.code||f.name);
+    return `<tr data-id="${id}">
+      <td class="l code">${esc(f.code||"")}</td>
+      <td class="l nm">${esc(f.name||"")} <span class="typechip ${typeClass(f.type)}">${esc(f.type||"배합사료")}</span></td>
+      ${NUT.map(n=>cell(f[n[0]]==null?null:(+f[n[0]]).toFixed(n[2]))).join("")}
+      <td><input class="price-in" type="number" step="1" value="${f.price==null?"":f.price}" data-price="${id}"></td>
+      <td><div class="rowact"><button class="btn sm" data-edit="${id}" type="button">수정</button></div></td>
+    </tr>`}).join("");
+  body.querySelectorAll("[data-price]").forEach(inp=>inp.onchange=()=>savePrice(inp.dataset.price,inp.value));
+  body.querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>openFeedForm(b.dataset.edit));
+}
+$("#fType").onchange=renderLib;$("#fSearch").oninput=renderLib;
+
+async function savePrice(id,v){const f=feeds[id];if(!f||myRole==="viewer")return;const price=num(v);
+  try{await col("feedlib").doc(id).set({...f,price,at:Date.now(),by:me.email},{merge:true});toast("가격을 저장했습니다")}
+  catch(e){toast("저장 실패 ("+(e.code||"오류")+") — 규칙에 feedlib 추가 필요")}}
+
+function openFeedForm(id){
+  const f=id?feeds[id]:{type:"배합사료"};const isNew=!id;
+  const fld=(k,lb,st="0.1")=>`<div class="fld"><label>${lb}</label><input id="ff_${k}" type="number" step="${st}" value="${f[k]==null?"":f[k]}"></div>`;
+  const ov=document.createElement("div");ov.className="ov";
+  ov.innerHTML=`<div class="modal"><h3>${isNew?"원료 추가":"원료 수정"}</h3><div class="mbody">
+    <div class="grid3">
+      <div class="fld"><label>사료코드</label><input id="ff_code" value="${esc(f.code||"")}" ${isNew?"":"readonly"}></div>
+      <div class="fld" style="grid-column:span 2"><label>사료명</label><input id="ff_name" value="${esc(f.name||"")}"></div>
+    </div>
+    <div class="grid3" style="margin-top:12px">
+      <div class="fld"><label>사료 종류</label><select id="ff_type">
+        ${["배합사료","조사료","첨가제","참조사료"].map(t=>`<option${(f.type||"배합사료")===t?" selected":""}>${t}</option>`).join("")}
+      </select></div>
+      ${fld("dm","DM(건물 %)")}${fld("price","가격(원/kg)","1")}
+    </div>
+    <div class="grid3" style="margin-top:12px">
+      ${fld("nel","NEL(Mcal/kg)")}${fld("cp","CP(%)")}${fld("sp","SP(%)")}
+      ${fld("rdp","RDP(%)")}${fld("rup","RUP(%)")}${fld("nfc","NFC(%)")}
+      ${fld("fat","Fat(%)")}${fld("ndf","NDF(%)")}${fld("adf","ADF(%)")}
+      ${fld("rndf","R_NDF(%)")}${fld("ca","Ca(%)")}${fld("p","P(%)")}
+    </div>
+  </div>
+  <div class="mfoot">
+    ${isNew?"":`<button class="btn danger" id="ffDel" type="button">삭제</button>`}
+    <div class="spacer" style="flex:1"></div>
+    <button class="btn" id="ffCancel" type="button">취소</button>
+    <button class="btn primary" id="ffSave" type="button">저장</button>
+  </div></div>`;
+  $("#ovHost").appendChild(ov);
+  const close=()=>ov.remove();
+  ov.onclick=e=>{if(e.target===ov)close()};
+  ov.querySelector("#ffCancel").onclick=close;
+  if(ov.querySelector("#ffDel"))ov.querySelector("#ffDel").onclick=async()=>{if(!confirm("이 원료를 삭제할까요?"))return;try{await col("feedlib").doc(id).delete();toast("삭제했습니다");close()}catch(e){toast("삭제 실패 ("+(e.code||"오류")+")")}};
+  ov.querySelector("#ffSave").onclick=async()=>{
+    const code=(ov.querySelector("#ff_code").value||"").trim();
+    const name=(ov.querySelector("#ff_name").value||"").trim();
+    if(!code||!name){toast("사료코드와 사료명을 넣으세요");return}
+    const o={code,name,type:ov.querySelector("#ff_type").value};
+    NUT.forEach(n=>o[n[0]]=num(ov.querySelector("#ff_"+n[0]).value));
+    o.price=num(ov.querySelector("#ff_price").value);o.at=Date.now();o.by=me.email;
+    const did=sanId(code);
+    try{await col("feedlib").doc(did).set(o);toast("저장했습니다");close()}
+    catch(e){toast("저장 실패 ("+(e.code||"오류")+") — 규칙에 feedlib 추가 필요")}};
+}
+$("#btnAdd").onclick=()=>openFeedForm(null);
+$("#btnSeed").onclick=()=>{if(myRole==="viewer"){toast("보기 권한은 원료를 넣을 수 없습니다");return}$("#seedFile").click()};
+$("#seedFile").onchange=async e=>{const file=e.target.files[0];e.target.value="";if(!file)return;
+  let rows;try{rows=JSON.parse(await file.text())}catch(_){rows=null}
+  rows=Array.isArray(rows)?rows.filter(r=>r&&r.code&&r.name):[];
+  if(!rows.length){toast("원료 자료를 찾지 못했습니다");return}
+  if(!confirm(`원료 ${rows.length}종을 넣을까요? 같은 사료코드는 덮어씁니다.`))return;
+  let n=0;for(const r of rows){const o={code:String(r.code),name:String(r.name),type:String(r.type||"배합사료")};NUT.forEach(k=>o[k[0]]=num(r[k[0]]));o.price=num(r.price);o.at=Date.now();o.by=me.email;
+    try{await col("feedlib").doc(sanId(o.code)).set(o);n++}catch(err){toast(`${n}종 저장 후 실패 (${err.code||"오류"})`);return}}
+  toast(`원료 ${n}종을 넣었습니다`)};
+
+function rationTargets(milk){milk=milk||30;const hi=milk>=35,mid=milk>=25;
+  return[["moist","수분 함량(%)",0,45,55],["nel","NEL(Mcal/kg)",2,hi?1.65:mid?1.60:1.52,hi?1.75:mid?1.72:1.65],
+    ["cp","조단백 CP(%)",1,15,18],["ndf","NDF(%)",0,28,34],["fndf","조사료 NDF(%)",0,19,60],
+    ["adf","ADF(%)",1,19,23],["nfc","NFC(%)",1,36,44],["ca","칼슘 Ca(%)",2,0.60,1.0],["p","인 P(%)",2,0.32,0.45]];}
+function feedByCode(code){return feeds[sanId(code)]||Object.values(feeds).find(f=>f.name===code)||null}
+function rationCalc(items){let asfed=0,dmi=0,cost=0,fndf=0;const acc={};NUT.forEach(n=>acc[n[0]]=0);
+  (items||[]).forEach(r=>{const f=feedByCode(r.code||r.name)||{dm:100};const kg=+r.kg||0,dmk=kg*((f.dm==null?100:f.dm)/100);
+    asfed+=kg;dmi+=dmk;cost+=kg*(+r.price||0);
+    NUT.forEach(n=>{if(f[n[0]]!=null)acc[n[0]]+=dmk*f[n[0]]});
+    if((f.type||"")==="조사료"&&f.ndf!=null)fndf+=dmk*f.ndf;});
+  const d=dmi||1;const dens={};NUT.forEach(n=>dens[n[0]]=acc[n[0]]/d);
+  dens.fndf=fndf/d;dens.moist=asfed?(1-dmi/asfed)*100:0;
+  return{asfed,dmi,cost,dens}}
+
+function renderBuildRows(){
+  const host=$("#bRows");if(!host)return;
+  const opts=feedList().sort((a,b)=>(a.name||"").localeCompare(b.name||"","ko"));
+  host.innerHTML=build.map((r,i)=>`<div class="brow">
+    <select data-bi="${i}" data-k="code">
+      <option value="">— 원료 —</option>
+      ${opts.map(f=>`<option value="${esc(f.code)}"${f.code===r.code?" selected":""}>${esc(f.name)}</option>`).join("")}
+    </select>
+    <input type="number" step="0.1" data-bi="${i}" data-k="kg" value="${r.kg==null?"":r.kg}" style="text-align:right">
+    <input type="number" step="1" data-bi="${i}" data-k="price" value="${r.price==null?"":r.price}" style="text-align:right">
+    <button class="x" data-del="${i}" type="button">✕</button>
+  </div>`).join("")||`<div class="hint">‘+ 원료 줄 추가’로 시작하세요.</div>`;
+  host.querySelectorAll("[data-bi]").forEach(el=>el.onchange=()=>{
+    const i=+el.dataset.bi,k=el.dataset.k;
+    if(k==="code"){build[i].code=el.value;const f=feedByCode(el.value);if(f&&(build[i].price==null||build[i].price===""))build[i].price=f.price}
+    else build[i][k]=el.value===""?null:+el.value;
+    renderBuild()});
+  host.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{build.splice(+b.dataset.del,1);renderBuild()});
+}
+function renderBuild(){renderBuildRows();recalcBuild()}
+function recalcBuild(){
+  const items=build.filter(r=>r.code).map(r=>({code:r.code,name:(feedByCode(r.code)||{}).name||r.code,kg:+r.kg||0,price:+r.price||0}));
+  const c=rationCalc(items);
+  $("#rAsfed").textContent=items.length?won(c.asfed)+" kg":"–";
+  $("#rDmi").textContent=c.dmi?f1(c.dmi,1)+" kg":"–";
+  $("#rMoist").textContent=c.asfed?f1(c.dens.moist,1)+" %":"–";
+  $("#rCost").textContent=c.cost?won(c.cost)+" 원":"–";
+  const milk=num($("#bMilk").value),milkP=num($("#bMilkP").value);
+  const ratio=(milk&&milkP&&c.cost)?c.cost/(milk*milkP)*100:null;
+  $("#rSibi").textContent=ratio==null?"–":f1(ratio,1);
+  const j=$("#rJudge");
+  if(ratio==null){j.textContent="";j.className="judge";$("#rSibiCap").textContent="산유량·원유 단가를 넣으면 유사비가 계산됩니다."}
+  else{const cls=ratio<=45?"j-good":ratio<=50?"j-warn":"j-bad",lb=ratio<=45?"양호":ratio<=50?"주의":"경고";
+    j.className="judge "+cls;j.textContent=lb;
+    $("#rSibiCap").textContent=`1두 사료비 ${won(c.cost)}원 ÷ (산유 ${f1(milk,1)}kg × ${won(milkP)}원) · 권장 ≤45%`}
+  const T=rationTargets(milk||30);
+  $("#rChk").innerHTML=T.map(t=>{const v=t[0]==="fndf"?c.dens.fndf:c.dens[t[0]];
+    const lo=t[3],hi=t[4];let cls="d-good",tag="적정";
+    if(v==null||isNaN(v)){cls="d-warn";tag="–"}
+    else if(v<lo){cls="d-bad";tag="부족"}else if(v>hi){cls=t[0]==="fndf"?"d-good":"d-bad";tag=t[0]==="fndf"?"적정":"과다"}
+    return `<div class="chk"><span><span class="dot ${cls}"></span>${t[1]}</span><span class="v">${v==null||isNaN(v)?"–":(+v).toFixed(t[2])} <span class="muted" style="font-weight:500">(${lo}~${hi})</span> ${tag}</span></div>`}).join("");
+  $("#rChkCap").textContent=items.length?"":"(원료를 넣으면 표시)";
+}
+$("#bAddRow").onclick=()=>{build.push({code:"",kg:null,price:null});renderBuild()};
+$("#bMilk").oninput=recalcBuild;$("#bMilkP").oninput=recalcBuild;
+
+function loadBuildFromDoc(){
+  if(!curFarm){build=[];$("#bFarm").textContent="— 목장을 먼저 선택하세요 —";renderBuild();return}
+  $("#bFarm").textContent="· "+curFarm;
+  const d=rationDocs[sanId(curFarm)];
+  build=(d&&Array.isArray(d.items)?d.items:[]).map(r=>({code:(feedByCode(r.name)||{}).code||r.name,kg:r.kg,price:r.price,co:r.co||""}));
+  if(d&&d.hist&&d.hist[0]&&d.hist[0].milk!=null)$("#bMilk").value=d.hist[0].milk;
+  renderBuild();
+}
+$("#bSave").onclick=async()=>{
+  if(!curFarm){toast("목장을 먼저 선택하세요");return}
+  if(myRole==="viewer"){toast("보기 권한은 저장할 수 없습니다");return}
+  const items=build.filter(r=>r.code).map(r=>({name:(feedByCode(r.code)||{}).name||r.code,kg:+r.kg||0,price:+r.price||0,co:r.co||""}));
+  if(!items.length){toast("원료를 1개 이상 넣으세요");return}
+  const c=rationCalc(items);const milk=num($("#bMilk").value),milkP=num($("#bMilkP").value);
+  const ratio=(milk&&milkP&&c.cost)?c.cost/(milk*milkP):null;
+  const id=sanId(curFarm);const prev=rationDocs[id]||{};const hist=Array.isArray(prev.hist)?prev.hist.slice():[];
+  hist.unshift({at:Date.now(),by:me.email,cost:c.cost,dmi:c.dmi,milk,ratio,items});
+  const body={farm:curFarm,items,at:Date.now(),by:me.email,hist:hist.slice(0,30)};
+  try{await col("ration").doc(id).set(body);toast("배합을 저장했습니다 — 폰·PC 반영됨")}
+  catch(e){toast("저장 실패 ("+(e.code||"오류")+") — 규칙 재게시 필요")}
+};
+
+$$(".tab").forEach(t=>t.onclick=()=>{
+  view=t.dataset.v;$$(".tab").forEach(x=>x.classList.toggle("on",x===t));
+  $("#v-lib").hidden=view!=="lib";$("#v-build").hidden=view!=="build";
+  if(view==="lib")renderLib();else{renderBuild();loadBuildFromDoc()}
+});
+$("#btnOut").onclick=()=>fb.auth.signOut();
+$("#btnPhone").onclick=()=>location.href="index.html";
+
+if(!configured){showGate(`<div class="gatebox"><h1>설정이 필요합니다</h1><p>config.js에 Firebase 설정과 관리자 이메일이 없습니다.</p></div>`)}
+else{
+  try{firebase.initializeApp(CFG.firebase)}catch(e){}
+  fb={auth:firebase.auth(),db:firebase.firestore()};
+  try{fb.db.enablePersistence({synchronizeTabs:true}).catch(()=>{})}catch(e){}
+  showGate(`<div class="gatebox"><div class="brand" style="justify-content:center;color:var(--accent-d)">배합설계 (PC)</div><p>불러오는 중…</p></div>`);
+  fb.auth.onAuthStateChanged(u=>{if(u)enter(u);else gateLogin("")});
+}
+</script>
+</body></html>
