@@ -565,6 +565,12 @@ nav.tabs{background:color-mix(in srgb,var(--surface) 94%,transparent);-webkit-ba
 .seg button{min-height:44px;padding:0 14px;font-size:14px}
 .notice-accent{background:var(--accent);color:var(--accent-fg);display:flex;gap:10px;align-items:center}
 .notice-soft{background:var(--accent-soft)}
+.al-h{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.al-h b{font-size:16px}.al-h .grow{flex:1;min-width:0}
+.ov-in>.cl{flex-shrink:0}.al-fs{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.al-f{min-height:44px;padding:8px 14px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:inherit;font:inherit;font-size:15.5px;font-weight:700;cursor:pointer}
+.al-f i{font-style:normal;color:var(--bad);margin-left:4px;font-family:var(--f-num)}
+.al-c{width:100%;text-align:left;background:none;border-left:0;border-right:0;border-bottom:0;font:inherit;color:inherit;cursor:pointer}.al-c:hover,.al-c:focus-visible{background:var(--accent-soft)}
+.up-f{background:none;border:0;padding:6px 2px;font:inherit;font-weight:700;color:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .grow{flex:1;min-width:0}
 small.own{font-size:.78em;font-weight:600;color:var(--muted);margin-left:4px}
 .bact{display:flex;flex-direction:column;gap:6px}.bact-h{font-weight:700}.bact .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
@@ -652,6 +658,7 @@ input.in-b{background:var(--bad-soft)!important;color:var(--bad)!important;font-
 
 <div class="wrap"><main>
   <div class="notice notice-accent" id="verBanner" hidden><span class="grow">앱 기능이 새로 업데이트됐습니다.</span><button class="btn sm" type="button" onclick="location.reload()">새로고침</button></div>
+  <div class="notice" id="alertBox" hidden></div>
   <div class="notice notice-soft" id="updBanner" hidden></div>
   <div class="notice" id="dbNotice" hidden>체험 모드입니다. 입력한 내용은 이 기기 브라우저에만 저장되고 다른 사람과 공유되지 않습니다.</div>
 
@@ -1083,7 +1090,7 @@ function reportText(data,id){
   return L.join("\n");
 }
 /* ---------- 새 버전 알림: 고칠 때마다 APP_VER를 올리면, 열려 있는 앱에 '새로고침' 안내가 뜹니다 ---------- */
-const APP_VER="2026-12-01.25";
+const APP_VER="2026-12-16.26";
 async function checkVersion(){try{const t=await fetch(location.pathname+"?vc="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=t.match(/const APP_VER="([^"]+)"/);if(m&&m[1]!==APP_VER)$("#verBanner").hidden=false}catch(e){}}
 /* 휴대폰에서 앱을 오래 뒤에 두면 서버 연결이 끊긴 채 화면이 예전 자료에 머무를 수 있어, 돌아올 때 다시 연결합니다 */
 let hidAt=0;
@@ -2200,17 +2207,17 @@ async function saveMilco(){const p=pendingMilco,f=$("#mp_farm").value.trim();if(
 /* ---------- cow detail ---------- */
 function openOv(html){$("#ovIn").innerHTML=`<div style="display:flex;justify-content:flex-end"><button class="btn sm" type="button" data-ovclose>닫기</button></div>`+html;$("#ov").hidden=false;document.body.style.overflow="hidden"}
 function closeOv(){$("#ov").hidden=true;$("#ovIn").innerHTML="";document.body.style.overflow=""}
-function openCow(id){const f=cur.farm.trim(),ts=farmTests(f),hist=ts.map(t=>({t,c:(t.cows||[]).find(c=>c.id===id)})).filter(x=>x.c);
+function openCow(id,farm,top){const f=farm||cur.farm.trim(),ts=farmTests(f),hist=ts.map(t=>({t,c:(t.cows||[]).find(c=>c.id===id)})).filter(x=>x.c);
   const phs=Object.entries(photoDocs).filter(([,p])=>p.farm===f&&p.cow===id);
-  if(!hist.length&&!phs.length){toast(id+"번 개체가 검정자료에 없습니다");return}
-  let h=`<h3>${esc(id)}번 개체 <span class="muted" style="font-weight:500">${esc(f)}</span></h3>`;
+  if(!top&&!hist.length&&!phs.length){toast(id+"번 개체가 검정자료에 없습니다");return}
+  let h=(top||"")+`<h3>${esc(id)}번 개체 <span class="muted" style="font-weight:500">${esc(f)}</span></h3>`;
   if(hist.length){const{t,c}=hist[0],F=factsOf(t),cat=ACTION_CATS.find(([k])=>F.actions[k].includes(id)),lists=CHECK_LISTS.filter(([k])=>(F.lists[k]||[]).includes(id)).map(x=>x[1]),sa=F.since(c),fp=F.fp(c);
     const fl=[["산차",c.parity],["비유일",c.dim],["유량 kg",c.milk],["전월 대비",c.milk_diff],["체세포 천",c.scc],["유지방 %",c.fat],["유단백 %",c.prot],["지방/단백비",fp],["MUN",c.mun],["BCS",c.bcs],["번식상태",c.status],["최종수정일",c.last_ai?`${c.last_ai} (${sa}일 전)`:null],["수정횟수",c.services],["공태일수",c.open_days],["초종부일수",c.first_service],["예측 분만간격",c.ci_pred],["직전 분만간격",c.prev_ci],["305일 유량",c.m305],["최고유량",c.peak],["건유예정일",c.dry_date],["분만예정일",c.due_date],["정액",c.semen],["CP 판정",c.cp],["M.D 판정",c.md],["관리포인트",c.point]];
     h+=`<div class="muted">${esc(t.testDate)} 검정 기준</div>${cat?`<div><span class="pill ${cat[1]==="상"?"b":cat[1]==="중"?"w":"n"}">${cat[1]}</span> <b>${cat[2]}</b><div class="muted">${cat[3]}</div></div>`:""}
     ${lists.length?`<div class="chips">${lists.map(x=>`<span class="pill w">${esc(x)}</span>`).join("")}</div>`:""}
     <div class="fields">${fl.map(([k,v])=>`<div><span>${k}</span><b>${v==null||v===""?"–":esc(v)}</b></div>`).join("")}</div>`;
     if(hist.length>1)h+=`<h3 style="font-size:14px">검정 이력</h3><div class="tblwrap"><table class="t"><thead><tr><th>검정일</th><th>비유일</th><th>유량</th><th>체세포</th><th>지방</th><th>단백</th><th>MUN</th><th>상태</th><th>공태</th></tr></thead><tbody>${hist.map(({t,c})=>`<tr><td>${esc(t.testDate)}</td><td>${c.dim??"–"}</td><td>${fmt(c.milk)}</td><td>${fmt(c.scc,0)}</td><td>${fmt(c.fat,2)}</td><td>${fmt(c.prot,2)}</td><td>${fmt(c.mun)}</td><td style="font-family:var(--f-body)">${esc(c.status||"–")}</td><td>${c.open_days??"–"}</td></tr>`).join("")}</tbody></table></div>`;
-    h+=`<div class="rec-act"><button class="btn primary" type="button" data-obs="${esc(id)}" data-bcs="${c.bcs??""}">개체관찰에 추가</button><button class="btn" type="button" data-phcow="${esc(id)}">이 개체 사진 올리기</button></div>`}
+    if(f===cur.farm.trim())h+=`<div class="rec-act"><button class="btn primary" type="button" data-obs="${esc(id)}" data-bcs="${c.bcs??""}">개체관찰에 추가</button><button class="btn" type="button" data-phcow="${esc(id)}">이 개체 사진 올리기</button></div>`}
   if(phs.length)h+=`<h3 style="font-size:14px">사진 ${phs.length}장</h3><div class="phgrid">${phs.map(([pid,p])=>photoCard(pid,p,false)).join("")}</div>`;
   openOv(h)}
 $("#ov").addEventListener("click",e=>{if(e.target.id==="ov"||e.target.closest("[data-ovclose]")){closeOv();return}
@@ -2700,16 +2707,42 @@ let rawBusy=false,rawDocs={},milcoLoaded=false;
 const rawRetry=x=>!!(x.b64&&(!x.done||(x.error&&x.error!=="개체 없음"&&!(x.tried||[]).includes(APP_VER)&&(x.tried||[]).length<5)));
 function watchMilcoRaw(colf){colf("milcoraw").onSnapshot(s=>{const m={},todo=[];s.docs.forEach(d=>{const x=d.data();m[d.id]={farm:x.farm,testDate:x.testDate,done:!!x.done&&!x.error,error:x.error||""};if(rawRetry(x))todo.push({id:d.id,data:x})});rawDocs=m;
   if(todo.length){const go=()=>milcoLoaded?processMilcoRaw(todo):setTimeout(go,500);go()}},e=>{})}
+/* ---------- 주의 알림: smaXtec 건강 알림이 뜬 목장과 소를 첫 화면에서 바로 엽니다 ---------- */
+const condRank=c=>({b:0,w:1,n:2})[condTone(c)];
+function alertFarms(){const L=activeFarms().map(f=>({f,d:sxLatest(f,"")})).filter(x=>x.d&&(x.d.hp||[]).length),last=L.map(x=>x.d.date).sort().pop();if(!last)return[];
+  const min=new Date(Date.parse(last)-2*864e5).toISOString().slice(0,10); // 오래 갱신되지 않은 목장의 지난 알림은 뺍니다
+  return L.filter(x=>x.d.date>=min).map(x=>({f:x.f,date:x.d.date,rows:x.d.hp.map((r,i)=>({...r,i})).sort((a,b)=>condRank(a.cond)-condRank(b.cond)||String(b.at).localeCompare(String(a.at)))})).sort((a,b)=>b.rows.length-a.rows.length||a.f.localeCompare(b.f,"ko"))}
+const alertSig=A=>A.map(x=>x.f+":"+x.rows.map(r=>r.no+r.cond+r.at).sort().join(",")).sort().join("|");
+function renderAlerts(){const B=$("#alertBox");if(!B)return;const A=alertFarms();if(!A.length){B.hidden=true;return}
+  let fold="";try{fold=localStorage.getItem("farmcheck-alert")||""}catch(e){}const sig=alertSig(A),off=fold===sig,n=A.reduce((a,x)=>a+x.rows.length,0);
+  B.innerHTML=`<div class="al-h"><b>주의 알림 ${n}두</b><span class="grow muted">${A.length}개 목장</span><button class="btn sm" type="button" data-al="all">모두 보기</button><button class="btn sm" type="button" data-al="fold" aria-expanded="${!off}">${off?"펼치기":"접기"}</button></div>${off?"":`<div class="al-fs">${A.map(x=>`<button class="al-f" type="button" data-alf="${esc(x.f)}">${esc(x.f)}<i>${x.rows.length}</i></button>`).join("")}</div>`}`;B.hidden=false}
+function alertCowOf(f,no){const t=farmTests(f)[0];return(t?.cows||[]).find(c=>normId(c.id)===normId(no))||null}
+function openAlerts(farm){const A=alertFarms().filter(x=>!farm||x.f===farm);if(!A.length){toast("지금은 주의 알림이 없습니다");return}
+  openOv(`<h3>주의 알림 <span class="muted" style="font-weight:500">${farm?esc(farm):A.length+"개 목장"}</span></h3><div class="muted" style="margin-bottom:8px">소를 누르면 건강 알림 내용과 검정 성적을 함께 봅니다.</div>`+A.map(x=>`<div class="cl"><div class="cl-h">${esc(x.f)} <span class="pill b">${x.rows.length}두</span><small>${esc(x.date.slice(5).replace("-","/"))}</small></div>${x.rows.map(r=>{const c=alertCowOf(x.f,r.no);
+      return`<button type="button" class="cl-row al-c" data-alc="${r.i}" data-alcf="${esc(x.f)}" data-alall="${farm?"":1}"><span class="cl-no num">${esc(r.no||"?")}</span><span class="cl-main"><span class="pill ${condTone(r.cond)}">${esc(r.cond||"건강 알림")}</span></span><span class="cl-at num">${esc(r.at||"")}</span><span class="cl-meta">${cowMeta(r,c?[c.milk!=null?"유량 "+fmt(c.milk,1)+"kg":"",c.status]:[])}</span></button>`}).join("")}
+      <div style="padding:8px 12px"><button class="btn sm" type="button" data-algo="${esc(x.f)}">이 목장 종합진단 보기</button></div></div>`).join("")
+    +(farm&&alertFarms().length>1?`<div class="rec-act"><button class="btn" type="button" data-al="all">다른 목장 알림도 보기</button></div>`:""));$("#ov").scrollTop=0;$("#ovIn").scrollTop=0}
+function openAlertCow(f,i,all){const d=sxLatest(f,""),r=(d?.hp||[])[i];if(!r){openAlerts(f);return}const c=alertCowOf(f,r.no);
+  openCow(c?c.id:String(r.no),f,`<div class="rec-act" style="margin:0 0 8px"><button class="btn sm" type="button" data-al="back" data-alf="${all?"":esc(f)}">‹ 알림 목록</button><button class="btn sm" type="button" data-algo="${esc(f)}">이 목장 종합진단 보기</button></div>
+    <div class="cl"><div class="cl-h">건강 알림 <span class="pill ${condTone(r.cond)}">${esc(r.cond||"건강 알림")}</span><small>${esc(r.at||"")}</small></div><div style="padding:8px 12px">${cowMeta(r)||"추가 정보 없음"}</div>${sxCowGraph(r)}</div>${c?"":`<div class="muted" style="margin:8px 0">최근 검정자료에 없는 번호라 검정 성적은 나오지 않습니다(건유우·새로 분만한 소이거나 번호가 다를 수 있습니다).</div>`}`);$("#ov").scrollTop=0;$("#ovIn").scrollTop=0}
+async function goFarmReport(f,t){closeOv();await selectFarm(f);tab(t||"report")}
+function alertClick(e){const c=e.target.closest("[data-alc]");if(c){openAlertCow(c.dataset.alcf,+c.dataset.alc,!!c.dataset.alall);return}
+  const g=e.target.closest("[data-algo]");if(g){goFarmReport(g.dataset.algo);return}
+  const m=e.target.closest("[data-upf]");if(m){goFarmReport(m.dataset.upf,"milco");return}
+  const b=e.target.closest("[data-al]");if(b){const k=b.dataset.al;if(k==="all")openAlerts();else if(k==="back")openAlerts(b.dataset.alf||null);
+    else{try{const s=alertSig(alertFarms());localStorage.setItem("farmcheck-alert",localStorage.getItem("farmcheck-alert")===s?"":s)}catch(x){}renderAlerts()}return}
+  const a=e.target.closest("[data-alf]");if(a)openAlerts(a.dataset.alf)}
+["#alertBox","#updBanner","#ov"].forEach(s=>$(s).addEventListener("click",alertClick));
 /* 첫 화면 알림: 이 기기에서 마지막으로 본 뒤 새로 들어온 자동 업데이트 */
-function showUpdates(){const B=$("#updBanner");if(!B)return;let seen=0;try{seen=+localStorage.getItem("farmcheck-seen")||0}catch(e){}
+function showUpdates(){renderAlerts();const B=$("#updBanner");if(!B)return;let seen=0;try{seen=+localStorage.getItem("farmcheck-seen")||0}catch(e){}
   const newM=Object.values(milcoDocs).filter(d=>d.auto&&(d.uploadedAt||0)>seen);
   const sxAt=Math.max(0,...Object.values(sxDocs).filter(d=>d.source==="api").map(d=>d.updatedAt||0));
-  const sxNew=sxAt>seen;const lastDay=Object.values(sxDocs).filter(d=>d.source==="api").map(d=>d.date).sort().pop();const hpCows=Object.values(sxDocs).filter(d=>d.source==="api"&&d.date===lastDay).reduce((a,d)=>a+((d.hp||[]).length),0);
+  const sxNew=sxAt>seen;
   if(!newM.length&&!sxNew){B.hidden=true;return}
   const latest={};newM.forEach(d=>{if(!latest[d.farm]||d.testDate>latest[d.farm])latest[d.farm]=d.testDate});
   const lf=Object.entries(latest).sort((a,b)=>b[1].localeCompare(a[1]));
-  const items=[];if(newM.length)items.push(`<b>MILCO 검정자료 ${newM.length}건 · ${lf.length}개 목장</b><br>최신: ${lf.slice(0,8).map(([f,t])=>esc(f)+" "+esc(t.slice(5).replace("-","/"))).join(", ")}${lf.length>8?" 외":""}`);
-  if(sxNew)items.push(`<b>smaXtec 현황</b> ${new Date(sxAt).toLocaleString("ko-KR",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"})} 갱신${hpCows?` · 건강 플러스 ${hpCows}두`:""}`);
+  const items=[];if(newM.length)items.push(`<b>MILCO 검정자료 ${newM.length}건 · ${lf.length}개 목장</b><br>최신: ${lf.slice(0,8).map(([f,t])=>`<button type="button" class="up-f" data-upf="${esc(f)}">${esc(f)} ${esc(t.slice(5).replace("-","/"))}</button>`).join(", ")}${lf.length>8?" 외":""}`);
+  if(sxNew)items.push(`<b>smaXtec 현황</b> ${new Date(sxAt).toLocaleString("ko-KR",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"})} 갱신`);
   B.innerHTML=`<div style="display:flex;gap:10px;align-items:flex-start"><div style="flex:1"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg> <b>새로 들어온 자료</b><br>${items.join("<br>")}</div><button class="btn sm" type="button" id="updOk">확인</button></div>`;B.hidden=false;
   $("#updOk").onclick=()=>{try{localStorage.setItem("farmcheck-seen",String(Date.now()))}catch(e){}B.hidden=true}}
 async function processMilcoRaw(docs){if(rawBusy||readOnly||demo)return;if(!docs.some(d=>d.data?.b64))return;if(!(await loadXLSX()))return;rawBusy=true;let n=0;const added=[];
