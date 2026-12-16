@@ -657,6 +657,9 @@ input.in-b{background:var(--bad-soft)!important;color:var(--bad)!important;font-
 #v-ration .rrow{padding:12px}#v-ration .rrow-1{grid-template-columns:minmax(0,1fr) 46px}#v-ration .r-del{min-height:46px;font-size:16px}
 #v-ration .rrow select,#v-ration .rrow input{min-height:46px;font-size:16px}#v-ration .r-name,#v-ration .r-kg,#v-ration .r-price{font-weight:700}#v-ration .r-kg,#v-ration .r-price{text-align:right}
 #v-ration .rrow-2 label{display:flex;flex-direction:column;gap:4px;min-width:0}#v-ration .rrow-2 span{font-size:13px;font-weight:600;color:var(--muted)}
+.sb-row{display:flex;align-items:center;gap:10px;width:100%;min-height:56px;padding:10px 4px;border:0;border-top:1px solid var(--line);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}.sb-row:first-child{border-top:0}.sb-row.cur{background:var(--accent-soft)}
+.sb-row>span:first-child{flex:1;min-width:0}.sb-row b{font-size:17px}.sb-row small{display:block;font-size:13px;color:var(--muted)}.sb-row .num{font-size:20px}
+.r-np{margin-top:12px;padding:10px 12px;border-radius:var(--r-sm);background:var(--warn-soft);font-size:14px;font-weight:600}
 #v-ration .rtot{display:grid;grid-template-columns:1fr 1fr;font-size:14.5px;gap:10px 16px}#v-ration .rtot b{font-size:18px}
 </style>
 
@@ -1102,7 +1105,7 @@ function reportText(data,id){
   return L.join("\n");
 }
 /* ---------- 새 버전 알림: 고칠 때마다 APP_VER를 올리면, 열려 있는 앱에 '새로고침' 안내가 뜹니다 ---------- */
-const APP_VER="2026-12-16.27";
+const APP_VER="2026-12-16.28";
 async function checkVersion(){try{const t=await fetch(location.pathname+"?vc="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=t.match(/const APP_VER="([^"]+)"/);if(m&&m[1]!==APP_VER)$("#verBanner").hidden=false}catch(e){}}
 /* 휴대폰에서 앱을 오래 뒤에 두면 서버 연결이 끊긴 채 화면이 예전 자료에 머무를 수 있어, 돌아올 때 다시 연결합니다 */
 let hidAt=0;
@@ -1406,23 +1409,49 @@ const FEED_DEF=[
 function loadFeeds(){try{const f=JSON.parse(localStorage.getItem("feedtable")||"null");if(Array.isArray(f)&&f.length)return f.map(x=>({...x}))}catch(_){}return FEED_DEF.map(x=>({...x}))}
 let FEEDS=loadFeeds();
 function saveFeeds(){try{localStorage.setItem("feedtable",JSON.stringify(FEEDS))}catch(_){}}
-function feedByName(n){return FEEDS.find(f=>f.name===n)||null}
+/* PC 원료 라이브러리(feedlib)를 그대로 씁니다. 아직 못 받았을 때만 기기에 저장된 간이 성분표로 계산합니다 */
+let LIB={};
+const libList=()=>Object.values(LIB).filter(f=>f&&f.name);
+function feedByName(n){return libList().find(f=>f.name===n)||FEEDS.find(f=>f.name===n)||null}
+const feedOf=r=>(r.code&&LIB[sanId(String(r.code))])||feedByName(r.name);
+function feedOptionsHtml(r){const cur=feedOf(r),L=libList(),nm=cur?cur.name:r.name;
+  const o=f=>`<option value="${esc(f.name)}"${f.name===nm?" selected":""}>${esc(f.name)}</option>`;
+  const head=nm?(cur&&(LIB[sanId(String(cur.code||""))]||!L.length)?"":`<option value="${esc(nm)}" selected>${esc(nm)}</option>`):`<option value="" selected>— 원료 고르기 —</option>`;
+  if(!L.length)return head+FEEDS.map(o).join("");
+  return head+["조사료","배합사료","첨가제","참조사료"].map(t=>{const x=L.filter(f=>(f.type||"배합사료")===t).sort((a,b)=>a.name.localeCompare(b.name,"ko"));return x.length?`<optgroup label="${t}">${x.map(o).join("")}</optgroup>`:""}).join("")}
 let rationDocs={},curRation=null,curRationFarm=null,rationDirty=false;
-function rationItems(farm){const id=sanId((farm||"").trim());const d=rationDocs[id];return d&&Array.isArray(d.items)?d.items.map(r=>({...r})):[]}
+function rationSrc(farm){const id=sanId((farm||"").trim()),d=rationDocs[id],l=rationDocs["nutlog_"+id],g=l&&Array.isArray(l.log)?l.log[0]:null;
+  if(d&&Array.isArray(d.items)&&d.items.length){const x=(d.hist||[])[0]||{};return{items:d.items,milk:+x.milk||null,ratio:+x.ratio||null,cost:+x.cost||0,at:d.at,lab:"저장한 배합"}}
+  if(g&&Array.isArray(g.items)&&g.items.length)return{items:g.items,milk:+g.milk||null,ratio:+g.ratio?g.ratio/100:null,cost:+g.cost||0,at:g.at,lab:"PC 분석 기록 ‘"+(g.name||"")+"’"};
+  return null}
+function rationItems(farm){const s=rationSrc(farm);return s?s.items.map(r=>({...r})):[]}
+const milkAvgOf=f=>{const D=consultData(f);return D&&D.F&&D.F.ind?D.F.ind.milk_avg:null};
+/* 저장할 때 쓴 유량·원유 단가를 되살려 PC와 같은 유사비가 나오게 합니다 */
+function sibiBase(f){const s=rationSrc(f),avg=milkAvgOf(f),milk=s&&s.milk||avg||null,p=s&&s.ratio&&s.cost&&s.milk?Math.round(s.cost/(s.ratio*s.milk)):0,saved=p>=500&&p<=3000?p:null; // 자릿수를 잘못 넣은 단가는 쓰지 않습니다
+ 
+  return{s,milk,milkP:saved||ECON.milkKg||0,fromSave:!!(s&&s.milk),savedP:!!saved}}
+function sibiFarms(){return activeFarms().map(f=>{const b=sibiBase(f);if(!b.s)return null;const c=rationCalc(b.s.items),r=c.cost&&b.milk&&b.milkP?c.cost/(b.milk*b.milkP)*100:null;return{f,r,cost:c.cost,milk:b.milk,at:b.s.at,np:c.noPrice}}).filter(Boolean).sort((a,b)=>(b.r||0)-(a.r||0))}
+function sibiListHtml(cf){if(readOnly)return"";const L=sibiFarms();
+  return`<h2>목장별 유사비 <small class="muted" style="font-size:13px;font-weight:600">높은 목장부터 · 누르면 열립니다</small></h2><div class="card" id="rFarms">${L.length?L.map(x=>`<button type="button" class="sb-row${x.f===cf?" cur":""}" data-sf="${esc(x.f)}"><span><b>${esc(x.f)}</b><small>사료비 ${x.cost?Math.round(x.cost).toLocaleString()+"원":"–"} · 유량 ${x.milk?fmt(x.milk,1)+"kg":"–"}${x.np?` · 단가 없음 ${x.np}종`:""}</small></span><b class="num">${x.r==null?"–":fmt(x.r,1)+"%"}</b>${x.r==null?"":`<span class="pill ${x.r<=45?"g":x.r<=50?"w":"b"}">${x.r<=45?"양호":x.r<=50?"주의":"경고"}</span>`}</button>`).join(""):`<div class="muted">저장된 배합이 없습니다. PC 배합설계에서 ‘배합 저장 · 폰 반영’을 누르면 여기에 나옵니다.</div>`}</div>`}
+function wireSibiList(){const b=$("#rFarms");if(b)b.onclick=async e=>{const x=e.target.closest("[data-sf]");if(x){await selectFarm(x.dataset.sf);tab("ration")}}}
+const milkPNow=()=>{const e=$("#rMilkP");return e&&e.value!==""?+e.value||0:ECON.milkKg||0};
 async function saveRation(){const f=(cur.farm||"").trim();if(!f||!db||readOnly)return;const id=sanId(f);
-  const items=(curRation||[]).map(r=>({name:r.name,kg:+r.kg||0,price:+r.price||0,co:(r.co||"").trim()}));
-  const c=rationCalc(items);const mkEl=$("#rMilk"),milk=mkEl&&mkEl.value!==""?+mkEl.value:null;const milkP=ECON.milkKg||0;
+  const items=(curRation||[]).filter(r=>r.name).map(r=>({name:(feedOf(r)||r).name,kg:+r.kg||0,price:+r.price||0,co:(r.co||"").trim()}));
+  if(!items.length){toast("원료를 1개 이상 넣으세요");return}
+  const c=rationCalc(items);const mkEl=$("#rMilk"),milk=mkEl&&mkEl.value!==""?+mkEl.value:null;const milkP=milkPNow();
   const ratio=(milk&&milkP&&c.cost)?c.cost/(milk*milkP):null;
   const prev=rationDocs[id]||{};const hist=Array.isArray(prev.hist)?prev.hist.slice():[];
   hist.unshift({at:Date.now(),by:(me&&me.email)||"",cost:c.cost,dmi:c.dmi,milk:milk,ratio:ratio,items:items});
   const body={farm:f,items:items,at:Date.now(),by:(me&&me.email)||"",hist:hist.slice(0,30)};
   rationDocs[id]=body;try{await db.colf("ration").doc(id).set(body);rationDirty=false;try{logAct("ration",f)}catch(_){}renderRation();toast("배합을 저장했습니다 (이력 기록·폰·PC 반영)")}catch(e){toast("저장하지 못했습니다 ("+(e.code||"오류")+")")}}
-function rationCalc(items){let asfed=0,dmi=0,nel=0,cp=0,ndf=0,ca=0,p=0,fndf=0,cost=0;
-  (items||[]).forEach(r=>{const f=feedByName(r.name)||{dm:100,nel:0,cp:0,ndf:0,ca:0,p:0,forage:false};const kg=+r.kg||0,dmk=kg*(f.dm||0)/100;
-    asfed+=kg;dmi+=dmk;nel+=dmk*f.nel;cp+=dmk*f.cp;ndf+=dmk*f.ndf;ca+=dmk*f.ca;p+=dmk*f.p;if(f.forage)fndf+=dmk*f.ndf;cost+=kg*(+r.price||0)});
-  const d=dmi||1;return{asfed,dmi,cost,nelD:nel/d,cpD:cp/d,ndfD:ndf/d,caD:ca/d,pD:p/d,fndfD:fndf/d}}
+function rationCalc(items){let asfed=0,dmi=0,cost=0,fndf=0,noPrice=0;const K=["nel","cp","ndf","adf","nfc","ca","p"],s={},miss={};K.forEach(k=>s[k]=0);
+  (items||[]).forEach(r=>{const f=feedOf(r)||{},kg=+r.kg||0,dmk=kg*(f.dm==null?100:f.dm)/100,water=f.dm===0;asfed+=kg;dmi+=dmk;cost+=kg*(+r.price||0);
+    if(kg>0&&!(+r.price>0)&&!water)noPrice++;
+    K.forEach(k=>{if(f[k]!=null)s[k]+=dmk*f[k];else if(dmk>0)miss[k]=1});
+    const fo=f.forage||f.type==="조사료",rn=f.rndf!=null?f.rndf:fo?f.ndf:0;fndf+=dmk*(rn||0);if(dmk>0&&(rn==null||!f.name))miss.fndf=1});
+  const d=dmi||1;return{asfed,dmi,cost,noPrice,miss,nelD:s.nel/d,cpD:s.cp/d,ndfD:s.ndf/d,adfD:s.adf/d,nfcD:s.nfc/d,caD:s.ca/d,pD:s.p/d,fndfD:fndf/d}}
 function rationTargets(milk){milk=milk||30;const hi=milk>=35,mid=milk>=25;
-  return[["moist","수분 함량(%)",0,45,55],["nel","NEL(Mcal/kg)",2,hi?1.65:mid?1.60:1.52,hi?1.75:mid?1.72:1.65],["cp","조단백 CP(%)",1,15,18],["ndf","NDF(%)",0,28,34],["fndf","조사료 NDF(%)",0,19,60],["ca","칼슘 Ca(%)",2,0.60,1.0],["p","인 P(%)",2,0.32,0.45]]}
+  return[["moist","수분 함량(%)",0,45,55],["nel","NEL(Mcal/kg)",2,hi?1.65:mid?1.60:1.52,hi?1.75:mid?1.72:1.65],["cp","조단백 CP(%)",1,15,18],["ndf","NDF(%)",0,28,34],["fndf","조사료 NDF(%)",0,19,60],["adf","ADF(%)",1,19,23],["nfc","NFC(%)",1,36,44],["ca","칼슘 Ca(%)",2,0.60,1.0],["p","인 P(%)",2,0.32,0.45]]}
 function rationSig(items){return (items||[]).map(r=>`${r.name}|${+r.kg||0}|${+r.price||0}`).sort().join(";")}
 function rationDiff(curItems,baseItems){const map=a=>{const m={};(a||[]).forEach(r=>{m[r.name]={kg:+r.kg||0,price:+r.price||0}});return m};
   const A=map(baseItems),B=map(curItems);const added=[],removed=[],changed=[];
@@ -1431,9 +1460,8 @@ function rationDiff(curItems,baseItems){const map=a=>{const m={};(a||[]).forEach
   return{added,removed,changed}}
 function coBreak(items){const m={};let tot=0;(items||[]).forEach(r=>{const cost=(+r.kg||0)*(+r.price||0);if(!cost)return;const k=(r.co||"").trim()||"미지정";m[k]=(m[k]||0)+cost;tot+=cost});
   return{rows:Object.entries(m).sort((a,b)=>b[1]-a[1]),tot}}
-function benchData(curFarm){const milkP=ECON.milkKg||0;const others=[];
-  Object.values(rationDocs).forEach(d=>{if(!d||!d.farm||!Array.isArray(d.items)||!d.items.length)return;if(sanId(d.farm)===sanId(curFarm))return;
-    const D=consultData(d.farm);const milk=D&&D.F&&D.F.ind?D.F.ind.milk_avg:null;if(!milk||!milkP)return;const cc=rationCalc(d.items);if(!cc.cost)return;others.push(cc.cost/(milk*milkP))});
+function benchData(curFarm){const others=[];
+  sibiFarms().forEach(x=>{if(x.f!==curFarm&&x.r)others.push(x.r/100)});
   return others}
 function renderRationHist(hist){const box=$("#rHist");if(!box)return;
   if(!hist||!hist.length){box.innerHTML=`<div class="muted" style="font-size:13px">저장할 때마다 그 시점의 배합·유사비·사료비가 여기 기록됩니다.</div>`;return}
@@ -1442,14 +1470,14 @@ function renderRationHist(hist){const box=$("#rHist");if(!box)return;
     +`${!readOnly?`<button class="btn sm r-soft hload" data-h="${i}" type="button">이 배합 불러오기</button>`:""}</div>`).join("");
   box.onclick=e=>{const b=e.target.closest(".hload");if(!b)return;const h=hist[+b.dataset.h];if(h&&Array.isArray(h.items)){curRation=h.items.map(r=>({...r}));rationDirty=true;renderRationRows();recalcRation();toast("이력 배합을 불러왔습니다 (저장 전까지 임시)")}}}
 function renderRation(){const V=$("#v-ration");if(!V)return;const f=(cur.farm||"").trim();
-  if(!f){V.innerHTML=`<div class="sec-h">배합 · 유사비</div><div class="card"><div class="muted">맨 위에서 목장을 먼저 고르면 배합비·유사비가 나옵니다.</div></div>`;return}
+  if(!f){V.innerHTML=`<div class="sec-h">배합 · 유사비</div><div class="card"><div class="muted">맨 위에서 목장을 고르면 배합비·유사비가 나옵니다.</div></div>`+sibiListHtml("");wireSibiList();return}
   if(curRationFarm!==f){curRation=rationItems(f);curRationFarm=f;rationDirty=false}
-  const D=consultData(f);const milkAvg=D&&D.F&&D.F.ind?D.F.ind.milk_avg:null;const id=sanId(f);const hist=(rationDocs[id]&&Array.isArray(rationDocs[id].hist))?rationDocs[id].hist:[];
+  const SB=sibiBase(f);const id=sanId(f);const hist=(rationDocs[id]&&Array.isArray(rationDocs[id].hist))?rationDocs[id].hist:[];
   V.innerHTML=`<div class="sec-h">배합 · 유사비 <small>${esc(f)} · NASEM 간이 점검</small></div>`
     +`<h2>유사비 분석 <small class="muted" style="font-size:13px;font-weight:600">목장 성적 연동</small></h2>`
     +`<div class="card sibi-card"><div id="rSibiOut"></div>`
-    +`<div class="rsibi-in"><label class="econf" style="max-width:150px"><span>두당 유량(kg/일)</span><input type="number" inputmode="decimal" id="rMilk" min="0" step="any" value="${milkAvg!=null?fmt(milkAvg,1):""}" placeholder="유량"></label>`
-    +`<div class="muted" style="font-size:12px;align-self:center;line-height:1.5">유대 ₩${(ECON.milkKg||0).toLocaleString()}/kg <small>(손실 단가 설정값)</small>${milkAvg!=null?`<br>유량은 최근 검정 평균 자동입력`:""}</div></div></div>`
+    +`<div class="rsibi-in"><label class="econf" style="max-width:150px"><span>두당 유량(kg/일)</span><input type="number" inputmode="decimal" id="rMilk" min="0" step="any" value="${SB.milk?(+SB.milk).toFixed(1):""}" placeholder="유량"></label><label class="econf" style="max-width:150px"><span>원유 단가(원/kg)</span><input type="number" inputmode="numeric" id="rMilkP" min="0" step="any" value="${SB.milkP||""}" placeholder="원/kg"></label>`
+    +`<div class="muted" style="font-size:13px;flex-basis:100%;line-height:1.5">${SB.s?esc(SB.s.lab)+(SB.s.at?" · "+new Date(SB.s.at).toLocaleDateString("ko"):""):"저장된 배합이 없습니다. PC 배합설계에서 ‘배합 저장 · 폰 반영’을 누르거나 아래에서 원료를 넣으세요."}<br>유량은 ${SB.fromSave?"저장할 때 쓴 값":"최근 검정 평균"}, 원유 단가는 ${SB.savedP?"저장할 때 쓴 값":"기본 단가"}입니다. 고치면 바로 다시 계산됩니다.</div></div></div>`
     +`<h2>타목장 비교 <small class="muted" style="font-size:13px;font-weight:600">우리 앱 목장 기준</small></h2><div class="card" id="rBench"></div>`
     +`<h2>배합비 <small class="muted" style="font-size:13px;font-weight:600">두당 1일 급여량·단가·업체</small></h2>`
     +`<div class="card"><div id="rRows"></div>`
@@ -1458,26 +1486,26 @@ function renderRation(){const V=$("#v-ration");if(!V)return;const f=(cur.farm||"
     +`<h2>업체별 사료비 <small class="muted" style="font-size:13px;font-weight:600">사료 업체 구분</small></h2><div class="card" id="rCo"></div>`
     +`<h2>영양 점검 <small class="muted" style="font-size:13px;font-weight:600">배합 농도 vs 권장범위</small></h2><div class="card" id="rChk"></div>`
     +`<details class="econset"><summary>배합 변경 이력 <small class="muted">${hist.length}건 기록</small></summary><div class="card" id="rHist"></div></details>`
-    +feedPanel();
+    +sibiListHtml(f)+feedPanel();
   renderRationRows();recalcRation();renderRationHist(hist);
-  const add=$("#rAdd");if(add)add.onclick=()=>{curRation.push({name:FEEDS[0].name,kg:"",price:"",co:""});rationDirty=true;renderRationRows();recalcRation()};
+  const add=$("#rAdd");if(add)add.onclick=()=>{curRation.push({name:"",kg:"",price:"",co:""});rationDirty=true;renderRationRows();recalcRation()};
   const sv=$("#rSave");if(sv)sv.onclick=saveRation;
-  const mk=$("#rMilk");if(mk)mk.oninput=recalcRation;
+  const mk=$("#rMilk");if(mk)mk.oninput=recalcRation;$("#rMilkP").oninput=recalcRation;wireSibiList();
   wireFeedPanel();}
 function renderRationRows(){const box=$("#rRows");if(!box)return;
   const cos=[...new Set((curRation||[]).map(r=>(r.co||"").trim()).filter(Boolean))];
   box.innerHTML=(curRation||[]).length?curRation.map((r,i)=>`<div class="rrow" data-i="${i}">`
-    +`<div class="rrow-1"><select class="r-name" aria-label="원료">${r.name&&!feedByName(r.name)?`<option selected>${esc(r.name)}</option>`:""}${FEEDS.map(f=>`<option${f.name===r.name?" selected":""}>${esc(f.name)}</option>`).join("")}</select><button class="r-del" type="button" aria-label="삭제">✕</button></div>`
+    +`<div class="rrow-1"><select class="r-name" aria-label="원료">${feedOptionsHtml(r)}</select><button class="r-del" type="button" aria-label="삭제">✕</button></div>`
     +`<div class="rrow-2"><label><span>급여 kg</span><input class="r-kg" type="number" inputmode="decimal" min="0" step="any" value="${r.kg!==""&&r.kg!=null?r.kg:""}" placeholder="0"></label><label><span>단가 원/kg</span><input class="r-price" type="number" inputmode="numeric" min="0" step="any" value="${r.price!==""&&r.price!=null?r.price:""}" placeholder="0"></label><label><span>업체</span><input class="r-co" list="rCoList" value="${esc(r.co||"")}" placeholder="선택"></label></div></div>`).join(""):`<div class="muted" style="padding:6px 2px">원료를 추가해 배합을 만드세요.</div>`;
   if(cos.length){const dl=document.createElement("datalist");dl.id="rCoList";dl.innerHTML=cos.map(c=>`<option value="${esc(c)}"></option>`).join("");box.appendChild(dl)}
   box.oninput=e=>{const row=e.target.closest(".rrow");if(!row)return;const r=curRation[+row.dataset.i];
     if(e.target.classList.contains("r-kg"))r.kg=e.target.value;else if(e.target.classList.contains("r-price"))r.price=e.target.value;else if(e.target.classList.contains("r-co"))r.co=e.target.value;rationDirty=true;recalcRation()};
-  box.onchange=e=>{if(e.target.classList.contains("r-name")){curRation[+e.target.closest(".rrow").dataset.i].name=e.target.value;rationDirty=true;recalcRation()}};
+  box.onchange=e=>{if(e.target.classList.contains("r-name")){const r=curRation[+e.target.closest(".rrow").dataset.i],p=feedByName(e.target.value);r.name=e.target.value;delete r.code;if(p&&p.price!=null)r.price=p.price;rationDirty=true;renderRationRows();recalcRation()}};
   box.onclick=e=>{if(e.target.classList.contains("r-del")){curRation.splice(+e.target.closest(".rrow").dataset.i,1);rationDirty=true;renderRationRows();recalcRation()}};}
 function recalcRation(){const c=rationCalc(curRation);
   const moist=c.asfed?(1-c.dmi/c.asfed)*100:0;
-  const tot=$("#rTot");if(tot)tot.innerHTML=`<div class="rtot"><span>급여 <b class="num">${fmt(c.asfed,1)}</b>kg</span><span>건물섭취 <b class="num">${fmt(c.dmi,1)}</b>kg</span><span>수분 <b class="num">${fmt(moist,0)}</b>%</span><span>총 사료비 <b class="num">${(c.cost||0).toLocaleString()}</b>원/일</span></div>`;
-  const mkEl=$("#rMilk"),milk=mkEl&&mkEl.value!==""?+mkEl.value:null;const milkP=ECON.milkKg||0;
+  const tot=$("#rTot");if(tot)tot.innerHTML=`<div class="rtot"><span>급여 <b class="num">${fmt(c.asfed,1)}</b>kg</span><span>건물섭취 <b class="num">${fmt(c.dmi,1)}</b>kg</span><span>수분 <b class="num">${fmt(moist,0)}</b>%</span><span>총 사료비 <b class="num">${Math.round(c.cost||0).toLocaleString()}</b>원/일</span></div>`;
+  const mkEl=$("#rMilk"),milk=mkEl&&mkEl.value!==""?+mkEl.value:null;const milkP=milkPNow();
   const so=$("#rSibiOut");if(so){if(!c.cost||!milk){so.innerHTML=`<div class="muted" style="font-size:13px">${!c.cost?"배합을 입력하면":"유량을 넣으면"} 유사비가 계산됩니다.</div>`;}
     else{const income=milk*milkP,ratio=income?c.cost/income:0,iofc=income-c.cost,eff=c.dmi?milk/c.dmi:0;
       const pc=ratio*100;const st=pc<=45?"양호":pc<=50?"주의":"경고";const cls=pc<=45?"g":pc<=50?"w":"b";const tone=pc<=45?"ok":pc<=50?"warn":"bad";
@@ -1490,7 +1518,7 @@ function recalcRation(){const c=rationCalc(curRation);
         +`<div class="sibi-grid"><div class="sibi-m"><span>두당 수익(IOFC)</span><b class="num">${Math.round(iofc).toLocaleString()}<small>원</small></b></div>`
         +`<div class="sibi-m"><span>사료효율</span><b class="num">${fmt(eff,2)}</b></div>`
         +`<div class="sibi-m"><span>두당 사료비</span><b class="num">${Math.round(c.cost).toLocaleString()}<small>원</small></b></div>`
-        +`<div class="sibi-m"><span>유대수입</span><b class="num">${Math.round(income).toLocaleString()}<small>원</small></b></div></div>`;}}
+        +`<div class="sibi-m"><span>유대수입</span><b class="num">${Math.round(income).toLocaleString()}<small>원</small></b></div></div>`+(c.noPrice?`<div class="r-np">단가가 없는 원료가 ${c.noPrice}종 있습니다. 실제 유사비는 이보다 높습니다.</div>`:"");}}
   const income=(milk&&milkP)?milk*milkP:0;const ratioN=(income&&c.cost)?c.cost/income:null;const f=(cur.farm||"").trim();
   const bn=$("#rBench");if(bn){const others=benchData(f);
     if(ratioN==null||!others.length){bn.innerHTML=`<div class="muted" style="font-size:13px">다른 목장의 배합·검정 성적이 쌓이면 비교가 나옵니다.</div>`;}
@@ -1512,11 +1540,11 @@ function recalcRation(){const c=rationCalc(curRation);
     if(!b.tot){co.innerHTML=`<div class="muted" style="font-size:13px">원료마다 업체를 적으면 업체별 사료비 비중이 나옵니다.</div>`;}
     else{co.innerHTML=b.rows.map(([n,v])=>{const p=v/b.tot*100;return `<div class="cobar"><span class="col">${esc(n)}</span><div class="cot"><div class="cof" style="width:${p}%"></div></div><b class="num cov">${Math.round(v).toLocaleString()}원 <small class="muted">${Math.round(p)}%</small></b></div>`}).join("")+`<div class="muted" style="font-size:11.5px;margin-top:7px">일일 총 사료비 ${Math.round(b.tot).toLocaleString()}원 기준</div>`;}}
   const chk=$("#rChk");if(chk){if(!c.dmi){chk.innerHTML=`<div class="muted">배합을 입력하면 영양 점검이 나옵니다.</div>`;}
-    else{const T=rationTargets(milk);const val={moist:moist,nel:c.nelD,cp:c.cpD,ndf:c.ndfD,fndf:c.fndfD,ca:c.caD,p:c.pD};
-      chk.innerHTML=`<ol class="chklist">`+T.map(([k,lab,dec,lo,hi])=>{const v=val[k];const st=v<lo?"부족":v>hi?"과잉":"양호";const cls=st==="양호"?"g":st==="과잉"?"w":"b";
+    else{const T=rationTargets(milk);const val={moist:moist,nel:c.nelD,cp:c.cpD,ndf:c.ndfD,fndf:c.fndfD,adf:c.adfD,nfc:c.nfcD,ca:c.caD,p:c.pD};
+      chk.innerHTML=`<ol class="chklist">`+T.map(([k,lab,dec,lo,hi])=>{const v=val[k];const st=c.miss[k]?"자료 부족":v<lo?"부족":v>hi&&k!=="fndf"?"과잉":"양호";const cls=st==="자료 부족"?"w":st==="양호"?"g":st==="과잉"?"w":"b";
         return `<li><span class="clab">${lab}</span><b class="num cval">${fmt(v,dec)}</b><span class="pill ${cls}">${st}</span><small class="muted crng">권장 ${fmt(lo,dec)}~${k==="fndf"?"↑":fmt(hi,dec)}</small></li>`}).join("")+`</ol>`
         +`<div class="econ-note">일반 비유우 권장범위(건물 기준) 대비 간이 점검입니다. 수분 45~55%는 TMR 건물섭취·선식(사료 고르기) 방지 기준 — 너무 묽으면 섭취 저하, 너무 건조하면 선식·분리. 완전 요구량 배합은 전용 프로그램을 쓰세요. 우유 NEL식·과잉 CP 지양은 NASEM 2021 기준.</div>`;}}}
-function feedPanel(){const flds=[["dm","DM%"],["nel","NEL"],["cp","CP%"],["ndf","NDF%"],["ca","Ca%"],["p","P%"]];
+function feedPanel(){if(libList().length)return`<div class="muted" style="font-size:13.5px;margin-top:14px">원료 성분은 PC 원료 라이브러리 ${libList().length}종을 씁니다. 성분과 가격은 PC 배합설계에서 고칩니다.</div>`;const flds=[["dm","DM%"],["nel","NEL"],["cp","CP%"],["ndf","NDF%"],["ca","Ca%"],["p","P%"]];
   return`<details class="econset"><summary>원료 성분표 설정 <small class="muted">표준값 — 목장 사료에 맞게 수정</small></summary><div class="card">`
     +`<div class="feedtbl"><div class="fhead"><span>원료</span>${flds.map(f=>`<span>${f[1]}</span>`).join("")}<span>조사료</span><span></span></div>`
     +FEEDS.map((f,i)=>`<div class="frow" data-i="${i}"><input class="f-name" value="${esc(f.name)}">`
@@ -2503,6 +2531,7 @@ function startApp(colf){
   sxcol.onSnapshot(s=>{const m={};s.docs.forEach(d=>{const x=d.data();m[d.id]={farm:String(x.farm||""),date:String(x.date||""),code:String(x.code||""),oid:String(x.oid||""),region:String(x.region||""),...sxNorm(x),beh:behNorm(x.beh),hp:sxRows(x.hp),ins:sxRows(x.ins),source:String(x.source||""),updatedAt:x.updatedAt||0}});sxDocs=m;
     if(!sxTimer&&!sxSaving){const d=cur.farm.trim()?sxDocs[sxIdFor(cur.farm,sxDate)]:null;if(d)sxCur=sxNorm(d)}paintSx();refreshViews();showUpdates()},e=>{});
   pcol.onSnapshot(s=>{const m={};s.docs.forEach(d=>{m[d.id]=d.data()});photoDocs=m;if(!$("#v-check").hidden&&ckPane==="photo")renderPhotos();if(!$("#v-records").hidden)renderRecords()},e=>{});
+  colf("feedlib").onSnapshot(s=>{const m={};s.docs.forEach(d=>{m[d.id]=d.data()});LIB=m;if(!$("#v-ration").hidden&&!rationDirty){curRationFarm=null;renderRation()}},e=>{});
   colf("ration").onSnapshot(s=>{const m={};s.docs.forEach(d=>{m[d.id]=d.data()});rationDocs=m;if(!$("#v-ration").hidden&&!rationDirty){curRationFarm=null;renderRation()}},e=>{});
   if(myRole==="owner"&&!demo)colf("members").onSnapshot(s=>{const m={};s.docs.forEach(d=>{m[d.id]=d.data()});members=m;if($("#memList"))renderMembers()},e=>{});
   colf("updreq").onSnapshot(s=>{const m={};s.docs.forEach(d=>{const x=d.data();if(x&&(x.kind==="act"||x.kind==="login"))m[d.id]=x});activityDocs=m;if(recMode==="log"&&!$("#v-records").hidden)renderActivity()},e=>{});
