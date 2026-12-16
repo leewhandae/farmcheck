@@ -338,6 +338,20 @@ def count_where(rows, field_pats, value_pats):
     return n if seen else None
 
 
+def calving_of(lc):
+    """분만일: 사람이 등록한 날짜가 먼저. 센서 감지 날짜는 오류가 많아(2026-12-16 확인),
+    등록일이 없거나 등록일보다 250일 넘게 뒤일 때(새 분만 미등록)만 씁니다."""
+    r, d = lc.get("last_calving_date"), lc.get("last_calving_detection")
+    r, d = (r if isinstance(r, str) and len(r) >= 10 else None), (d if isinstance(d, str) and len(d) >= 10 else None)
+    if not (r and d):
+        return r or d
+    try:
+        gap = (datetime.date.fromisoformat(d[:10]) - datetime.date.fromisoformat(r[:10])).days
+    except ValueError:
+        return r
+    return d if gap >= 250 else r
+
+
 def from_animals(rows, snap):
     """smaXtec 동물 목록: lactation_status(Lactating_Cow/Dry_Cow/Young_Cow), lifecycle.state(pregnant 등)"""
     if rows and any(isinstance(a, dict) and isinstance(a.get("lifecycle"), dict) for a in rows):
@@ -353,7 +367,7 @@ def from_animals(rows, snap):
                 preg += 1
             else:  # 현황판 공태우는 임신이 아닌 소 전체(육성 포함)와 가장 가깝습니다
                 opn += 1
-            cd = lc.get("last_calving_detection") or lc.get("last_calving_date")
+            cd = calving_of(lc)
             if isinstance(cd, str) and lact.startswith("lactating"):
                 try:
                     if (today - datetime.date.fromisoformat(cd[:10])).days <= 30:
@@ -435,7 +449,7 @@ def animal_info(a):
     if not isinstance(lact, int):
         lact = len(lacts)
     dim = ""
-    cd = lc.get("last_calving_detection") or lc.get("last_calving_date")
+    cd = calving_of(lc)
     if isinstance(cd, str) and str(a.get("lactation_status", "")).lower().startswith("lactating"):
         try:
             dim = str((datetime.datetime.now(KST).date() - datetime.date.fromisoformat(cd[:10])).days)

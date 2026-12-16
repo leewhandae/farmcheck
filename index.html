@@ -138,7 +138,7 @@ table.t{width:100%;border-collapse:collapse;font-size:13.5px;min-width:420px}
 table.t th{font-size:12px;color:var(--muted);font-weight:600;text-align:right;padding:6px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
 table.t td{padding:7px 6px;text-align:right;border-bottom:1px solid var(--line);font-family:var(--f-num);font-variant-numeric:tabular-nums;white-space:nowrap}
 table.t th:first-child,table.t td:first-child{text-align:left}
-.rep-seg button{white-space:nowrap}@media(max-width:430px){.rep-seg button{font-size:14px!important;padding-left:4px!important;padding-right:4px!important;gap:5px!important}}.bsn{padding:2px 2px 8px;line-height:1.5}.bsd{border-top:1px solid var(--line)}.bsd>summary{cursor:pointer;padding:13px 2px;font-weight:700}.bsc{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:0 0 10px}.bsh{display:flex;align-items:center;gap:8px;margin-bottom:6px}.bsh>b{font-size:18px}.bsl{display:grid;grid-template-columns:62px 1fr;gap:6px;font-size:14.5px;line-height:1.6}.bsl>span{color:var(--muted)}.bsb{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.bsb .btn{flex:1 1 auto}.bsr{display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap;border-top:1px solid var(--line);padding:9px 2px;font-size:14.5px;line-height:1.6}.bsr>b{min-width:44px}.bsr>div:not(.bsf){flex:1;min-width:0}.bsf{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%;margin-top:8px}.bsf label{display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--muted)}.bsf label:first-child,.bsf .bsb{grid-column:1/-1}.bsf input,.bsf select{width:100%;min-width:0}table.t tr.avg td{font-weight:700;border-bottom:0;background:var(--sunk)}
+.rep-seg button{white-space:nowrap}@media(max-width:430px){.rep-seg button{font-size:14px!important;padding-left:4px!important;padding-right:4px!important;gap:5px!important}}.bsg{display:grid;grid-template-columns:1fr 72px 72px;width:100%;text-align:right;align-items:center;min-height:44px;padding:4px 8px;border:0;border-top:1px solid var(--line);background:none;color:inherit;font:inherit;font-size:15px;cursor:pointer}.bsg>:first-child{text-align:left}div.bsg{min-height:30px;border:0;font-size:13px;cursor:default}.bsg.on{background:var(--accent-soft)}.bsn{padding:2px 2px 8px;line-height:1.5}.bsd{border-top:1px solid var(--line)}.bsd>summary{cursor:pointer;padding:13px 2px;font-weight:700}.bsc{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:0 0 10px}.bsh{display:flex;align-items:center;gap:8px;margin-bottom:6px}.bsh>b{font-size:18px}.bsl{display:grid;grid-template-columns:62px 1fr;gap:6px;font-size:14.5px;line-height:1.6}.bsl>span{color:var(--muted)}.bsb{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.bsb .btn{flex:1 1 auto}.bsr{display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap;border-top:1px solid var(--line);padding:9px 2px;font-size:14.5px;line-height:1.6}.bsr>b{min-width:44px}.bsr>div:not(.bsf){flex:1;min-width:0}.bsf{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%;margin-top:8px}.bsf label{display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--muted)}.bsf label:first-child,.bsf .bsb{grid-column:1/-1}.bsf input,.bsf select{width:100%;min-width:0}table.t tr.avg td{font-weight:700;border-bottom:0;background:var(--sunk)}
 table.t tr.now td{background:var(--accent-soft)}
 table.wk{min-width:0}
 table.wk input{width:100%;min-width:0;background:var(--sunk);border:1px solid var(--line);border-radius:6px;padding:7px 6px;text-align:right;font-family:var(--f-num);font-size:15px}
@@ -1107,7 +1107,7 @@ function reportText(data,id){
   return L.join("\n");
 }
 /* ---------- 새 버전 알림: 고칠 때마다 APP_VER를 올리면, 열려 있는 앱에 '새로고침' 안내가 뜹니다 ---------- */
-const APP_VER="2026-12-16.33";
+const APP_VER="2026-12-16.34";
 async function checkVersion(){try{const t=await fetch(location.pathname+"?vc="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=t.match(/const APP_VER="([^"]+)"/);if(m&&m[1]!==APP_VER)$("#verBanner").hidden=false}catch(e){}}
 /* 휴대폰에서 앱을 오래 뒤에 두면 서버 연결이 끊긴 채 화면이 예전 자료에 머무를 수 있어, 돌아올 때 다시 연결합니다 */
 let hidAt=0;
@@ -1118,7 +1118,7 @@ document.addEventListener("visibilitychange",()=>{if(document.visibilityState!==
 function cowKey(v){const s=String(v??"").replace(/\(.*?\)/g,"").trim(),r=s.match(/^(\d+)\s*-\s*(\d+)/);if(r)return+r[1]===+r[2]?String(+r[1]):r[1]+"-"+r[2];const m=s.match(/^\D*(\d+)/);return m?String(+m[1]):""}
 const ymdAdd=(d,n)=>{const t=Date.parse(d+"T00:00:00Z");return isNaN(t)?"":new Date(t+n*864e5).toISOString().slice(0,10)};
 const ymdGap=(a,b)=>Math.round((Date.parse(a+"T00:00:00Z")-Date.parse(b+"T00:00:00Z"))/864e5);
-function sxBreed(v){return Array.isArray(v)?v.slice(0,200).filter(r=>r&&typeof r==="object").map(r=>Object.fromEntries(["no","lact","dim","ai_date","ai_days","state","heat","preg_check"].map(k=>[k,String(r[k]??"").slice(0,30)]))):[]}
+function sxBreed(v){return Array.isArray(v)?v.slice(0,200).filter(r=>r&&typeof r==="object").map(r=>Object.fromEntries(["no","lact","dim","ai_date","ai_days","state","heat","preg_check","calv"].map(k=>[k,String(r[k]??"").slice(0,30)]))):[]}
 /* 확인한 변경은 ration 컬렉션의 brd_<목장> 문서에 둡니다: dec = 소마다 지금 쓰는 확인 기록, log = 지우지 않는 변경 이력 */
 const brdId=f=>"brd_"+sanId((f||"").trim());
 let bsEdit=null,bsOpen={},bsBusy=false;
@@ -1129,7 +1129,7 @@ function breedSync(farm){const f=(farm||"").trim(),sx=sxLatest(f,"");if(!sx||!(s
   const M=new Map();(t?.cows||[]).forEach(c=>{const k=cowKey(c.id);if(k&&!M.has(k))M.set(k,c)});
   const rows=[],near=(a,b)=>!!a&&!!b&&Math.abs(ymdGap(a,b))<=3;
   for(const k of new Set([...M.keys(),...S.keys()])){const c=M.get(k)||null,b=S.get(k)||null,d=dec[k]||null;
-    const cm=c&&c.dim!=null&&td?ymdAdd(td,-c.dim):"",cs=b&&b.dim!==""&&!isNaN(+b.dim)?ymdAdd(D,-b.dim):"",ps=!!b&&b.state==="임신";
+    const cm=c&&c.dim!=null&&td?ymdAdd(td,-c.dim):"",cs=b&&b.dim!==""&&!isNaN(+b.dim)?ymdAdd(D,-b.dim):b?b.calv:"",ps=!!b&&b.state==="임신";
     let as=b&&b.ai_days!==""&&!isNaN(+b.ai_days)?ymdAdd(D,-b.ai_days):"";if(as&&cs&&as<=cs)as="";
     const ms=c?(c.status||"")+"|"+(c.last_ai||""):"";
     const mr=c?{st:c.status||"",ai:c.status!=="분만"&&c.last_ai&&(!cm||c.last_ai>cm)?c.last_ai:"",calv:cm}:null;
@@ -1139,12 +1139,13 @@ function breedSync(farm){const f=(farm||"").trim(),sx=sxLatest(f,"");if(!sx||!(s
     if(d){cur={st:d.st||"",ai:d.ai||"",calv:d.calv||""};by="d";
       if(mr&&d.ms!==ms&&(mr.calv&&(!cur.calv||ymdGap(mr.calv,cur.calv)>10)||mr.ai&&(!cur.ai||mr.ai>cur.ai||near(mr.ai,cur.ai)))){const keep=cur.st==="임신"&&near(mr.ai,cur.ai);cur={...mr,st:keep?"임신":mr.st};by="m"}}
     let type="",hard=false,P=null;const info=[];
-    if(b&&(mr||d)){const cg=cs&&cur.calv?ymdGap(cs,cur.calv):0,fresh=cg>10&&(cs>td||cg>=250),conf=!fresh&&Math.abs(cg)>10;
+    if(b&&(mr||d)){const cg=cs&&cur.calv?ymdGap(cs,cur.calv):0,fresh=cg>=250,conf=!fresh&&Math.abs(cg)>10;
       const newer=!!as&&(!cur.calv||as>cur.calv)&&(!cur.ai||ymdGap(as,cur.ai)>3);
-      if(fresh)type="새 분만";
+      if(fresh){if(b.calv&&Math.abs(ymdGap(cs,b.calv))>3){type="분만 감지, 등록 안 됨";hard=true}else type="새 분만"}
       else if(newer){if(cur.st==="임신"){type=ps?"임신 수정일 다름":"임신 뒤 다시 수정";hard=true}else type=ps?"임신 확인":"새 수정"}
       else if(ps&&cur.st!=="임신"){if(!as||near(as,cur.ai))type="임신 확인";else{type="smaXtec은 임신";hard=true}}
       else if(ps&&as&&cur.ai&&!near(as,cur.ai)){type="임신 수정일 다름";hard=true}
+      if(type==="임신 확인"&&(as||cur.ai)&&ymdGap(D,as||cur.ai)<25){type="수정 25일 전 임신 표시";hard=true}
       if(conf){type=type?type+" · 분만일 다름":"분만일 다름";hard=true}
       if(type){const ai=as||(!fresh&&cur.ai&&(!cs||cur.ai>cs)?cur.ai:"");P={st:ps?"임신":!ai?"분만":near(ai,cur.ai)?cur.st:"수정",ai,calv:cs||cur.calv}}
       if(cur.st==="임신"&&!ps&&!newer&&!fresh)info.push("smaXtec에 임신 입력 필요");
@@ -1162,6 +1163,9 @@ function breedSync(farm){const f=(farm||"").trim(),sx=sxLatest(f,"");if(!sx||!(s
 const bsMd=d=>d?d.slice(2).replace(/-/g,"."):"–";
 const bsRec=(r,o)=>{if(!r)return"–";const w=x=>`<span style="white-space:nowrap">${x}</span>`,n=d=>`<span class="num">${bsMd(d)}</span>`;return[w(r.st==="수정"&&r.ai?`<b>수정</b> ${n(r.ai)}`:`<b>${esc(r.st||"기록 없음")}</b>`),r.ai&&r.st!=="수정"?w(`수정 ${n(r.ai)}`):"",r.calv&&(!o||!o.calv||Math.abs(ymdGap(r.calv,o.calv))>10)?w(`분만 ${n(r.calv)}`):""].filter(Boolean).join(" · ")};
 function bsForm(r){const e=bsEdit;return`<div class="bsf"><label>상태<select data-bsf="st">${["분만","수정","임신"].map(x=>`<option${x===e.st?" selected":""}>${x}</option>`).join("")}</select></label><label>최근 수정일<input type="date" data-bsf="ai" value="${esc(e.ai||"")}"></label><label>최근 분만일<input type="date" data-bsf="calv" value="${esc(e.calv||"")}"></label><div class="bsb"><button type="button" class="btn sm primary" data-bs="save" data-k="${esc(r.k)}">고친 값 저장</button><button type="button" class="btn sm" data-bs="cancel">취소</button></div></div>`}
+const bsFarms=()=>[...new Set(Object.values(sxDocs).map(d=>d.farm))].filter(Boolean).map(breedSync).filter(Boolean).sort((a,b)=>(b.n.s+b.n.c)-(a.n.s+a.n.c)||a.f.localeCompare(b.f,"ko"));
+function bsAllHtml(f){const L=bsFarms();if(L.length<2)return"";const sum=k=>L.reduce((a,y)=>a+y.n[k],0);
+  return`<h2>전체 목장 확인 현황 <small class="muted" style="font-size:13px;font-weight:600">smaXtec 연결 ${L.length}곳</small></h2><div class="card"><details class="bsd" data-bsd="a" style="border:0"${bsOpen.a?" open":""}><summary style="padding:4px 2px">새 기록 ${sum("s")}두 · 서로 다른 기록 ${sum("c")}두</summary><div class="bsa" style="margin-top:8px"><div class="bsg muted"><span>목장</span><span>새 기록</span><span>서로 다름</span></div>${L.map(y=>`<button type="button" class="bsg${y.f===f?" on":""}" data-bsgo="${esc(y.f)}"><b>${esc(y.f)}</b><span class="num">${y.n.s||"–"}</span><span class="num"${y.n.c?' style="color:var(--bad);font-weight:700"':""}>${y.n.c||"–"}</span></button>`).join("")}</div><div class="muted" style="margin-top:8px;font-size:13px">목장을 누르면 그 목장의 확인 목록으로 갑니다.</div></details></div>`}
 function breedSyncHtml(Y){if(!Y)return"";const w=!readOnly,ed=r=>w&&bsEdit&&bsEdit.f===Y.f&&bsEdit.k===r.k;
   const C=Y.rows.filter(r=>r.kind==="c"),S=Y.rows.filter(r=>r.kind==="s"),I=Y.rows.filter(r=>r.kind==="i"),rest=Y.rows.filter(r=>["e","m","x"].includes(r.kind));
   const card=r=>`<div class="bsc"><div class="bsh"><b class="num">${esc(r.k)}</b><span class="pill ${r.kind==="c"?"b":"g"}" style="white-space:normal">${esc(r.type)}</span></div><div class="bsl"><span>지금</span><div>${bsRec(r.cur,r.P)}</div></div><div class="bsl"><span>smaXtec</span><div>${bsRec(r.P,r.cur)}</div></div>${ed(r)?bsForm(r):w?`<div class="bsb"><button type="button" class="btn sm primary" data-bs="apply" data-k="${esc(r.k)}">변경</button><button type="button" class="btn sm" data-bs="keep" data-k="${esc(r.k)}">유지</button><button type="button" class="btn sm" data-bs="edit" data-k="${esc(r.k)}">직접 고치기</button></div>`:""}</div>`;
@@ -1188,6 +1192,7 @@ async function bsSave(f,list,msg){if(bsBusy||readOnly||!db)return;bsBusy=true;co
   bsBusy=false;if(!$("#v-report").hidden)renderReport()}
 const bsItem=(r,to,src)=>({k:r.k,from:r.cur,to,src,dec:{...to,ms:r.ms,xs:r.xs,src}});
 $("#v-report").addEventListener("toggle",e=>{const k=e.target.dataset&&e.target.dataset.bsd;if(k)bsOpen[k]=e.target.open},true);
+$("#v-report").addEventListener("click",async e=>{const g=e.target.closest("[data-bsgo]");if(!g)return;bsEdit=null;bsOpen={s:true,c:true,a:false};const n=g.dataset.bsgo;if(n===(cur.farm||"").trim())renderReport();else await selectFarm(n);setTimeout(()=>{const t=$("#bsTop");if(t){t.style.scrollMarginTop="130px";t.scrollIntoView()}},150)});
 $("#v-report").addEventListener("input",e=>{const k=e.target.dataset&&e.target.dataset.bsf;if(k&&bsEdit)bsEdit[k]=e.target.value});
 $("#v-report").addEventListener("click",e=>{const b=e.target.closest("[data-bs]");if(!b||readOnly)return;const a=b.dataset.bs,f=(cur.farm||"").trim(),Y=breedSync(f);if(!Y)return;const r=Y.rows.find(x=>x.k===b.dataset.k);
   if(a==="cancel"){bsEdit=null;renderReport();return}
@@ -1335,7 +1340,7 @@ function consultParts(farm){const D=consultData(farm);
     ${kpiTile("예측 분만간격",fmt(i.ci_pred_avg,1),"개월",dl("ci_pred_avg"),tn("ci_pred_avg"),"13.5↓",jt("ci_pred_avg",i.ci_pred_avg))}
     ${kpiTile(svl("평균 수정횟수","services_avg"),fmt(sv("services_avg"),1),"회",i.services_avg!=null?dl("services_avg"):"",tn("services_avg"),"2.5↓",jt("services_avg",sv("services_avg")))}
     ${kpiTile(svl("평균 초종부일수","first_service_avg"),fmt(sv("first_service_avg"),0),"일",i.first_service_avg!=null?dl("first_service_avg"):"",tn("first_service_avg"),"70일↓",jt("first_service_avg",sv("first_service_avg")))}</div>`;
-  const BL=breedLatest(D.f);breed+=breedHtml(BL);if(BL&&BL.Y&&BL.Y.n.c+BL.Y.n.s)breed+=`<div class="muted" style="margin:-2px 2px 8px;font-size:13.5px">아직 확인하지 않은 smaXtec 기록 <b style="color:var(--bad)">${BL.Y.n.c+BL.Y.n.s}두</b>는 위 숫자에 들어가지 않았습니다.</div>`;breed+=breedSyncHtml(BL&&BL.Y);
+  const BL=breedLatest(D.f);breed+=breedHtml(BL);if(BL&&BL.Y&&BL.Y.n.c+BL.Y.n.s)breed+=`<div class="muted" style="margin:-2px 2px 8px;font-size:13.5px">아직 확인하지 않은 smaXtec 기록 <b style="color:var(--bad)">${BL.Y.n.c+BL.Y.n.s}두</b>는 위 숫자에 들어가지 않았습니다.</div>`;if(BL&&BL.Y)breed+=bsAllHtml(D.f)+breedSyncHtml(BL.Y);
   // 건강 확인할 소(건강플러스)·발정 개체를 종합진단에도 노출 — 번호를 눌러 펼치면 smaXtec 상태·발정 + MILCO 정보가 연동돼 보임
   if(D.hp.length||D.ins.length){
     const grp=(lab,arr,mk)=>arr.length?`<details class="rost"><summary class="num" style="cursor:pointer;padding:6px 2px">${lab} <b>${arr.length}</b>두 <small class="muted">smaXtec${sx?" "+esc((sx.date||"").slice(5).replace("-","/")):""}</small></summary><div class="cl" style="margin-top:4px">${arr.map(mk).join("")}</div></details>`:"";
