@@ -706,6 +706,10 @@ def _bdate(v):
     return iso_text(v) or v[:10]
 
 
+def _s(v):
+    return v if isinstance(v, str) else ""
+
+
 def breed_rows(animals, todos):
     """개체별 번식기록(수정일·수정후일수·임신상태·최근발정·임신감정). lifecycle+todos만 사용(추가 API 없음).
     번식정보 있는 개체만 넣음(건유·육성 전체는 제외)."""
@@ -740,7 +744,9 @@ def breed_rows(animals, todos):
                      "ai_days": days,
                      "state": "임신" if st == "pregnant" else ("공태" if st in ("open", "inseminated", "cycling") else ""),
                      "heat": _bdate(heat) if isinstance(heat, str) else "",
-                     "preg_check": pc.get(aid, "")})
+                     "preg_check": pc.get(aid, ""),
+                     # 분만일: 등록된 날짜와 센서 감지 날짜를 따로 보냅니다(감지 오류로 어긋날 때 앱이 가려냄)
+                     "calv": (_s(lc.get("last_calving_date")) or "")[:10], "calv_det": (_s(lc.get("last_calving_detection")) or "")[:10]})
     rows.sort(key=lambda r: r["no"])
     return rows[:200]
 
