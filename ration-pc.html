@@ -82,6 +82,9 @@ tbody tr:hover{background:#eef5ff}
 @media(max-width:1100px){.bgrid{grid-template-columns:1fr}}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
 .card h3{margin:0 0 10px;font-size:15px}
+.pickbar{display:flex;align-items:center;gap:12px;margin:0 0 10px;font-weight:600}
+#libTbl .pk{width:44px;text-align:center}#libTbl .pk input{width:18px;height:18px;cursor:pointer;vertical-align:middle}
+#libTbl tr.picked td{background:#eaf2fd}
 .brow{display:grid;grid-template-columns:1fr 92px 86px 34px;gap:8px;align-items:center;margin-bottom:7px}
 .brow select,.brow input{padding:7px 9px;border:1px solid var(--line);border-radius:8px}
 .brow .x{border:1px solid var(--line);background:#fff;border-radius:8px;height:34px;color:var(--bad)}
@@ -152,22 +155,26 @@ tbody tr:hover{background:#eef5ff}
         <div class="fld"><label>검색</label>
           <input class="search" id="fSearch" placeholder="사료명 · 사료코드">
         </div>
+        <div class="fld"><label for="fPick">원료 선택</label>
+          <select id="fPick" style="min-width:200px"></select>
+        </div>
         <div class="spacer"></div>
         <span class="count" id="libCount"></span>
         <button class="btn primary sm" id="btnAdd" type="button">+ 원료 추가</button>
         <button class="btn sm" id="btnSeed" type="button">원료 파일 불러오기</button><input type="file" id="seedFile" accept=".json,application/json" hidden>
       </div>
+      <div class="pickbar" id="pickBar" hidden><span id="pickTxt"></span><button class="btn primary sm" id="pickGo" type="button">배합 설계에서 급여량 넣기</button></div>
       <div class="tablewrap">
         <table id="libTbl">
           <thead><tr>
-            <th class="l">사료코드</th><th class="l">사료명</th><th>DM</th><th>NEL</th><th>CP</th>
+            <th class="pk">선택</th><th class="l">사료코드</th><th class="l">사료명</th><th>DM</th><th>NEL</th><th>CP</th>
             <th>SP</th><th>RDP</th><th>RUP</th><th>NFC</th><th>Fat</th><th>NDF</th><th>ADF</th>
             <th>R_NDF</th><th>Ca</th><th>P</th><th>가격</th><th></th>
           </tr></thead>
           <tbody id="libBody"></tbody>
         </table>
       </div>
-      <div class="hint">가격은 칸에서 바로 수정됩니다(원/kg). 성분 전체 수정은 행의 ‘수정’을 누르세요. 저장 위치: 공유 클라우드(feedlib) — 폰과 PC가 같은 원료를 봅니다.</div>
+      <div class="hint">원료를 선택하면 지금 고른 목장의 배합에 담깁니다. 가격은 칸에서 바로 수정됩니다(원/kg). 성분 전체 수정은 행의 ‘수정’을 누르세요. 원료는 공유 클라우드에 저장됩니다.</div>
     </section>
 
     <!-- ===== 배합 설계 ===== -->
@@ -290,7 +297,7 @@ function startApp(){
   col("farms").onSnapshot(s=>{const m={};s.docs.forEach(d=>{const x=d.data();if(x&&typeof x.name==="string"&&x.name.trim())m[d.id]={name:x.name.trim()}});farms=m;renderFarms()},()=>{});
   col("feedlib").onSnapshot(s=>{const m={};s.docs.forEach(d=>m[d.id]=d.data());feeds=m;try{localStorage.setItem("feedlib_cache",JSON.stringify(m))}catch(_){}build.forEach(r=>{const f=feedByCode(r.code);if(f)r.code=f.code});renderLib();if(view!=="lib")renderBuild()},
     e=>{ if(!Object.keys(feeds).length){try{const c=JSON.parse(localStorage.getItem("feedlib_cache")||"null");if(c)feeds=c}catch(_){}} renderLib(); });
-  col("ration").onSnapshot(s=>{const m={};s.docs.forEach(d=>m[d.id]=d.data());rationDocs=m;if(view!=="lib")loadBuildFromDoc()},()=>{});
+  col("ration").onSnapshot(s=>{const m={};s.docs.forEach(d=>m[d.id]=d.data());rationDocs=m;if(curFarm||view!=="lib")loadBuildFromDoc()},()=>{});
 }
 
 function renderFarms(){const sel=$("#farmSel");const names=Object.values(farms).map(f=>f.name).sort((a,b)=>a.localeCompare(b,"ko"));
@@ -308,19 +315,40 @@ function renderLib(){
   if(q)list=list.filter(f=>(f.name||"").toLowerCase().includes(q)||(f.code||"").toLowerCase().includes(q));
   list.sort((a,b)=>(a.type||"").localeCompare(b.type||"","ko")||(a.name||"").localeCompare(b.name||"","ko"));
   $("#libCount").textContent=`${list.length}종${feedList().length?` / 전체 ${feedList().length}종`:""}`;
-  if(!list.length){body.innerHTML=`<tr><td colspan="17" class="empty">${feedList().length?"검색 결과가 없습니다.":"원료가 없습니다. ‘원료 파일 불러오기’로 시작하세요."}</td></tr>`;return}
+  $("#fPick").innerHTML=`<option value="">${list.length?"— 원료 고르기 —":"고를 원료 없음"}</option>`+feedOptions(list);
+  updatePick();
+  if(!list.length){body.innerHTML=`<tr><td colspan="18" class="empty">${feedList().length?"검색 결과가 없습니다.":"원료가 없습니다. ‘원료 파일 불러오기’로 시작하세요."}</td></tr>`;return}
   const cell=v=>v==null||v===""?'<td class="muted">·</td>':`<td>${v}</td>`;
   body.innerHTML=list.map(f=>{const id=sanId(f.code||f.name);
-    return `<tr data-id="${id}">
+    return `<tr data-id="${id}" class="${picked(f.code)?"picked":""}">
+      <td class="pk"><input type="checkbox" data-pick="${esc(f.code)}" aria-label="${esc(f.name)} 배합에 담기"${picked(f.code)?" checked":""}></td>
       <td class="l code">${esc(f.code||"")}</td>
       <td class="l nm">${esc(f.name||"")} <span class="typechip ${typeClass(f.type)}">${esc(f.type||"배합사료")}</span></td>
       ${NUT.map(n=>cell(f[n[0]]==null?null:(+f[n[0]]).toFixed(n[2]))).join("")}
       <td><input class="price-in" type="number" step="1" value="${f.price==null?"":f.price}" data-price="${id}"></td>
       <td><div class="rowact"><button class="btn sm" data-edit="${id}" type="button">수정</button></div></td>
     </tr>`}).join("");
+  body.querySelectorAll("[data-pick]").forEach(c=>c.onchange=()=>pickFeed(c.dataset.pick,c.checked));
   body.querySelectorAll("[data-price]").forEach(inp=>inp.onchange=()=>savePrice(inp.dataset.price,inp.value));
   body.querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>openFeedForm(b.dataset.edit));
 }
+/* 원료 고르기: 라이브러리에서 선택한 원료를 현재 목장 배합에 담고 뺍니다 */
+const picked=code=>build.some(r=>r.code===code);
+function feedOptions(list,sel){const by={};list.forEach(f=>(by[f.type||"배합사료"]=by[f.type||"배합사료"]||[]).push(f));
+  return ["조사료","배합사료","첨가제","참조사료"].filter(t=>by[t]).map(t=>`<optgroup label="${t}">${by[t].sort((a,b)=>(a.name||"").localeCompare(b.name||"","ko")).map(f=>`<option value="${esc(f.code)}"${f.code===sel?" selected":""}>${esc(f.name)}</option>`).join("")}</optgroup>`).join("")}
+function updatePick(){const n=build.filter(r=>r.code).length;$("#pickBar").hidden=!curFarm||!n;
+  $("#pickTxt").textContent=`${curFarm||""} 배합에 담은 원료 ${n}종`;
+  document.querySelectorAll("#libBody [data-pick]").forEach(c=>{const on=picked(c.dataset.pick);c.checked=on;c.closest("tr").classList.toggle("picked",on)})}
+function pickFeed(code,on){const f=feedByCode(code);if(!f)return;
+  if(!curFarm){toast("위에서 목장을 먼저 선택하세요");updatePick();return}
+  if(on&&!picked(f.code)){build.push({code:f.code,kg:null,price:f.price});dirty=true;toast(f.name+" 담았습니다")}
+  else if(!on){const rows=build.filter(r=>r.code===f.code);
+    if(rows.some(r=>+r.kg>0)&&!confirm(f.name+" 급여량이 들어 있습니다. 배합에서 뺄까요?")){updatePick();return}
+    build=build.filter(r=>r.code!==f.code);dirty=true;toast(f.name+" 뺐습니다")}
+  else toast("이미 담긴 원료입니다");
+  renderBuild()}
+$("#fPick").onchange=e=>{const c=e.target.value;e.target.value="";if(c)pickFeed(c,true)};
+$("#pickGo").onclick=()=>document.querySelector('.tab[data-v="build"]').click();
 $("#fType").onchange=renderLib;$("#fSearch").oninput=renderLib;
 
 async function savePrice(id,v){const f=feeds[id];if(!f||myRole==="viewer")return;const price=num(v);
@@ -404,11 +432,11 @@ function rationCalc(items){let asfed=0,dmi=0,cost=0,fndf=0;const acc={},miss={};
 
 function renderBuildRows(){
   const host=$("#bRows");if(!host)return;
-  const opts=feedList().sort((a,b)=>(a.name||"").localeCompare(b.name||"","ko"));
+  const opts=feedList();
   host.innerHTML=build.map((r,i)=>`<div class="brow">
     <select data-bi="${i}" data-k="code">
       <option value="">— 원료 —</option>
-      ${opts.map(f=>`<option value="${esc(f.code)}"${f.code===r.code?" selected":""}>${esc(f.name)}</option>`).join("")}
+      ${feedOptions(opts,r.code)}
     </select>
     <input type="number" step="0.1" data-bi="${i}" data-k="kg" value="${r.kg==null?"":r.kg}" style="text-align:right">
     <input type="number" step="1" data-bi="${i}" data-k="price" value="${r.price==null?"":r.price}" style="text-align:right">
@@ -421,7 +449,7 @@ function renderBuildRows(){
     renderBuild()});
   host.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{dirty=true;build.splice(+b.dataset.del,1);renderBuild()});
 }
-function renderBuild(){renderBuildRows();recalcBuild();renderNut()}
+function renderBuild(){renderBuildRows();recalcBuild();renderNut();updatePick()}
 function recalcBuild(){
   const items=build.filter(r=>r.code).map(r=>({code:r.code,name:(feedByCode(r.code)||{}).name||r.code,kg:+r.kg||0,price:+r.price||0}));
   const c=rationCalc(items);
