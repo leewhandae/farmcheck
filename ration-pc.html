@@ -773,7 +773,7 @@ async function savePrice(id,v){const f=feeds[id];if(!f||myRole==="viewer")return
 function openFeedForm(id,onSaved,pre){
   const f=id?feeds[id]:{type:"배합사료",...(pre||{})};const isNew=!id;
   const fld=(k,lb,st="0.1")=>`<div class="fld"><label>${lb}</label><input id="ff_${k}" type="number" step="${st}" value="${f[k]==null?"":f[k]}"></div>`;
-  const ov=document.createElement("div");ov.className="ov";
+  const ex={};["thumb","use"].forEach(k=>{if(f[k])ex[k]=f[k]});const ov=document.createElement("div");ov.className="ov";
   ov.innerHTML=`<div class="modal"><h3>${isNew?"원료 추가":"원료 수정"}</h3><div class="mbody">
     <div class="grid3">
       <div class="fld"><label>사료코드</label><input id="ff_code" value="${esc(f.code||"")}" ${isNew?'placeholder="비우면 자동"':"readonly"}></div>
@@ -805,7 +805,7 @@ function openFeedForm(id,onSaved,pre){
   const close=()=>ov.remove();
   ov.onclick=e=>{if(e.target===ov)close()};
   ov.querySelector("#ffCancel").onclick=close;
-  if(ov.querySelector("#ffPh"))ov.querySelector("#ffPh").onclick=()=>openLabel(p=>Object.entries(p).forEach(([k,v])=>{const el=ov.querySelector("#ff_"+k);if(el&&v!=null)el.value=v}));
+  if(ov.querySelector("#ffPh"))ov.querySelector("#ffPh").onclick=()=>openLabel(p=>{if(p.thumb)ex.thumb=p.thumb;Object.entries(p).forEach(([k,v])=>{const el=ov.querySelector("#ff_"+k);if(el&&v!=null)el.value=v})});
   if(ov.querySelector("#ffDel"))ov.querySelector("#ffDel").onclick=async()=>{if(!confirm("이 원료를 삭제할까요?"))return;try{await col("feedlib").doc(id).delete();toast("삭제했습니다");close()}catch(e){toast("삭제 실패 ("+(e.code||"오류")+")")}};
   ov.querySelector("#ffSave").onclick=async()=>{
     let code=(ov.querySelector("#ff_code").value||"").trim();
@@ -815,7 +815,7 @@ function openFeedForm(id,onSaved,pre){
     if(isNew&&!code){let n=1;while(feeds["U"+String(n).padStart(3,"0")])n++;code="U"+String(n).padStart(3,"0")}
     const dup=isNew&&(feeds[sanId(code)]||feedList().find(x=>x.name===name));
     if(dup){toast(`이미 있는 원료입니다: ${dup.name} (${dup.code})`);return}
-    const o={code,name,type:ov.querySelector("#ff_type").value,sub:ov.querySelector("#ff_sub").value.trim()||null,note:ov.querySelector("#ff_note").value.trim()||null};
+    const o={...ex,code,name,type:ov.querySelector("#ff_type").value,sub:ov.querySelector("#ff_sub").value.trim()||null,note:ov.querySelector("#ff_note").value.trim()||null};
     NUT.forEach(n=>o[n[0]]=num(ov.querySelector("#ff_"+n[0]).value));
     o.price=num(ov.querySelector("#ff_price").value);o.at=Date.now();o.by=me.email;
     const did=sanId(code);
@@ -892,7 +892,7 @@ function openLabel(done){if(myRole==="viewer"){toast("보기 권한은 원료를
   q("#lbC").onclick=async()=>{try{const c=shot(false);await navigator.clipboard.write([new ClipboardItem({"image/png":new Promise(r=>c.toBlob(r,"image/png"))})]);toast("사진을 복사했습니다 — Claude에 붙여넣으세요")}catch(e){toast("사진 복사가 안 됩니다 — Claude 창에서 사진을 직접 올리세요")}};
   q("#lbA").onclick=async()=>{try{await navigator.clipboard.writeText(LB_Q);toast("질문을 복사했습니다 — Claude에 사진과 함께 보내고 답을 ‘읽은 글’에 붙여넣으세요")}catch(e){q("#lbT").value=LB_Q;toast("복사가 막혀 질문을 ‘읽은 글’ 칸에 넣었습니다")}window.open("https://claude.ai/new","_blank","noopener")};
   q("#lbX").onclick=close;ov.onkeydown=e=>{if(e.key==="Escape")close()};
-  q("#lbOk").onclick=()=>{const o=cur();if(!Object.keys(o).length&&!q("#lbN").value.trim()){toast("사진을 고르거나 값을 적어 주세요");return}const type=q("#lbY").value,x=O.x.join(", ").slice(0,120);const r={...calc(),name:q("#lbN").value.trim(),type,sub:type==="첨가제"?O.sub||"미네랄·기타":"",note:x||null};close();done(r)}}
+  q("#lbOk").onclick=()=>{const o=cur();if(!Object.keys(o).length&&!q("#lbN").value.trim()){toast("사진을 고르거나 값을 적어 주세요");return}const type=q("#lbY").value,x=O.x.join(", ").slice(0,120);const r={...calc(),name:q("#lbN").value.trim(),type,sub:type==="첨가제"?O.sub||"미네랄·기타":"",note:x||null};if(!q("#lbI").hidden&&q("#lbI").naturalWidth)try{const I=q("#lbI"),c=document.createElement("canvas"),k=200/Math.max(I.naturalWidth,I.naturalHeight);c.width=I.naturalWidth*k;c.height=I.naturalHeight*k;c.getContext("2d").drawImage(I,0,0,c.width,c.height);r.thumb=c.toDataURL("image/jpeg",.65)}catch(_){}close();done(r)}}
 $("#btnLabel").onclick=()=>openLabel(p=>openFeedForm(null,null,p));
 const addFeed=cb=>{if(myRole==="viewer"){toast("보기 권한은 원료를 넣을 수 없습니다");return}openFeedForm(null,cb)};
 $("#btnAdd").onclick=()=>addFeed();
