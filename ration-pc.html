@@ -10,7 +10,7 @@
 <script src="config.js"></script>
 <style>
 :root{
-  --bg:#eef1f5; --panel:#fff; --ink:#1f2630; --muted:#6b7684; --line:#dfe4ea;
+  --bg:#eef1f5; --panel:#fff; --ink:#1f2630; --muted:#556070; --line:#dfe4ea;
   --accent:#1766c7; --accent-d:#0f4f9e; --head:#2c3e55; --headink:#eaf1fb;
   --good:#1f8f4e; --warn:#c9850b; --bad:#c23b3b; --soft:#f5f7fa; --chip:#eaf1fb;
 }
@@ -138,6 +138,34 @@ tbody tr:hover{background:#eef5ff}
 .hint{color:var(--muted);font-size:12px;margin-top:4px}
 .toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:#263445;color:#fff;padding:10px 18px;border-radius:10px;font-weight:600;z-index:80;opacity:0;transition:opacity .2s;pointer-events:none}
 .toast.on{opacity:1}
+/* ---- 가독성·버튼 색: 초록 저장 · 파랑 원료 추가 · 주황 계산·추천 · 빨강 지우기 ---- */
+html,body{font-size:15px}
+.btn{min-height:42px;padding:9px 16px;font-size:15px;font-weight:700;border-radius:9px}
+.btn.sm{min-height:34px;padding:5px 12px;font-size:13.5px}
+.btn:focus-visible,.tab:focus-visible,.stab:focus-visible,.chips button:focus-visible{outline:3px solid #8dbbf0;outline-offset:2px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.save{background:#187a41;border-color:#187a41;color:#fff}.btn.save:hover{background:#115c30;border-color:#115c30}
+.btn.soft{background:#e6f0fc;border-color:#a9c9ee;color:#0f4f9e}.btn.soft:hover{background:#d4e5fa;border-color:#7fb0e6}
+.btn.calc{background:#fdeccb;border-color:#e6b65a;color:#6e4500}.btn.calc:hover{background:#fbdfa8;border-color:#d39a2c}
+.btn.danger{background:#fdeeee;border-color:#e9b3b3;color:#a82b2b}.btn.danger:hover{background:#fadcdc}
+.tabs{gap:6px}.tab{font-size:16.5px;padding:11px 22px;background:#dde4ec;color:#3d4a5a}.tab:hover{background:#cfd9e5}
+.tab.on,.tab.on:hover{background:var(--accent);color:#fff;box-shadow:none}
+.stab{min-height:42px;font-size:15px;padding:8px 18px}.stab:hover{background:#e6f0fc}
+.stab.on,.stab.on:hover,.chips button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.chips button{min-height:40px}
+.card{padding:18px}.card h3{font-size:18px}.count{font-size:13.5px}.hint{font-size:13.5px;line-height:1.6}
+.fld label{font-size:13.5px;color:#3d4a5a;letter-spacing:0}.fld input,.fld select{min-height:40px;font-size:15px}
+table,.sumtbl,.chk{font-size:14.5px}.farmpick select{min-height:42px;font-size:16px}
+.brow{grid-template-columns:1fr 112px 100px 42px}.brow select,.brow input{min-height:42px;font-size:15.5px}
+.brow input{font-weight:700;font-variant-numeric:tabular-nums}
+.bhead{color:#3d4a5a;font-size:13.5px;font-weight:700}
+.brow .x{height:42px;background:#fdeeee;border-color:#e9b3b3;font-weight:700}.brow .x:hover{background:#fadcdc}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}.acts .btn{min-height:46px}
+.bfoot{display:flex;gap:16px;margin-top:18px;padding-top:16px;border-top:1px solid var(--line);flex-wrap:wrap;align-items:flex-end}
+.bfoot .btn{min-height:48px;padding:10px 24px;font-size:16px}
+.sibi b{font-size:42px}.sumtbl td{padding:9px 4px}.sumtbl td:last-child{font-size:17px}.chk{padding:9px 0}
+.btn,.tab,.stab{word-break:keep-all}
+@media(max-width:600px){.brand small,.who{display:none}.brand,.top .btn{white-space:nowrap}.wrap{padding:0 10px 48px}.panel,.card{padding:12px}.tab{flex:1;padding:11px 6px;font-size:15px}.brow{grid-template-columns:minmax(0,1fr) 78px 72px 40px;gap:6px}.bfoot .btn{width:100%}}
 </style>
 </head>
 <body>
@@ -187,10 +215,10 @@ tbody tr:hover{background:#eef5ff}
         </div>
         <div class="spacer"></div>
         <span class="count" id="libCount"></span>
-        <button class="btn primary sm" id="btnAdd" type="button">+ 원료 추가</button>
-        <button class="btn sm" id="btnSeed" type="button">원료 파일 불러오기</button><input type="file" id="seedFile" accept=".json,application/json" hidden>
+        <button class="btn primary" id="btnAdd" type="button">+ 원료 추가</button>
+        <button class="btn soft" id="btnSeed" type="button">원료 파일 불러오기</button><input type="file" id="seedFile" accept=".json,application/json" hidden>
       </div>
-      <div class="pickbar" id="pickBar" hidden><span id="pickTxt"></span><button class="btn primary sm" id="pickGo" type="button">배합 설계에서 급여량 넣기</button></div>
+      <div class="pickbar" id="pickBar" hidden><span id="pickTxt"></span><button class="btn calc" id="pickGo" type="button">배합 설계에서 급여량 넣기</button></div>
       <div class="tablewrap">
         <table id="libTbl">
           <thead><tr>
@@ -209,19 +237,21 @@ tbody tr:hover{background:#eef5ff}
       <div class="bgrid">
         <div class="card">
           <h3>배합 구성 <span class="count" id="bFarm"></span></h3>
-          <div class="brow" style="color:var(--muted);font-size:12px;font-weight:700">
+          <div class="brow bhead">
             <span>원료</span><span style="text-align:right">kg(원물)</span><span style="text-align:right">원/kg</span><span></span>
           </div>
           <div id="bRows"></div>
-          <button class="btn primary sm" id="bAddRow" type="button" style="margin-top:4px">+ 원료 고르기</button>
-          <button class="btn sm" id="bImport" type="button" style="margin-top:4px">다른 목장 원료 가져오기</button>
-          <button class="btn sm" id="bPhoto" type="button" style="margin-top:4px">사진으로 배합비 넣기</button>
-          <button class="btn sm" id="bNewFeed" type="button" style="margin-top:4px">목록에 없는 원료 등록</button>
-          <div style="display:flex;gap:16px;margin-top:14px;flex-wrap:wrap;align-items:flex-end">
+          <div class="acts">
+          <button class="btn primary" id="bAddRow" type="button">+ 원료 고르기</button>
+          <button class="btn soft" id="bImport" type="button">다른 목장 원료 가져오기</button>
+          <button class="btn soft" id="bPhoto" type="button">사진으로 배합비 넣기</button>
+          <button class="btn soft" id="bNewFeed" type="button">목록에 없는 원료 등록</button>
+          </div>
+          <div class="bfoot">
             <div class="fld"><label>산유량(kg/두)</label><input id="bMilk" type="number" step="0.1" style="width:110px;padding:7px 9px;border:1px solid var(--line);border-radius:8px"></div>
             <div class="fld"><label>원유 단가(원/kg)</label><input id="bMilkP" type="number" step="1" style="width:120px;padding:7px 9px;border:1px solid var(--line);border-radius:8px"></div>
             <div class="spacer"></div>
-            <button class="btn primary" id="bSave" type="button">배합 저장 · 폰 반영</button>
+            <button class="btn save" id="bSave" type="button">배합 저장 · 폰 반영</button>
           </div>
           <div class="hint" id="bSaveHint"></div>
         </div>
@@ -249,7 +279,7 @@ tbody tr:hover{background:#eef5ff}
         <div id="hdBar" hidden style="display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;margin-bottom:12px;padding:10px 12px;background:var(--soft);border:1px solid var(--line);border-radius:10px">
           <div class="fld"><label for="hdTest">검정일</label><select id="hdTest"></select></div>
           <div class="fld"><label for="hdGrp">우군</label><select id="hdGrp"></select></div>
-          <button class="btn" id="hdGet" type="button">검정값으로 다시 채우기</button>
+          <button class="btn soft" id="hdGet" type="button">검정값으로 다시 채우기</button>
           <span id="hdMsg" style="flex:1;min-width:240px;align-self:center"></span>
         </div>
         <div class="ngrid" id="nForm">
@@ -268,12 +298,12 @@ tbody tr:hover{background:#eef5ff}
           <div class="fld"><label for="nFeedN">농후사료 급여 횟수(일)</label><input id="nFeedN" type="number" step="1" value="3"></div>
         </div>
         <label class="lead"><input type="checkbox" id="nLead" checked> 리드계수 적용 (유량 × 1.15) <span class="muted" id="nLeadV"></span></label>
-        <button class="btn primary" id="nSave" type="button">우군 정보 저장</button>
+        <button class="btn save" id="nSave" type="button">우군 정보 저장</button>
       </div>
       <div class="card nsec" id="useCard">
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px"><h3 style="margin:0">급여 원료 <span class="count" id="usN"></span></h3><span style="flex:1"></span>
-          <button class="btn" id="usPick" type="button">+ 원료 고르기</button><button class="btn" id="usImport" type="button">다른 목장에서 가져오기</button><button class="btn" id="usSave" type="button">배합 저장</button></div>
-        <div class="usmsg" id="usMsg" hidden><span id="usTxt"></span><button class="btn primary" id="usFill" type="button">빈 급여량을 추천량으로 채우기</button></div>
+          <button class="btn primary" id="usPick" type="button">+ 원료 고르기</button><button class="btn soft" id="usImport" type="button">다른 목장에서 가져오기</button><button class="btn save" id="usSave" type="button">배합 저장</button></div>
+        <div class="usmsg" id="usMsg" hidden><span id="usTxt"></span><button class="btn calc" id="usFill" type="button">빈 급여량을 추천량으로 채우기</button></div>
         <div class="tablewrap"><table class="mx" id="usMx"><thead></thead><tbody></tbody></table></div>
       </div>
       <div class="subbar">
@@ -284,13 +314,13 @@ tbody tr:hover{background:#eef5ff}
         <button class="stab" data-s="log" type="button">분석 기록 <span id="lgN"></span></button>
         <div class="spacer"></div>
         <input id="lgName" maxlength="40" placeholder="기록 이름 (예: 고능우군 1안)" aria-label="기록 이름">
-        <button class="btn primary" id="lgSave" type="button">분석 저장</button>
+        <button class="btn save" id="lgSave" type="button">분석 저장</button>
       </div>
 
       <div id="s-res">
         <div class="card nsec"><h3>현상태 진단</h3><p class="verdict" id="dgV"></p><div class="muted" id="dgSub"></div>
           <div class="dgrid"><div class="tablewrap"><table class="mx" id="dgMx"></table></div>
-            <div><h3>추천 사항</h3><ol class="recs" id="dgRec"></ol><button class="btn primary" id="dgGo" type="button" style="margin-top:12px">추천 배합비 보기</button></div></div></div>
+            <div><h3>추천 사항</h3><ol class="recs" id="dgRec"></ol><button class="btn calc" id="dgGo" type="button" style="margin-top:12px">추천 배합비 보기</button></div></div></div>
         <div class="card nsec">
           <h3>기본 분석과 요구량 수정</h3>
           <div class="tablewrap"><table class="mx" id="rsMx"></table></div>
@@ -308,7 +338,7 @@ tbody tr:hover{background:#eef5ff}
       <div class="card nsec">
         <h3>원료별 급여량 조정</h3>
         <div class="tablewrap"><table class="mx" id="pcMx"><thead></thead><tbody></tbody></table></div>
-        <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn" id="pcPick" type="button">+ 원료 고르기</button><button class="btn" id="pcCalc" type="button">재계산</button><button class="btn" id="pcMix" type="button">추천 배합비 보기</button><select hidden id="pcAdd" aria-label="원료 추가" style="padding:7px 9px;border:1px solid var(--line);border-radius:8px;min-width:200px"></select><div class="spacer"></div><button class="btn primary" id="pcSave" type="button">배합 저장 · 폰 반영</button></div>
+        <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn primary" id="pcPick" type="button">+ 원료 고르기</button><button class="btn calc" id="pcCalc" type="button">재계산</button><button class="btn calc" id="pcMix" type="button">추천 배합비 보기</button><select hidden id="pcAdd" aria-label="원료 추가" style="padding:7px 9px;border:1px solid var(--line);border-radius:8px;min-width:200px"></select><div class="spacer"></div><button class="btn save" id="pcSave" type="button">배합 저장 · 폰 반영</button></div>
         <div class="hint">급여량을 바꾸면 아래 균형이 바로 다시 계산됩니다. 배합 설계 탭과 같은 배합입니다. ‘–’는 원료에 성분값이 없는 항목입니다.</div>
       </div>
       <div class="card nsec">
@@ -323,7 +353,7 @@ tbody tr:hover{background:#eef5ff}
       <div id="s-mix" hidden>
         <div class="card nsec"><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:8px"><h3 style="margin:0">추천 배합비</h3><div class="chips" id="mxMode" style="margin:0"><button type="button" data-v="near" class="on">지금 배합에서 조금 조정 (±30%)</button><button type="button" data-v="free">처음부터 새로 짜기</button></div></div><p class="nsum" id="mxMsg"></p>
           <div class="tablewrap"><table class="mx" id="mxTbl"></table></div>
-          <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn" id="mxPick" type="button">+ 원료 고르기</button><button class="btn" id="mxCalc" type="button">재계산</button><button class="btn" id="mxReset" type="button">최소·최대 초기화</button><div class="spacer"></div><button class="btn primary" id="mxApply" type="button">추천 급여량 적용</button></div>
+          <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn primary" id="mxPick" type="button">+ 원료 고르기</button><button class="btn calc" id="mxCalc" type="button">재계산</button><button class="btn danger" id="mxReset" type="button">최소·최대 초기화</button><div class="spacer"></div><button class="btn save" id="mxApply" type="button">추천 급여량 적용</button></div>
           <div class="hint">지금 담긴 원료로 요구량과 적정 범위를 맞추면서 사료비가 가장 낮은 조합을 계산합니다. 농장에서 꼭 먹여야 하거나 줄여야 하는 원료는 최소·최대(kg)를 고치면 다시 계산됩니다.</div>
           <div class="hint" id="mxNote"></div></div>
         <div class="card nsec"><h3>추천 전후 비교</h3><div class="tablewrap"><table class="mx" id="mxCmp"></table></div></div>
@@ -346,7 +376,7 @@ tbody tr:hover{background:#eef5ff}
             <div class="fld"><label for="fdBd">드레싱 기한(비유일)</label><input id="fdBd" type="number" min="0" step="10" placeholder="제한 없음"></div>
           </div>
           <p class="nsum" id="fdMsg" style="margin:12px 0 0"></p>
-          <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn" id="fdCalc" type="button">재계산</button><button class="btn" id="fdReset" type="button">직접 고친 값 지우기</button><button class="btn" id="fdCsv" type="button">엑셀로 받기</button><button class="btn" id="fdAvg" type="button">평균 급여량을 배합에 넣기</button><button class="btn primary" id="fdSave" type="button">추가급여 저장</button></div>
+          <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn calc" id="fdCalc" type="button">재계산</button><button class="btn danger" id="fdReset" type="button">직접 고친 값 지우기</button><button class="btn soft" id="fdCsv" type="button">엑셀로 받기</button><button class="btn calc" id="fdAvg" type="button">평균 급여량을 배합에 넣기</button><button class="btn save" id="fdSave" type="button">추가급여 저장</button></div>
           <div class="hint">설계한 배합비(위 급여 원료)를 기준으로, 소마다 모자라거나 남는 에너지와 단백질만큼 착유사료와 드레싱사료를 더하고 뺍니다. 두 사료가 배합비에 들어 있으면 그 양이 기준량이고, 없으면 우군 평균이 기준량입니다. 추가로 먹는 만큼 사료조 배합을 덜 먹는 것도 계산합니다. 소 자료는 이 목장의 가장 최근 밀코 분석을 따로 불러오며, 위 우군 선택과 상관없이 착유우 전체를 계산합니다. 밀코의 에너지·단백질 구분이 부족이면 목표량을 1단계(위 %) 올리고 절대부족이면 2단계 올립니다. 과다·절대과다는 같은 만큼 내립니다. 대사 판정이 FCS·FLS인 소는 드레싱사료를 빼고 계산합니다.</div></div>
         <div class="card nsec"><h3>요약</h3><div class="tablewrap"><table class="mx" id="fdSum"></table></div></div>
         <div class="card nsec"><h3>밀코 구분별 평균 급여량</h3><div class="tablewrap"><table class="mx" id="fdClsT"></table></div></div>
@@ -460,7 +490,7 @@ function renderLib(){
       <td class="l nm">${esc(f.name||"")} <span class="typechip ${typeClass(f.type)}">${esc(f.type||"배합사료")}</span></td>
       ${NUT.map(n=>cell(f[n[0]]==null?null:(+f[n[0]]).toFixed(n[2]))).join("")}
       <td><input class="price-in" type="number" step="1" value="${f.price==null?"":f.price}" data-price="${id}"></td>
-      <td><div class="rowact"><button class="btn sm" data-edit="${id}" type="button">수정</button></div></td>
+      <td><div class="rowact"><button class="btn soft sm" data-edit="${id}" type="button">수정</button></div></td>
     </tr>`}).join("");
   body.querySelectorAll("[data-pick]").forEach(c=>c.onchange=()=>pickFeed(c.dataset.pick,c.checked));
   body.querySelectorAll("[data-price]").forEach(inp=>inp.onchange=()=>savePrice(inp.dataset.price,inp.value));
@@ -475,7 +505,7 @@ function openPicker(){if(!feedList().length){toast("원료 라이브러리에 �
   const ov=document.createElement("div");ov.className="ov";PK.q="";
   ov.innerHTML=`<div class="modal wide" role="dialog" aria-label="원료 고르기"><h3>원료 고르기</h3><div class="mbody"><div class="chips" id="pkT"></div><div class="chips" id="pkS"></div>
     <input id="pkQ" placeholder="이름으로 찾기 (전체 원료에서 검색)" aria-label="원료 검색" style="width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:8px;margin-bottom:10px"><div class="pklist" id="pkL"></div></div>
-    <div class="mfoot"><span id="pkN" style="flex:1;align-self:center;font-weight:600"></span><button class="btn" id="pkNew" type="button">목록에 없는 원료 등록</button><button class="btn primary" id="pkOk" type="button">고르기 완료</button>${view==="nut"?"":'<button class="btn primary" id="pkNut" type="button">완료하고 영양분석 보기</button>'}</div></div>`;
+    <div class="mfoot"><span id="pkN" style="flex:1;align-self:center;font-weight:600"></span><button class="btn soft" id="pkNew" type="button">목록에 없는 원료 등록</button><button class="btn primary" id="pkOk" type="button">고르기 완료</button>${view==="nut"?"":'<button class="btn calc" id="pkNut" type="button">완료하고 영양분석 보기</button>'}</div></div>`;
   $("#ovHost").appendChild(ov);const q=s=>ov.querySelector(s);
   const draw=()=>{const all=feedList(),cnt=t=>all.filter(f=>typeOf(f)===t).length;if(!cnt(PK.type))PK.type=TYPES.find(cnt)||"조사료";
     const inT=all.filter(f=>typeOf(f)===PK.type),subs=subsOf(inT);if(!subs.some(s=>s[0]===PK.sub))PK.sub="";
@@ -522,7 +552,7 @@ function openPhoto(){const ov=document.createElement("div");ov.className="ov";le
     <div><h4>3. 읽은 표 붙여넣기</h4><textarea id="phT" aria-label="읽은 표" placeholder="단위 | 두당&#10;○○ 사일리지 | 25 | 250 | 35 | 8&#10;…&#10;엑셀에서 복사한 표(원료명, kg, 단가)나 직접 쓴 글도 됩니다."></textarea>
       <div style="display:flex;gap:14px;flex-wrap:wrap;margin:8px 0;align-items:center"><label>급여량 <select id="phU"><option>두당</option><option>전체</option></select></label><label>두수 <input id="phH" type="number" min="1" style="width:80px"></label><label>유량 <input id="phM" type="number" step="0.1" style="width:80px"></label><label><input type="checkbox" id="phD"> 건물 기준 kg</label></div></div></div>
     <div class="tablewrap" style="margin-top:12px"><table class="mx" id="phMx"></table></div><p id="phS" style="margin:10px 0 0;font-weight:600"></p></div>
-    <div class="mfoot"><button class="btn" id="phX" type="button">취소</button><button class="btn primary" id="phOk" type="button" disabled>배합에 넣고 분석</button></div></div>`;
+    <div class="mfoot"><button class="btn" id="phX" type="button">취소</button><button class="btn save" id="phOk" type="button" disabled>배합에 넣고 분석</button></div></div>`;
   $("#ovHost").appendChild(ov);const q=s=>ov.querySelector(s);const close=()=>{if(q("#phI").src)URL.revokeObjectURL(q("#phI").src);ov.remove()};
   const perHead=r=>{const f=r.code?feedByCode(r.code):null;let k=r.kg;if(q("#phU").value==="전체"){const n=num(q("#phH").value);if(!n)return null;k/=n}if(q("#phD").checked){const d=r.dm||(f&&f.dm);if(!d)return null;k=k*100/d}return Math.round(k*100)/100};
   const sum=()=>{if(!R)return;const ok=R.rows.filter(r=>r.code),n=R.rows.length-ok.length,need=q("#phU").value==="전체"&&!num(q("#phH").value);
@@ -622,7 +652,7 @@ function openFeedForm(id,onSaved){
     ${isNew?"":`<button class="btn danger" id="ffDel" type="button">삭제</button>`}
     <div class="spacer" style="flex:1"></div>
     <button class="btn" id="ffCancel" type="button">취소</button>
-    <button class="btn primary" id="ffSave" type="button">저장</button>
+    <button class="btn save" id="ffSave" type="button">저장</button>
   </div></div>`;
   $("#ovHost").appendChild(ov);
   const close=()=>ov.remove();
@@ -947,7 +977,7 @@ function renderMix(){const all=[];build.filter(r=>r.code).forEach(r=>{const x=al
   const np=list.filter(x=>{const f=feedByCode(x.code);return(x.price==null||x.price==="")&&f.price==null&&f.dm>0&&!inert(f)});
   $("#mxNote").textContent=(np.length?`단가가 없어 같은 종류의 중간 단가로 계산한 원료: ${np.map(x=>nm(x.code)).join(", ")}. `:"")+(out.length?`성분값이 없어 뺀 원료: ${out.map(x=>nm(x.code)).join(", ")}.`:"");
   const cand=feedList().filter(f=>!picked(f.code)&&mixOk(f)&&f.dm>0&&f.price>0&&!inert(f)&&!/반제품/.test((f.sub||"")+f.name)&&!(typeOf(f)==="배합사료"&&f.price<400)).map(f=>({f,s:solveMix([...list,{code:f.code,kg:0,price:f.price}])})).filter(x=>x.s&&x.s.items.at(-1).kg>=.05&&r.obj-x.s.obj>50).sort((x,y)=>x.s.obj-y.s.obj).slice(0,5);
-  $("#mxAdd").innerHTML=cand.length?'<thead><tr><th class="l">원료</th><th class="l">소분류</th><th>급여량<br><small>kg</small></th><th>단가<br><small>원/kg</small></th><th>1두 사료비<br><small>원</small></th><th class="l">더한 뒤 남는 항목</th><th></th></tr></thead><tbody>'+cand.map(({f,s})=>{const z=diagRows(s.items.filter(x=>x.kg>0)).filter(x=>x.st==="low"||x.st==="high");return`<tr><td class="l">${esc(f.name)}</td><td class="l">${esc(subOf(f))}</td><td>${fx(s.items.at(-1).kg,s.items.at(-1).kg<1?2:1)}</td><td>${won(f.price)}</td><td>${won(s.items.reduce((t,x)=>t+x.kg*x.price,0))}</td><td class="l">${z.length?z.map(x=>x.lb+(x.st==="low"?" 부족":" 많음")).join(", "):"없음 (모두 적정)"}</td><td><button class="btn sm" type="button" data-add="${esc(f.code)}">담기</button></td></tr>`}).join("")+"</tbody>":'<tbody><tr><td class="empty">지금 원료 구성으로 충분합니다. 더해서 뚜렷이 나아지는 원료가 없습니다.</td></tr></tbody>'}
+  $("#mxAdd").innerHTML=cand.length?'<thead><tr><th class="l">원료</th><th class="l">소분류</th><th>급여량<br><small>kg</small></th><th>단가<br><small>원/kg</small></th><th>1두 사료비<br><small>원</small></th><th class="l">더한 뒤 남는 항목</th><th></th></tr></thead><tbody>'+cand.map(({f,s})=>{const z=diagRows(s.items.filter(x=>x.kg>0)).filter(x=>x.st==="low"||x.st==="high");return`<tr><td class="l">${esc(f.name)}</td><td class="l">${esc(subOf(f))}</td><td>${fx(s.items.at(-1).kg,s.items.at(-1).kg<1?2:1)}</td><td>${won(f.price)}</td><td>${won(s.items.reduce((t,x)=>t+x.kg*x.price,0))}</td><td class="l">${z.length?z.map(x=>x.lb+(x.st==="low"?" 부족":" 많음")).join(", "):"없음 (모두 적정)"}</td><td><button class="btn primary sm" type="button" data-add="${esc(f.code)}">담기</button></td></tr>`}).join("")+"</tbody>":'<tbody><tr><td class="empty">지금 원료 구성으로 충분합니다. 더해서 뚜렷이 나아지는 원료가 없습니다.</td></tr></tbody>'}
 $("#mxTbl").onchange=e=>{const d=e.target.dataset;if(!d.m)return;const v=num(e.target.value),o=MIX[d.c]={...(MIX[d.c]||{})};if(v==null||v<0)delete o[d.m];else o[d.m]=v;if(o.lo!=null&&o.hi!=null&&o.lo>o.hi)o[d.m==="lo"?"hi":"lo"]=v;setTimeout(renderMix,0)};
 $("#mxMode").onclick=e=>{const b=e.target.closest("button");if(!b)return;mixMode=b.dataset.v;[...$("#mxMode").children].forEach(x=>x.classList.toggle("on",x===b));renderMix()};
 $("#mxCalc").onclick=()=>{renderMix();toast("다시 계산했습니다")};
@@ -1077,7 +1107,7 @@ $("#lgSave").onclick=()=>{if(!curFarm){toast("목장을 먼저 선택하세요")
     milk:NS.c.milk,dmi:NS.s.dm,cost,ratio:cost&&mp?cost/(NS.c.milk*mp)*100:null,capE:milkFor("nel"),capP:milkFor("cp"),pct};
   $("#lgName").value="";putLog([o,...logs()],"분석 기록과 목장 배합을 저장했습니다",true)};
 function renderLog(){const L=logs();$("#lgN").textContent=L.length?L.length:"";cmpSel=cmpSel.filter(i=>L.some(x=>x.id===i));
-  $("#lgMx").innerHTML=L.length?`<thead><tr><th class="l">비교</th><th class="l">날짜</th><th class="l">이름</th><th>유량</th><th>건물섭취</th><th>사료비</th><th>유사비</th><th>건물 %</th><th>에너지 %</th><th>조단백 %</th><th>조사료NDF %</th><th></th></tr></thead><tbody>`+L.map(x=>{const p=x.pct||{};return`<tr><td class="l"><input type="checkbox" data-c="${esc(x.id)}" aria-label="비교 선택"${cmpSel.includes(x.id)?" checked":""}></td><td class="l">${dstr(x.at)}</td><td class="l">${esc(x.name||"")}</td><td>${fx(x.milk,1)}</td><td>${fx(x.dmi,1)}</td><td>${x.cost?won(x.cost):"–"}</td><td>${fx(x.ratio,1)}</td>${["dm","nel","cp","rndf"].map(k=>`<td class="${pcls(p[k])}">${fx(p[k],0)}</td>`).join("")}<td style="white-space:nowrap"><button class="btn sm" data-l="${esc(x.id)}" type="button">불러오기</button> <button class="btn sm danger" data-d="${esc(x.id)}" type="button">삭제</button></td></tr>`}).join("")+"</tbody>":'<tbody><tr><td class="empty">저장한 분석이 없습니다. 위의 ‘분석 저장’을 누르면 쌓입니다.</td></tr></tbody>';
+  $("#lgMx").innerHTML=L.length?`<thead><tr><th class="l">비교</th><th class="l">날짜</th><th class="l">이름</th><th>유량</th><th>건물섭취</th><th>사료비</th><th>유사비</th><th>건물 %</th><th>에너지 %</th><th>조단백 %</th><th>조사료NDF %</th><th></th></tr></thead><tbody>`+L.map(x=>{const p=x.pct||{};return`<tr><td class="l"><input type="checkbox" data-c="${esc(x.id)}" aria-label="비교 선택"${cmpSel.includes(x.id)?" checked":""}></td><td class="l">${dstr(x.at)}</td><td class="l">${esc(x.name||"")}</td><td>${fx(x.milk,1)}</td><td>${fx(x.dmi,1)}</td><td>${x.cost?won(x.cost):"–"}</td><td>${fx(x.ratio,1)}</td>${["dm","nel","cp","rndf"].map(k=>`<td class="${pcls(p[k])}">${fx(p[k],0)}</td>`).join("")}<td style="white-space:nowrap"><button class="btn soft sm" data-l="${esc(x.id)}" type="button">불러오기</button> <button class="btn sm danger" data-d="${esc(x.id)}" type="button">삭제</button></td></tr>`}).join("")+"</tbody>":'<tbody><tr><td class="empty">저장한 분석이 없습니다. 위의 ‘분석 저장’을 누르면 쌓입니다.</td></tr></tbody>';
   const two=cmpSel.map(i=>L.find(x=>x.id===i)).sort((a,b)=>a.at-b.at);$("#cmpCard").hidden=two.length!==2;if(two.length!==2)return;
   const [A,B]=two,row=(lb,a,b,d,u="")=>{const df=a==null||b==null?null:b-a;return`<tr><th>${esc(lb)}</th><td>${a==null?"–":d?fx(a,d):won(a)}${a==null?"":u}</td><td>${b==null?"–":d?fx(b,d):won(b)}${b==null?"":u}</td><td>${df==null?"–":Math.abs(df)<0.05?"0":(df>0?"+":"−")+(d?fx(Math.abs(df),d):won(Math.abs(df)))}</td></tr>`};
   const names=[...new Set([...A.items,...B.items].map(i=>i.name))],kg=(x,n)=>x.items.filter(i=>i.name===n).reduce((s,i)=>s+(+i.kg||0),0);
