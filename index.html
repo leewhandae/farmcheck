@@ -1128,7 +1128,7 @@ function breedSync(farm){const f=(farm||"").trim(),sx=sxLatest(f,"");if(!sx||!(s
   for(const k of new Set([...M.keys(),...S.keys()])){const c=M.get(k)||null,b=S.get(k)||null,flag=[];
     const cm=c&&c.dim!=null&&td?ymdAdd(td,-c.dim):"",cs=b&&b.dim!==""&&!isNaN(+b.dim)?ymdAdd(D,-b.dim):"";
     let calv=cs>cm?cs:cm,fresh=false;
-    if(cm&&cs&&Math.abs(ymdGap(cs,cm))>10){if(cs>cm&&(cs>td||ymdGap(cs,cm)>=250))fresh=true;else flag.push("분만일 다름")}
+    if(cm&&cs&&Math.abs(ymdGap(cs,cm))>10){if(cs>cm&&(cs>td||ymdGap(cs,cm)>=250))fresh=true;else{flag.push("분만일 다름");calv=cm}}
     const ok=a=>a&&(!calv||a>calv)?a:"",am=ok(c?.last_ai||""),as=ok(b&&b.ai_days!==""&&!isNaN(+b.ai_days)?ymdAdd(D,-b.ai_days):"");
     const pm=!!c&&c.status==="임신"&&!fresh,ps=!!b&&b.state==="임신",near=am&&as&&Math.abs(ymdGap(am,as))<=3;
     let ai=near?as:(as>am?as:am),from=near||!b||!c?"":(as>am?"s":am>as?"m":""),st;
@@ -1153,7 +1153,7 @@ function breedSyncHtml(Y){if(!Y)return"";const md=d=>d?d.slice(2).replace(/-/g,"
   const top=[...Y.rows.filter(r=>r.kind==="c"),...Y.rows.filter(r=>r.kind==="s")],rest=Y.rows.filter(r=>!["c","s"].includes(r.kind));
   return`<h2>번식기록 동기화 <small class="muted" style="font-size:13px;font-weight:600">smaXtec ${md(Y.date)}${T?` · MILCO ${md(T)}`:""}</small></h2><div class="card"><div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px"><span class="pill b">확인 필요 ${Y.n.c}두</span><span class="pill g">smaXtec 최신 ${Y.n.s}두</span><span class="pill n">일치 ${Y.n.e}두</span><span class="pill n">MILCO만 ${Y.n.m}두</span><span class="pill n">smaXtec만 ${Y.n.x}두</span></div>
   ${top.length?tb(top):`<div class="muted">서로 다른 기록이 없습니다.</div>`}${rest.length?`<details style="margin-top:8px"><summary style="cursor:pointer;padding:8px 2px">나머지 ${rest.length}두 보기</summary>${tb(rest)}</details>`:""}
-  <div class="muted" style="margin-top:8px;font-size:13px">소마다 더 최근 기록을 앱에 적용합니다. 수정일이 3일 안쪽으로 다르면 같은 수정으로 봅니다. smaXtec과 MILCO 원본은 바꾸지 않습니다.${Y.dup.length?` smaXtec에 같은 번호가 둘 이상이라 뺀 소: ${esc(Y.dup.join(", "))}.`:""}</div></div>`}
+  <div class="muted" style="margin-top:8px;font-size:13px">소마다 더 최근 기록을 앱에 적용합니다. 수정일이 3일 안쪽으로 다르면 같은 수정으로 봅니다. 분만일이 서로 다르면 MILCO 분만일을 씁니다. smaXtec과 MILCO 원본은 바꾸지 않습니다.${Y.dup.length?` smaXtec에 같은 번호가 둘 이상이라 뺀 소: ${esc(Y.dup.join(", "))}.`:""}</div></div>`}
 /* ================= 컨설팅 보고서: 최신 MILCO 검정 × smaXtec 번식 ================= */
 const normId=s=>String(s??"").replace(/^0+/,"").trim();
 function consultData(farm){const f=(farm||"").trim();if(!f)return null;
