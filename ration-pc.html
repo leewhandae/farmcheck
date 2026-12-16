@@ -1082,14 +1082,16 @@ function solveMix(list){const q=NS.R,F=list.map(r=>{const f=feedByCode(r.code),b
   if(!F.length)return null;const rows=[],rng=Object.fromEntries(rationTargets(NS.c.milk).map(t=>[t[0],[t[3],t[4]]]));
   const ge=(a,L,s,w)=>{const b=L-a.reduce((t,v,i)=>t+v*F[i].lo,0);rows.push({a:a.map(v=>-v/s),b:-b/s,w})},le=(a,U,s,w)=>ge(a.map(v=>-v),-U,s,w);
   const tot=(k,m)=>F.map(x=>x.d*x.v(k)*m),has=k=>F.every(x=>x.v(k)!=null),dm=F.map(x=>x.d),D=q.dm;
-  const den=(k,L,U,w)=>{if(!has(k))return;if(L!=null)ge(F.map(x=>x.d*(x.v(k)-L)),0,D*L,w);if(U!=null)le(F.map(x=>x.d*(x.v(k)-U)),0,D*U,w)};
+  /* 한쪽 기준이 비어 있으면(최소 0, 최대 100) 그 조건은 넣지 않습니다 */
+  const den=(k,L,U,w)=>{if(!has(k))return;if(L>0)ge(F.map(x=>x.d*(x.v(k)-L)),0,D*L,w);if(U!=null&&U<100)le(F.map(x=>x.d*(x.v(k)-U)),0,D*U,w)};
   F.forEach((x,i)=>rows.push({a:F.map((_,j)=>i===j?1:0),b:x.hi-x.lo}));
   ge(dm,D*.97,D,3e5);le(dm,D*1.03,D,3e5);ge(tot("nel",1),q.nel,q.nel,3e5);le(tot("nel",1),q.nel*1.06,q.nel,6e4);ge(tot("cp",.01),q.cp,q.cp,3e5);le(tot("cp",.01),q.cp*1.1,q.cp,6e4);
+  den("nel",rng.nel[0],rng.nel[1],2e5);den("cp",rng.cp[0],rng.cp[1],2e5);den("adf",rng.adf[0],rng.adf[1],3e4);if(RG.rup)den("rup",RG.rup[0],RG.rup[1],4e4);
   den("rndf",rng.fndf[0],null,3e5);den("ndf",rng.ndf[0],rng.ndf[1],8e4);den("nfc",rng.nfc[0],rng.nfc[1],5e4);den("fat",null,7,1e5);den("ca",rng.ca[0],rng.ca[1],2e4);den("p",rng.p[0],rng.p[1],1.5e4);
   ge(F.map(x=>(x.f.type==="조사료"?x.d:0)-.4*x.d),0,D*.4,1e5);
   if(has("ca")&&has("p")){le(F.map(x=>x.d*(x.v("ca")-2.5*x.v("p"))),0,D,3e5);ge(F.map(x=>x.d*(x.v("ca")-1.35*x.v("p"))),0,D,3e5)}
   ge(F.map(x=>(1-x.d)-.45),0,D,8e3);le(F.map(x=>(1-x.d)-.55),0,D,8e3);
-  const r=lpMin(rows,F.map(x=>x.p));if(!r)return null;const st=x=>x.f.type==="첨가제"&&x.f.dm>0?.05:.1;
+  const r=lpMin(rows,F.map(x=>x.p));if(!r||!isFinite(r.obj)||r.x.some(v=>!isFinite(v)))return null;const st=x=>x.f.type==="첨가제"&&x.f.dm>0?.05:.1;
   return{obj:r.obj+F.reduce((a,x)=>a+x.p*x.lo,0),items:F.map((x,i)=>({code:x.f.code,fix:x.fix,lo:x.lo,hi:x.hi,price:x.p,kg:x.fix?x.lo:Math.round((x.lo+r.x[i])/st(x))*st(x)}))}}
 function renderMix(){const all=[];build.filter(r=>r.code).forEach(r=>{const x=all.find(y=>y.code===r.code);if(x)x.kg=(+x.kg||0)+(+r.kg||0);else all.push({...r})});const seen={},list=all.filter(r=>{const f=feedByCode(r.code);if(!mixOk(f)||seen[f.code])return false;return seen[f.code]=1}),out=all.filter(r=>!mixOk(feedByCode(r.code)));
   mixRes=null;const M=$("#mxMsg"),clear=t=>{M.textContent=t;["mxTbl","mxCmp","mxAdd"].forEach(i=>$("#"+i).innerHTML="");$("#mxNote").textContent="";$("#mxApply").disabled=true};
