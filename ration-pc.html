@@ -73,6 +73,14 @@ tbody tr:hover{background:#eef5ff}
 .notice{background:#fff7ed;border:1px solid #f3dcb5;color:#8a5a12;border-radius:10px;padding:11px 13px;font-size:13px;text-align:left;margin:10px 0}
 .ov{position:fixed;inset:0;background:rgba(15,25,40,.45);display:flex;align-items:center;justify-content:center;z-index:50;padding:18px}
 .modal{background:#fff;border-radius:14px;max-width:620px;width:100%;max-height:90vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.3)}
+.modal.wide{max-width:860px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.chips button{border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:8px;padding:7px 12px;font-weight:600}
+.chips button.on{background:var(--head);border-color:var(--head);color:var(--headink)}.chips small{opacity:.7;font-weight:500}
+.pklist{height:min(46vh,420px);overflow:auto;border:1px solid var(--line);border-radius:10px}
+.pklist label{display:grid;grid-template-columns:24px 1fr repeat(4,74px);gap:8px;align-items:center;padding:9px 12px;border-bottom:1px solid var(--line);cursor:pointer;font-variant-numeric:tabular-nums}
+.pklist label.hd{position:sticky;top:0;background:var(--soft);font-weight:700;font-size:12.5px;cursor:default;z-index:1}
+.pklist label>span:nth-child(n+3){text-align:right}.pklist label.on{background:#eaf2fd}.pklist input{width:18px;height:18px}
 .modal h3{margin:0;padding:16px 20px;border-bottom:1px solid var(--line);font-size:16px}
 .mbody{padding:18px 20px}
 .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
@@ -159,6 +167,7 @@ tbody tr:hover{background:#eef5ff}
             <option value="참조사료">참조사료</option>
           </select>
         </div>
+        <div class="fld"><label for="fSub">소분류</label><select id="fSub"><option value="">전체</option></select></div>
         <div class="fld"><label>검색</label>
           <input class="search" id="fSearch" placeholder="사료명 · 사료코드">
         </div>
@@ -181,7 +190,7 @@ tbody tr:hover{background:#eef5ff}
           <tbody id="libBody"></tbody>
         </table>
       </div>
-      <div class="hint">원료를 선택하면 지금 고른 목장의 배합에 담깁니다. 가격은 칸에서 바로 수정됩니다(원/kg). 성분 전체 수정은 행의 ‘수정’을 누르세요. 원료는 공유 클라우드에 저장됩니다.</div>
+      <div class="hint">원료를 선택하면 배합에 담깁니다. 목장은 나중에 골라도 됩니다. 가격은 칸에서 바로 수정됩니다(원/kg). 성분 전체 수정은 행의 ‘수정’을 누르세요. 원료는 공유 클라우드에 저장됩니다.</div>
     </section>
 
     <!-- ===== 배합 설계 ===== -->
@@ -193,7 +202,7 @@ tbody tr:hover{background:#eef5ff}
             <span>원료</span><span style="text-align:right">kg(원물)</span><span style="text-align:right">원/kg</span><span></span>
           </div>
           <div id="bRows"></div>
-          <button class="btn sm" id="bAddRow" type="button" style="margin-top:4px">+ 원료 줄 추가</button>
+          <button class="btn primary sm" id="bAddRow" type="button" style="margin-top:4px">+ 원료 고르기</button>
           <button class="btn sm" id="bNewFeed" type="button" style="margin-top:4px">목록에 없는 원료 등록</button>
           <div style="display:flex;gap:16px;margin-top:14px;flex-wrap:wrap;align-items:flex-end">
             <div class="fld"><label>산유량(kg/두)</label><input id="bMilk" type="number" step="0.1" style="width:110px;padding:7px 9px;border:1px solid var(--line);border-radius:8px"></div>
@@ -270,7 +279,7 @@ tbody tr:hover{background:#eef5ff}
       <div class="card nsec">
         <h3>원료별 급여량 조정</h3>
         <div class="tablewrap"><table class="mx" id="pcMx"><thead></thead><tbody></tbody></table></div>
-        <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><select id="pcAdd" aria-label="원료 추가" style="padding:7px 9px;border:1px solid var(--line);border-radius:8px;min-width:200px"></select><div class="spacer"></div><button class="btn primary" id="pcSave" type="button">배합 저장 · 폰 반영</button></div>
+        <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn" id="pcPick" type="button">+ 원료 고르기</button><select hidden id="pcAdd" aria-label="원료 추가" style="padding:7px 9px;border:1px solid var(--line);border-radius:8px;min-width:200px"></select><div class="spacer"></div><button class="btn primary" id="pcSave" type="button">배합 저장 · 폰 반영</button></div>
         <div class="hint">급여량을 바꾸면 아래 균형이 바로 다시 계산됩니다. 배합 설계 탭과 같은 배합입니다. ‘–’는 원료에 성분값이 없는 항목입니다.</div>
       </div>
       <div class="card nsec">
@@ -349,15 +358,26 @@ function startApp(){
 function renderFarms(){const sel=$("#farmSel");const names=Object.values(farms).map(f=>f.name).sort((a,b)=>a.localeCompare(b,"ko"));
   const keep=curFarm;sel.innerHTML=`<option value="">— 목장 선택 —</option>`+names.map(n=>`<option value="${esc(n)}"${n===keep?" selected":""}>${esc(n)}</option>`).join("");
   if(keep&&names.includes(keep))sel.value=keep}
-$("#farmSel").onchange=e=>{if(dirty&&!confirm("저장하지 않은 배합이 있습니다. 버리고 목장을 바꿀까요?")){e.target.value=curFarm||"";return}dirty=false;curFarm=e.target.value||null;const t=$("#farmTag");if(curFarm){t.hidden=false;t.textContent=curFarm}else t.hidden=true;loadBuildFromDoc()};
+$("#farmSel").onchange=async e=>{const sel=e.target,to=sel.value||null,from=curFarm,n=build.filter(r=>r.code).length;let keep=false;
+  if(dirty&&n&&to!==from){const a=await askFarmChange(to||"목장 미선택",n);if(!a){sel.value=from||"";return}keep=a==="keep"}
+  curFarm=to;sel.value=to||"";const t=$("#farmTag");t.hidden=!curFarm;t.textContent=curFarm||"";
+  if(!keep){dirty=false;loadBuildFromDoc();return}
+  if(from){$("#bMilk").value="";loadCow()}else if(rationDocs["nut_"+sanId(to)])loadCow();
+  loadedFarm=to;$("#bFarm").textContent=to?"· "+to:"· 목장 미선택";renderBuild();toast("고른 원료를 "+(to||"목장 미선택")+"(으)로 가져왔습니다")};
 
 function feedList(){return Object.values(feeds)}
+/* 소분류: 원료에 저장된 값을 쓰고, 없으면 '미분류' */
+const TYPES=["조사료","배합사료","첨가제","참조사료"],typeOf=f=>f.type||"배합사료",subOf=f=>f.sub||"미분류";
+function subsOf(list){const m={};list.forEach(f=>m[subOf(f)]=(m[subOf(f)]||0)+1);return Object.entries(m).sort((a,b)=>(a[0]==="미분류")-(b[0]==="미분류")||a[0].localeCompare(b[0],"ko"))}
 function typeClass(t){return t==="조사료"?"forage":t==="첨가제"?"add":t==="참조사료"?"ref":""}
 function renderLib(){
   const body=$("#libBody");if(!body)return;
   const ft=$("#fType").value, q=($("#fSearch").value||"").trim().toLowerCase();
   let list=feedList();
   if(ft)list=list.filter(f=>(f.type||"배합사료")===ft);
+  const fs=$("#fSub"),subs=subsOf(list),sv=subs.some(s=>s[0]===fs.value)?fs.value:"";
+  fs.innerHTML='<option value="">전체</option>'+subs.map(([s,n])=>`<option value="${esc(s)}"${s===sv?" selected":""}>${esc(s)} (${n})</option>`).join("");
+  if(sv)list=list.filter(f=>subOf(f)===sv);
   if(q)list=list.filter(f=>(f.name||"").toLowerCase().includes(q)||(f.code||"").toLowerCase().includes(q));
   list.sort((a,b)=>(a.type||"").localeCompare(b.type||"","ko")||(a.name||"").localeCompare(b.name||"","ko"));
   $("#libCount").textContent=`${list.length}종${feedList().length?` / 전체 ${feedList().length}종`:""}`;
@@ -380,22 +400,50 @@ function renderLib(){
 }
 /* 원료 고르기: 라이브러리에서 선택한 원료를 현재 목장 배합에 담고 뺍니다 */
 const picked=code=>build.some(r=>r.code===code);
-function feedOptions(list,sel){const by={};list.forEach(f=>(by[f.type||"배합사료"]=by[f.type||"배합사료"]||[]).push(f));
-  return ["조사료","배합사료","첨가제","참조사료"].filter(t=>by[t]).map(t=>`<optgroup label="${t}">${by[t].sort((a,b)=>(a.name||"").localeCompare(b.name||"","ko")).map(f=>`<option value="${esc(f.code)}"${f.code===sel?" selected":""}>${esc(f.name)}</option>`).join("")}</optgroup>`).join("")}
-function updatePick(){const n=build.filter(r=>r.code).length;$("#pickBar").hidden=!curFarm||!n;
-  $("#pickTxt").textContent=`${curFarm||""} 배합에 담은 원료 ${n}종`;
+function feedOptions(list,sel){return TYPES.map(t=>{const a=list.filter(f=>typeOf(f)===t);return subsOf(a).map(([s])=>`<optgroup label="${esc(t+" · "+s)}">${a.filter(f=>subOf(f)===s).sort((x,y)=>(x.name||"").localeCompare(y.name||"","ko")).map(f=>`<option value="${esc(f.code)}"${f.code===sel?" selected":""}>${esc(f.name)}</option>`).join("")}</optgroup>`).join("")}).join("")}
+/* 원료 선택창: 종류 → 소분류 → 원료. 여러 개를 한 번에 담습니다 */
+const PK={type:"조사료",sub:"",q:""};
+function openPicker(){if(!feedList().length){toast("원료 라이브러리에 원료가 없습니다");return}
+  const ov=document.createElement("div");ov.className="ov";PK.q="";
+  ov.innerHTML=`<div class="modal wide" role="dialog" aria-label="원료 고르기"><h3>원료 고르기</h3><div class="mbody"><div class="chips" id="pkT"></div><div class="chips" id="pkS"></div>
+    <input id="pkQ" placeholder="이름으로 찾기 (전체 원료에서 검색)" aria-label="원료 검색" style="width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:8px;margin-bottom:10px"><div class="pklist" id="pkL"></div></div>
+    <div class="mfoot"><span id="pkN" style="flex:1;align-self:center;font-weight:600"></span><button class="btn" id="pkNew" type="button">목록에 없는 원료 등록</button><button class="btn primary" id="pkOk" type="button">고르기 완료</button></div></div>`;
+  $("#ovHost").appendChild(ov);const q=s=>ov.querySelector(s);
+  const draw=()=>{const all=feedList(),cnt=t=>all.filter(f=>typeOf(f)===t).length;if(!cnt(PK.type))PK.type=TYPES.find(cnt)||"조사료";
+    const inT=all.filter(f=>typeOf(f)===PK.type),subs=subsOf(inT);if(!subs.some(s=>s[0]===PK.sub))PK.sub="";
+    q("#pkT").innerHTML=TYPES.filter(cnt).map(t=>`<button type="button" data-v="${t}" class="${!PK.q&&t===PK.type?"on":""}">${t} <small>${cnt(t)}</small></button>`).join("");
+    q("#pkS").innerHTML=PK.q?"":[["",inT.length],...subs].map(([s,n])=>`<button type="button" data-v="${esc(s)}" class="${s===PK.sub?"on":""}">${s?esc(s):"전체"} <small>${n}</small></button>`).join("");
+    const l=(PK.q?all.filter(f=>(f.name||"").toLowerCase().includes(PK.q)||(f.code||"").toLowerCase().includes(PK.q)):inT.filter(f=>!PK.sub||subOf(f)===PK.sub)).sort((a,b)=>(a.name||"").localeCompare(b.name||"","ko"));
+    const top=q("#pkL").scrollTop;
+    q("#pkL").innerHTML='<label class="hd"><span></span><span>원료</span><span>건물 %</span><span>CP %</span><span>NEL</span><span>원/kg</span></label>'+(l.map(f=>`<label class="${picked(f.code)?"on":""}"><input type="checkbox" data-c="${esc(f.code)}"${picked(f.code)?" checked":""}><span>${esc(f.name)}</span><span>${fx(f.dm,1)}</span><span>${fx(f.cp,1)}</span><span>${fx(f.nel,2)}</span><span>${f.price==null?"–":won(f.price)}</span></label>`).join("")||'<div class="empty" style="padding:24px;text-align:center">찾는 원료가 없습니다.</div>');
+    q("#pkL").scrollTop=top;q("#pkN").textContent=`담은 원료 ${build.filter(r=>r.code).length}종`};
+  q("#pkT").onclick=e=>{const b=e.target.closest("button");if(!b)return;PK.type=b.dataset.v;PK.sub="";PK.q=q("#pkQ").value="";q("#pkL").scrollTop=0;draw()};
+  q("#pkS").onclick=e=>{const b=e.target.closest("button");if(!b)return;PK.sub=b.dataset.v;q("#pkL").scrollTop=0;draw()};
+  q("#pkQ").oninput=e=>{PK.q=e.target.value.trim().toLowerCase();draw()};
+  q("#pkL").onchange=e=>{const c=e.target.dataset.c;if(c==null)return;pickFeed(c,e.target.checked,true);draw()};
+  const close=()=>{ov.remove();const z=[...document.querySelectorAll('#bRows [data-k="kg"]')].find(i=>!i.value);if(z&&view==="build")z.focus()};
+  q("#pkOk").onclick=close;ov.onclick=e=>{if(e.target===ov)close()};ov.onkeydown=e=>{if(e.key==="Escape")close()};
+  q("#pkNew").onclick=()=>{ov.remove();$("#bNewFeed").click()};draw();q("#pkQ").focus()}
+/* 담아 둔 원료가 있는데 목장을 바꿀 때 어떻게 할지 묻습니다 */
+function askFarmChange(to,n){return new Promise(done=>{const d=rationDocs[sanId(to)],has=d&&Array.isArray(d.items)?d.items.length:0;
+  const ov=document.createElement("div");ov.className="ov";
+  ov.innerHTML=`<div class="modal" role="dialog" aria-label="목장 변경" style="max-width:480px"><h3>목장을 바꿀까요?</h3><div class="mbody">지금 고른 원료 <b>${n}종</b>이 아직 저장되지 않았습니다.<br>${has?`‘${esc(to)}’에는 저장된 배합(${has}종)이 있습니다. 고른 원료를 가져가서 저장하면 그 배합을 대신합니다.`:`‘${esc(to)}’에는 저장된 배합이 없습니다.`}</div>
+    <div class="mfoot" style="flex-wrap:wrap"><button class="btn" data-a="" type="button">취소</button><button class="btn" data-a="load" type="button">${has?"버리고 저장된 배합 열기":"버리고 새로 시작"}</button><button class="btn primary" data-a="keep" type="button">고른 원료 그대로 가져가기</button></div></div>`;
+  $("#ovHost").appendChild(ov);const end=a=>{ov.remove();done(a)};
+  ov.onclick=e=>{const b=e.target.closest("button");if(b)end(b.dataset.a);else if(e.target===ov)end("")};ov.onkeydown=e=>{if(e.key==="Escape")end("")};ov.querySelector(".primary").focus()})}
+function updatePick(){const n=build.filter(r=>r.code).length;$("#pickBar").hidden=!n;
+  $("#pickTxt").textContent=`${curFarm?curFarm+" 배합에":"목장 미선택 ·"} 담은 원료 ${n}종`;
   document.querySelectorAll("#libBody [data-pick]").forEach(c=>{const on=picked(c.dataset.pick);c.checked=on;c.closest("tr").classList.toggle("picked",on)})}
-function pickFeed(code,on){const f=feedByCode(code);if(!f)return;
-  if(!curFarm){toast("위에서 목장을 먼저 선택하세요");updatePick();return}
-  if(on&&!picked(f.code)){build.push({code:f.code,kg:null,price:f.price});dirty=true;toast(f.name+" 담았습니다")}
+function pickFeed(code,on,quiet){const f=feedByCode(code);if(!f)return;
+  if(on&&!picked(f.code)){build.push({code:f.code,kg:null,price:f.price});dirty=true;if(!quiet)toast(f.name+" 담았습니다")}
   else if(!on){const rows=build.filter(r=>r.code===f.code);
     if(rows.some(r=>+r.kg>0)&&!confirm(f.name+" 급여량이 들어 있습니다. 배합에서 뺄까요?")){updatePick();return}
-    build=build.filter(r=>r.code!==f.code);dirty=true;toast(f.name+" 뺐습니다")}
+    build=build.filter(r=>r.code!==f.code);dirty=true;if(!quiet)toast(f.name+" 뺐습니다")}
   else toast("이미 담긴 원료입니다");
   renderBuild()}
 $("#fPick").onchange=e=>{const c=e.target.value;e.target.value="";if(c)pickFeed(c,true)};
 $("#pickGo").onclick=()=>document.querySelector('.tab[data-v="build"]').click();
-$("#fType").onchange=renderLib;$("#fSearch").oninput=renderLib;
+$("#fType").onchange=renderLib;$("#fSub").onchange=renderLib;$("#fSearch").oninput=renderLib;
 
 async function savePrice(id,v){const f=feeds[id];if(!f||myRole==="viewer")return;const price=num(v);
   try{await col("feedlib").doc(id).set({...f,price,at:Date.now(),by:me.email},{merge:true});toast("가격을 저장했습니다")}
@@ -410,6 +458,7 @@ function openFeedForm(id,onSaved){
       <div class="fld"><label>사료코드</label><input id="ff_code" value="${esc(f.code||"")}" ${isNew?'placeholder="비우면 자동"':"readonly"}></div>
       <div class="fld" style="grid-column:span 2"><label>사료명</label><input id="ff_name" value="${esc(f.name||"")}"></div>
     </div>
+    <div class="fld" style="margin-top:12px"><label for="ff_sub">소분류</label><input id="ff_sub" list="ff_subs" maxlength="20" placeholder="목록에서 고르거나 새로 입력" value="${esc(f.sub||"")}"><datalist id="ff_subs">${subsOf(feedList().filter(x=>x.sub)).map(([s])=>`<option value="${esc(s)}">`).join("")}</datalist></div>
     <div class="grid3" style="margin-top:12px">
       <div class="fld"><label>사료 종류</label><select id="ff_type">
         ${["배합사료","조사료","첨가제","참조사료"].map(t=>`<option${(f.type||"배합사료")===t?" selected":""}>${t}</option>`).join("")}
@@ -442,7 +491,7 @@ function openFeedForm(id,onSaved){
     if(isNew&&!code){let n=1;while(feeds["U"+String(n).padStart(3,"0")])n++;code="U"+String(n).padStart(3,"0")}
     const dup=isNew&&(feeds[sanId(code)]||feedList().find(x=>x.name===name));
     if(dup){toast(`이미 있는 원료입니다: ${dup.name} (${dup.code})`);return}
-    const o={code,name,type:ov.querySelector("#ff_type").value};
+    const o={code,name,type:ov.querySelector("#ff_type").value,sub:ov.querySelector("#ff_sub").value.trim()||null};
     NUT.forEach(n=>o[n[0]]=num(ov.querySelector("#ff_"+n[0]).value));
     o.price=num(ov.querySelector("#ff_price").value);o.at=Date.now();o.by=me.email;
     const did=sanId(code);
@@ -458,7 +507,7 @@ $("#seedFile").onchange=async e=>{const file=e.target.files[0];e.target.value=""
   rows=Array.isArray(rows)?rows.filter(r=>r&&r.code&&r.name):[];
   if(!rows.length){toast("원료 자료를 찾지 못했습니다");return}
   if(!confirm(`원료 ${rows.length}종을 넣을까요? 같은 사료코드는 덮어씁니다.`))return;
-  let n=0;for(const r of rows){const o={code:String(r.code),name:String(r.name),type:String(r.type||"배합사료")};NUT.forEach(k=>o[k[0]]=num(r[k[0]]));o.price=num(r.price);o.at=Date.now();o.by=me.email;
+  let n=0;for(const r of rows){const o={code:String(r.code),name:String(r.name),type:String(r.type||"배합사료"),sub:r.sub?String(r.sub):null};NUT.forEach(k=>o[k[0]]=num(r[k[0]]));o.price=num(r.price);o.at=Date.now();o.by=me.email;
     try{await col("feedlib").doc(sanId(o.code)).set(o);n++}catch(err){toast(`${n}종 저장 후 실패 (${err.code||"오류"})`);return}}
   toast(`원료 ${n}종을 넣었습니다`)};
 
@@ -487,7 +536,7 @@ function renderBuildRows(){
     <input type="number" step="0.1" data-bi="${i}" data-k="kg" value="${r.kg==null?"":r.kg}" style="text-align:right">
     <input type="number" step="1" data-bi="${i}" data-k="price" value="${r.price==null?"":r.price}" style="text-align:right">
     <button class="x" data-del="${i}" type="button">✕</button>
-  </div>`).join("")||`<div class="hint">‘+ 원료 줄 추가’로 시작하세요.</div>`;
+  </div>`).join("")||`<div class="hint">‘+ 원료 고르기’로 시작하세요.</div>`;
   host.querySelectorAll("[data-bi]").forEach(el=>el.onchange=()=>{
     const i=+el.dataset.bi,k=el.dataset.k;dirty=true;
     if(k==="code"){build[i].code=el.value;const f=feedByCode(el.value);if(f&&(build[i].price==null||build[i].price===""))build[i].price=f.price}
@@ -520,13 +569,13 @@ function recalcBuild(){
     return `<div class="chk"><span><span class="dot ${cls}"></span>${t[1]}</span><span class="v">${v==null||isNaN(v)?"–":(+v).toFixed(t[2])} <span class="muted" style="font-weight:500">(${lo}~${hi})</span> ${tag}</span></div>`}).join("");
   $("#rChkCap").textContent=items.length?"":"(원료를 넣으면 표시)";
 }
-$("#bAddRow").onclick=()=>{dirty=true;build.push({code:"",kg:null,price:null});renderBuild()};
+$("#bAddRow").onclick=openPicker;
 $("#bMilk").oninput=recalcBuild;$("#bMilkP").oninput=recalcBuild;
 
 function loadBuildFromDoc(){
   if(dirty&&(loadedFarm===curFarm||!loadedFarm)){renderBuild();return}
   if(loadedFarm!==curFarm){$("#bMilk").value="";loadedFarm=curFarm;loadCow()}
-  if(!curFarm){build=[];$("#bFarm").textContent="— 목장을 먼저 선택하세요 —";renderBuild();return}
+  if(!curFarm){build=[];$("#bFarm").textContent="· 목장 미선택 (저장할 때 고르면 됩니다)";renderBuild();return}
   $("#bFarm").textContent="· "+curFarm;
   const d=rationDocs[sanId(curFarm)];
   build=(d&&Array.isArray(d.items)?d.items:[]).map(r=>({code:(feedByCode(r.name)||{}).code||r.name,kg:r.kg,price:r.price,co:r.co||""}));
@@ -534,7 +583,7 @@ function loadBuildFromDoc(){
   renderBuild();
 }
 $("#bSave").onclick=async()=>{
-  if(!curFarm){toast("목장을 먼저 선택하세요");return}
+  if(!curFarm){toast("저장할 목장을 위에서 선택하세요");$("#farmSel").focus();return}
   if(myRole==="viewer"){toast("보기 권한은 저장할 수 없습니다");return}
   const items=build.filter(r=>r.code).map(r=>({name:(feedByCode(r.code)||{}).name||r.code,kg:+r.kg||0,price:+r.price||0,co:r.co||""}));
   if(!items.length){toast("원료를 1개 이상 넣으세요");return}
@@ -639,6 +688,7 @@ function renderPrec(){const t=$("#pcMx"),sig=build.map(r=>r.code).join("|")+"#"+
 $("#pcMx").oninput=e=>{const f=e.target.dataset.f;if(!f)return;build[+e.target.closest("tr").dataset.r][f]=num(e.target.value);dirty=true;recalcBuild();renderNut()};
 $("#pcMx").onclick=e=>{const x=e.target.dataset.x;if(x==null)return;dirty=true;build.splice(+x,1);renderBuild()};
 $("#pcAdd").onchange=e=>{const c=e.target.value;e.target.value="";if(c)pickFeed(c,true)};
+$("#pcPick").onclick=openPicker;
 $("#pcSave").onclick=()=>$("#bSave").click();
 document.querySelectorAll(".stab").forEach(b=>b.onclick=()=>{document.querySelectorAll(".stab").forEach(x=>x.classList.toggle("on",x===b));["res","prec","log"].forEach(k=>$("#s-"+k).hidden=k!==b.dataset.s)});
 
