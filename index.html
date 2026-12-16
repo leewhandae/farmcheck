@@ -646,6 +646,18 @@ input.in-b{background:var(--bad-soft)!important;color:var(--bad)!important;font-
 ::placeholder{color:var(--muted);opacity:.85}
 ::selection{background:color-mix(in srgb,var(--accent) 28%,transparent)}
 @media (prefers-reduced-motion:reduce){*{transition-duration:.01s!important}.tabs button::before{transition:none}}
+/* 배합·유사비 버튼 색(PC 배합설계와 같음): 초록 저장 · 파랑 원료 추가 · 연파랑 불러오기 · 빨강 지우기 */
+:root{--rb-soft:#e6f0fc;--rb-soft-l:#a9c9ee;--rb-soft-t:#0f4f9e;--rb-red:#fdeeee;--rb-red-l:#e9b3b3;--rb-red-t:#a82b2b}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--rb-soft:#17304d;--rb-soft-l:#33587f;--rb-soft-t:#b5d5fa;--rb-red:#4a201c;--rb-red-l:#7a3a33;--rb-red-t:#ffb0a6}}
+:root[data-theme="dark"]{--rb-soft:#17304d;--rb-soft-l:#33587f;--rb-soft-t:#b5d5fa;--rb-red:#4a201c;--rb-red-l:#7a3a33;--rb-red-t:#ffb0a6}
+#v-ration .r-save{background:#187a41;border-color:#187a41;color:#fff}#v-ration .r-add{background:#1766c7;border-color:#1766c7;color:#fff}
+#v-ration .r-soft{background:var(--rb-soft);border-color:var(--rb-soft-l);color:var(--rb-soft-t)}
+#v-ration .r-red,#v-ration .r-del,#v-ration .f-del{background:var(--rb-red);border:1px solid var(--rb-red-l);color:var(--rb-red-t);font-weight:700}
+#v-ration .rbtns{display:grid;grid-template-columns:1fr 1fr;margin-top:12px}#v-ration .rbtns .btn{min-height:50px;font-size:16.5px;font-weight:700}
+#v-ration .rrow{padding:12px}#v-ration .rrow-1{grid-template-columns:minmax(0,1fr) 46px}#v-ration .r-del{min-height:46px;font-size:16px}
+#v-ration .rrow select,#v-ration .rrow input{min-height:46px;font-size:16px}#v-ration .r-name,#v-ration .r-kg,#v-ration .r-price{font-weight:700}#v-ration .r-kg,#v-ration .r-price{text-align:right}
+#v-ration .rrow-2 label{display:flex;flex-direction:column;gap:4px;min-width:0}#v-ration .rrow-2 span{font-size:13px;font-weight:600;color:var(--muted)}
+#v-ration .rtot{display:grid;grid-template-columns:1fr 1fr;font-size:14.5px;gap:10px 16px}#v-ration .rtot b{font-size:18px}
 </style>
 
 <header class="top"><div class="top-in">
@@ -1090,7 +1102,7 @@ function reportText(data,id){
   return L.join("\n");
 }
 /* ---------- 새 버전 알림: 고칠 때마다 APP_VER를 올리면, 열려 있는 앱에 '새로고침' 안내가 뜹니다 ---------- */
-const APP_VER="2026-12-16.26";
+const APP_VER="2026-12-16.27";
 async function checkVersion(){try{const t=await fetch(location.pathname+"?vc="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=t.match(/const APP_VER="([^"]+)"/);if(m&&m[1]!==APP_VER)$("#verBanner").hidden=false}catch(e){}}
 /* 휴대폰에서 앱을 오래 뒤에 두면 서버 연결이 끊긴 채 화면이 예전 자료에 머무를 수 있어, 돌아올 때 다시 연결합니다 */
 let hidAt=0;
@@ -1427,7 +1439,7 @@ function renderRationHist(hist){const box=$("#rHist");if(!box)return;
   if(!hist||!hist.length){box.innerHTML=`<div class="muted" style="font-size:13px">저장할 때마다 그 시점의 배합·유사비·사료비가 여기 기록됩니다.</div>`;return}
   box.innerHTML=hist.map((h,i)=>`<div class="hrow"><div class="hmeta"><b>${h.at?new Date(h.at).toLocaleDateString("ko"):"-"}</b> <span class="muted">${h.at?new Date(h.at).toLocaleTimeString("ko",{hour:"2-digit",minute:"2-digit"}):""}</span></div>`
     +`<div class="hval"><span>유사비 <b class="num">${h.ratio!=null?fmt(h.ratio*100,1)+"%":"-"}</b></span><span>사료비 <b class="num">${h.cost?Math.round(h.cost).toLocaleString()+"원":"-"}</b></span></div>`
-    +`${!readOnly?`<button class="btn sm hload" data-h="${i}" type="button">이 배합 불러오기</button>`:""}</div>`).join("");
+    +`${!readOnly?`<button class="btn sm r-soft hload" data-h="${i}" type="button">이 배합 불러오기</button>`:""}</div>`).join("");
   box.onclick=e=>{const b=e.target.closest(".hload");if(!b)return;const h=hist[+b.dataset.h];if(h&&Array.isArray(h.items)){curRation=h.items.map(r=>({...r}));rationDirty=true;renderRationRows();recalcRation();toast("이력 배합을 불러왔습니다 (저장 전까지 임시)")}}}
 function renderRation(){const V=$("#v-ration");if(!V)return;const f=(cur.farm||"").trim();
   if(!f){V.innerHTML=`<div class="sec-h">배합 · 유사비</div><div class="card"><div class="muted">맨 위에서 목장을 먼저 고르면 배합비·유사비가 나옵니다.</div></div>`;return}
@@ -1441,7 +1453,7 @@ function renderRation(){const V=$("#v-ration");if(!V)return;const f=(cur.farm||"
     +`<h2>타목장 비교 <small class="muted" style="font-size:13px;font-weight:600">우리 앱 목장 기준</small></h2><div class="card" id="rBench"></div>`
     +`<h2>배합비 <small class="muted" style="font-size:13px;font-weight:600">두당 1일 급여량·단가·업체</small></h2>`
     +`<div class="card"><div id="rRows"></div>`
-    +`<div class="rbtns"><button class="btn" type="button" id="rAdd">+ 원료 추가</button>${!readOnly?`<button class="btn primary" type="button" id="rSave">배합 저장</button>`:`<span class="muted" style="font-size:12.5px;align-self:center">보기 전용</span>`}</div><div id="rTot"></div></div>`
+    +`<div class="rbtns"><button class="btn r-add" type="button" id="rAdd">+ 원료 추가</button>${!readOnly?`<button class="btn r-save" type="button" id="rSave">배합 저장</button>`:`<span class="muted" style="font-size:12.5px;align-self:center">보기 전용</span>`}</div><div id="rTot"></div></div>`
     +`<h2>전 배합 대비 변화 <small class="muted" style="font-size:13px;font-weight:600">직전 저장분 기준</small></h2><div class="card" id="rDiff"></div>`
     +`<h2>업체별 사료비 <small class="muted" style="font-size:13px;font-weight:600">사료 업체 구분</small></h2><div class="card" id="rCo"></div>`
     +`<h2>영양 점검 <small class="muted" style="font-size:13px;font-weight:600">배합 농도 vs 권장범위</small></h2><div class="card" id="rChk"></div>`
@@ -1455,8 +1467,8 @@ function renderRation(){const V=$("#v-ration");if(!V)return;const f=(cur.farm||"
 function renderRationRows(){const box=$("#rRows");if(!box)return;
   const cos=[...new Set((curRation||[]).map(r=>(r.co||"").trim()).filter(Boolean))];
   box.innerHTML=(curRation||[]).length?curRation.map((r,i)=>`<div class="rrow" data-i="${i}">`
-    +`<div class="rrow-1"><select class="r-name">${FEEDS.map(f=>`<option${f.name===r.name?" selected":""}>${esc(f.name)}</option>`).join("")}</select><button class="r-del" type="button" aria-label="삭제">✕</button></div>`
-    +`<div class="rrow-2"><input class="r-kg" type="number" inputmode="decimal" min="0" step="any" value="${r.kg!==""&&r.kg!=null?r.kg:""}" placeholder="급여 kg"><input class="r-price" type="number" inputmode="numeric" min="0" step="any" value="${r.price!==""&&r.price!=null?r.price:""}" placeholder="원/kg"><input class="r-co" list="rCoList" value="${esc(r.co||"")}" placeholder="업체(선택)"></div></div>`).join(""):`<div class="muted" style="padding:6px 2px">원료를 추가해 배합을 만드세요.</div>`;
+    +`<div class="rrow-1"><select class="r-name" aria-label="원료">${r.name&&!feedByName(r.name)?`<option selected>${esc(r.name)}</option>`:""}${FEEDS.map(f=>`<option${f.name===r.name?" selected":""}>${esc(f.name)}</option>`).join("")}</select><button class="r-del" type="button" aria-label="삭제">✕</button></div>`
+    +`<div class="rrow-2"><label><span>급여 kg</span><input class="r-kg" type="number" inputmode="decimal" min="0" step="any" value="${r.kg!==""&&r.kg!=null?r.kg:""}" placeholder="0"></label><label><span>단가 원/kg</span><input class="r-price" type="number" inputmode="numeric" min="0" step="any" value="${r.price!==""&&r.price!=null?r.price:""}" placeholder="0"></label><label><span>업체</span><input class="r-co" list="rCoList" value="${esc(r.co||"")}" placeholder="선택"></label></div></div>`).join(""):`<div class="muted" style="padding:6px 2px">원료를 추가해 배합을 만드세요.</div>`;
   if(cos.length){const dl=document.createElement("datalist");dl.id="rCoList";dl.innerHTML=cos.map(c=>`<option value="${esc(c)}"></option>`).join("");box.appendChild(dl)}
   box.oninput=e=>{const row=e.target.closest(".rrow");if(!row)return;const r=curRation[+row.dataset.i];
     if(e.target.classList.contains("r-kg"))r.kg=e.target.value;else if(e.target.classList.contains("r-price"))r.price=e.target.value;else if(e.target.classList.contains("r-co"))r.co=e.target.value;rationDirty=true;recalcRation()};
@@ -1510,7 +1522,7 @@ function feedPanel(){const flds=[["dm","DM%"],["nel","NEL"],["cp","CP%"],["ndf",
     +FEEDS.map((f,i)=>`<div class="frow" data-i="${i}"><input class="f-name" value="${esc(f.name)}">`
       +flds.map(([k])=>`<input class="f-n" data-k="${k}" type="number" inputmode="decimal" step="any" value="${f[k]}">`).join("")
       +`<input class="f-fo" type="checkbox" ${f.forage?"checked":""}><button class="f-del" type="button" aria-label="삭제">✕</button></div>`).join("")
-    +`</div><div class="rbtns"><button class="btn" type="button" id="fAdd">+ 원료</button><button class="btn" type="button" id="fReset">기본값</button></div>`
+    +`</div><div class="rbtns"><button class="btn r-add" type="button" id="fAdd">+ 원료</button><button class="btn r-red" type="button" id="fReset">기본값</button></div>`
     +`<div class="muted" style="font-size:12px;margin-top:6px">성분은 표준 추정값입니다. 사료 분석표가 있으면 그 값으로 바꾸세요. 이 기기에 저장됩니다.</div></div></details>`}
 function wireFeedPanel(){const box=$("#v-ration");if(!box)return;const tbl=box.querySelector(".feedtbl");
   if(tbl){tbl.oninput=e=>{const row=e.target.closest(".frow");if(!row)return;const i=+row.dataset.i;
