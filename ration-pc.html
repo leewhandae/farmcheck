@@ -1102,7 +1102,9 @@ function applyCow(c){HSRC=c.src||null;
   COW.forEach(k=>$("#"+k).value=c[k]==null?COW_DEF[k]:c[k]);$("#nLead").checked=c.nLead!==false;
   MIX={...(c.mix||{})};RG=JSON.parse(JSON.stringify(c.rng||{}));
   ADJ=[0,1].map(i=>({...((Array.isArray(c.adj)&&c.adj[i])||{})}));
-  if(c.nMilk!=null&&c.nMilk!=="")$("#bMilk").value=c.nMilk;if(c.nMilkP!=null&&c.nMilkP!=="")$("#bMilkP").value=c.nMilkP}
+  if(c.nMilk!=null&&c.nMilk!=="")$("#bMilk").value=c.nMilk;
+  /* 자릿수를 잘못 넣은 유대가격은 불러오지 않고, 다른 목장으로 따라가지 않게 비웁니다 */
+  const okP=v=>{v=num(v);return v>=500&&v<=3000},P=$("#bMilkP");if(okP(c.nMilkP))P.value=c.nMilkP;else if(P.value&&!okP(P.value))P.value=""}
 /* ---------- 영양 균형: 원료를 고치면서 바로 보는 한 화면 ---------- */
 let nbMode="d",nbCmp="";
 const NBN={dm:"건물 섭취",nel:"에너지 NEL",cp:"조단백 CP",sp:"용해성 SP",rdp:"분해성 RDP",rup:"비분해 RUP",lys:"라이신",met:"메치오닌",nfc:"NFC",fat:"지방",ndf:"NDF",adf:"ADF",rndf:"조사료 NDF",ca:"칼슘 Ca",p:"인 P"};
