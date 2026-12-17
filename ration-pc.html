@@ -940,9 +940,9 @@ $("#seedFile").onchange=async e=>{const file=e.target.files[0];e.target.value=""
 let RG={};
 function rationTargets(milk){return baseTargets(milk).map(t=>{const r=RG[t[0]];return r?[t[0],t[1],t[2],r[0]??0,r[1]??100]:t})}
 function baseTargets(milk){milk=milk||30;const hi=milk>=35,mid=milk>=25;
-  return[["moist","수분 함량(%)",0,45,55],["nel","NEL(Mcal/kg)",2,hi?1.65:mid?1.60:1.52,hi?1.75:mid?1.72:1.65],
-    ["cp","조단백 CP(%)",1,15,18],["ndf","NDF(%)",0,28,34],["fndf","조사료 NDF(%)",0,19,60],
-    ["adf","ADF(%)",1,19,23],["nfc","NFC(%)",1,36,44],["ca","칼슘 Ca(%)",2,0.60,1.0],["p","인 P(%)",2,0.32,0.45]];}
+  return[["moist","수분 함량(%)",0,37,40],["nel","NEL(Mcal/kg)",2,hi?1.65:mid?1.60:1.52,hi?1.75:mid?1.72:1.65],
+    ["cp","조단백 CP(%)",1,15,18],["ndf","NDF(%)",0,37,42],["fndf","조사료 NDF(%)",0,19,60],
+    ["adf","ADF(%)",1,19,23],["nfc","NFC(%)",1,26,35],["fat","지방(%)",1,3.5,6],["ca","칼슘 Ca(%)",2,0.60,1.0],["p","인 P(%)",2,0.32,0.45]];}
 function feedByCode(code){return feeds[sanId(code)]||Object.values(feeds).find(f=>f.name===code)||null}
 function rationCalc(items){let asfed=0,dmi=0,cost=0,fndf=0;const acc={},miss={};NUT.forEach(n=>acc[n[0]]=0);
   (items||[]).forEach(r=>{const f=feedByCode(r.code||r.name)||{dm:100};const kg=+r.kg||0,dmk=kg*((f.dm==null?100:f.dm)/100);
@@ -1140,7 +1140,7 @@ function renderBalance(col,sp,head){const {c,R,s,has}=NS,M=["ca","p"];
   if(mpBad)$("#nbTop").insertAdjacentHTML("beforeend",`<div class="notice">유대가격이 ${won(mp0)}원/kg으로 되어 있습니다. 자릿수를 확인하세요. 고치면 유사비가 나옵니다.</div>`);
   const L=nbMode==="d"?[]:col.filter(x=>M.includes(x.k)===(nbMode==="m"));
   if(nbMode==="d")renderDens();else $("#nbT").innerHTML='<thead><tr><th class="l">항목</th><th>요구량</th><th>공급량</th><th>균형</th><th>비율</th><th class="l bar">100% 기준</th></tr></thead><tbody>'+L.map(x=>{const f=v=>v==null?"–":v.toFixed(x.dg);return`<tr><th class="l" title="${x.lb}">${N(x)} <small>${x.u}</small></th><td>${f(x.q)}</td><td>${f(x.v)}${x.part?"*":""}</td><td class="${x.cls}">${x.b==null||x.part?"–":(x.b>0?"+":"")+f(x.b)}</td><td class="${x.cls}"><b>${x.p==null||x.part?"–":x.p.toFixed(0)+"%"}</b></td><td class="bar"><div>${x.p==null||x.part?"":`<i class="${x.cls}" style="width:${Math.min(100,x.p/1.5)}%"></i>`}<u></u></div></td></tr>`}).join("")+"</tbody>";
-  const T=Object.fromEntries(rationTargets(c.milk).map(t=>[t[0],[t[3],t[4]]])),rg={"수분함유량":T.moist,"조단백 함량":T.cp,"건물 중 지방함량":[2.5,7],"조사료 비율(건물)":[40,60],"정미에너지":T.nel,"Ca/P":[1.3,2.6]};
+  const T=Object.fromEntries(rationTargets(c.milk).map(t=>[t[0],[t[3],t[4]]])),rg={"수분함유량":T.moist,"조단백 함량":T.cp,"건물 중 지방함량":T.fat,"조사료 비율(건물)":[40,60],"정미에너지":T.nel,"Ca/P":[1.3,2.6]};
   $("#nbSp").innerHTML=sp.map(([n,v,d,u])=>{const q=rg[n],k=v==null||!q?"":v<q[0]*.99?"t-bad":v>q[1]*1.01?"t-warn":"t-good";return`<div><span>${n}${q?` <small>${rgt(q[0],q[1])}</small>`:""}</span><b class="${k}">${v==null?"–":v.toFixed(d)+" "+u}</b></div>`}).join("");
   const part=L.filter(x=>x.part);if(nbMode!=="d")$("#nbNote").textContent=part.length?"* 성분값이 없는 원료가 있어 판정하지 않은 항목입니다.":""}
 /* 건물 기준 농도표: [키, 이름, 단위, 자릿수, 추정 여부] */
@@ -1148,7 +1148,7 @@ const DN=[["moist","수분","%",1],["cp","조단백","%",2],["fat","지방","%",
 function densOf(items){items=items.map(r=>({...r,code:(feedByCode(r.code||r.name)||{}).code||r.code||r.name})).filter(r=>+r.kg>0);const {s,miss}=nutSup(items);if(!(s.dm>0)||miss.dm)return null;
   const v=k=>s[k]!=null&&!miss[k]?s[k]:null,p=k=>v(k)==null?null:v(k)/s.dm*100,q=(a,b,m=100)=>a==null||!b?null:a/b*m,m4=["cp","fat","ndf","nfc"].map(p),nel=v("nel")==null?null:s.nel/s.dm;
   return{asfed:s.asfed,dm:s.dm,cost:items.reduce((a,r)=>a+(+r.kg||0)*(+r.price||0),0),moist:(1-s.dm/s.asfed)*100,cp:p("cp"),fat:p("fat"),ndf:p("ndf"),adf:p("adf"),nfc:p("nfc"),ash:m4.some(x=>x==null)?null:Math.max(0,100-m4.reduce((a,b)=>a+b,0)),rdpc:q(v("rdp"),v("cp")),rupc:q(v("rup"),v("cp")),spc:q(v("sp"),v("cp")),nel,tdn:nel==null?null:(nel+.12)/.0245,rup:p("rup"),forage:s.forage/s.dm*100,fndf:p("rndf"),ca:v("ca")==null?null:s.ca/s.dm/10,p:v("p")==null?null:s.p/s.dm/10,cap:q(v("ca"),v("p"),1)}}
-function densRange(k){if(RG[k])return RG[k];const t=baseTargets(NS.c.milk).find(x=>x[0]===k);return t?[t[3],k==="fndf"?null:t[4]]:({fat:[2.5,7],forage:[40,60],cap:[1.3,2.6]})[k]||[null,null]}
+function densRange(k){if(RG[k])return RG[k];const t=baseTargets(NS.c.milk).find(x=>x[0]===k);return t?[t[3],k==="fndf"?null:t[4]]:({forage:[40,60],cap:[1.3,2.6]})[k]||[null,null]}
 function renderDens(){const D=densOf(build.filter(r=>r.code)),T=$("#nbT"),LG=logs();if(!D){T.innerHTML="";$("#nbNote").textContent="";return}
   const SL={low:[],high:[],ok:[]},x=LG.find(l=>String(l.at)===nbCmp),C=x&&Array.isArray(x.items)?densOf(x.items):null,fm=(v,d)=>v==null?"–":v.toFixed(d),top=(n,a,c,w)=>`<tr class="dt"><th class="l">${n}</th><td></td><td></td><td><b>${w(a)}</b></td><td></td><td></td>${C?`<td>${w(c)}</td>`:""}</tr>`;
   T.innerHTML=`<thead><tr><th class="l">항목</th><th class="l">단위</th><th>최소</th><th>결과</th><th>최대</th><th>판정</th>${C?`<th>${esc(x.name||"비교")}</th>`:""}</tr></thead><tbody>`+top("현물 섭취",D.asfed,C&&C.asfed,v=>fx(v,2)+"kg")+top("건물 섭취",D.dm,C&&C.dm,v=>fx(v,2)+"kg")+top("비용/두",D.cost,C&&C.cost,v=>v?won(v)+"원":"–")+
@@ -1250,7 +1250,7 @@ function diagRows(items){const {s,miss}=nutSup(items),C=rationCalc(items),q=NS.R
   const add=(k,lb,v,lo,hi,d,u,bad)=>out.push({k,lb,v,lo,hi,d,u,st:bad?"miss":v<lo*.99?"low":v>hi*1.01?"high":"ok"});
   add("dm","건물 섭취",s.dm,q.dm*.95,q.dm*1.05,1,"kg",miss.dm);add("nel","에너지(NEL)",s.nel,q.nel*.97,q.nel*1.08,1,"Mcal",miss.nel);add("cp","조단백",s.cp,q.cp*.97,q.cp*1.12,2,"kg",miss.cp);
   rationTargets(NS.c.milk).filter(t=>["ndf","fndf","nfc","ca","p","moist"].includes(t[0])).forEach(t=>add(t[0],t[1].replace("(%)",t[0]==="moist"?"":" 농도"),C.dens[t[0]],t[3],t[4],Math.max(1,t[2]),"%",C.miss[t[0]]));
-  add("fat","지방 농도",C.dens.fat,2.5,7,1,"%",C.miss.fat);
+  add("fat","지방 농도",C.dens.fat,...densRange("fat"),1,"%",C.miss.fat);
   add("cap","Ca/P",s.p?s.ca/s.p:null,1.3,2.6,1,"",C.miss.ca||C.miss.p);return out}
 function rgt(lo,hi,d=1){const n=v=>String(+(+v).toFixed(Math.max(d,2)));return hi==null||hi>=100?(lo?n(lo)+" 이상":"–"):!lo?n(hi)+" 이하":n(lo)+"~"+n(hi)}
 const nm=code=>(feedByCode(code)||{}).name||code;
@@ -1277,7 +1277,8 @@ function renderDiag(){const items=build.filter(r=>r.code&&+r.kg>0),rows=diagRows
   if(is("ndf","high"))say("섬유 농도가 높아 섭취량이 제한될 수 있습니다","짚류나 질 낮은 건초를 줄이고 소화가 잘되는 조사료로 바꾸세요.");
   if(is("nfc","high"))say("전분·당(NFC)이 많습니다","농후사료를 줄이거나 펄프류처럼 섬유가 있는 원료로 일부 바꾸세요.");
   if(is("nfc","low"))say("전분·당(NFC)이 적습니다","옥수수 계열 원료나 질 좋은 사일리지를 늘려 발효 에너지를 보충하세요.");
-  if(is("fat","high"))say("지방이 건물의 7%를 넘습니다","섬유 소화가 떨어질 수 있으니 유지·지방 원료를 줄이세요.");
+  if(is("fat","high"))say(`지방이 건물의 ${by.fat.hi}%를 넘습니다`,"섬유 소화가 떨어질 수 있으니 유지·지방 원료를 줄이세요.");
+  if(is("fat","low"))say("지방 농도가 낮습니다",`보호지방이나 지방이 있는 원료로 건물의 ${by.fat.lo}% 이상을 맞추세요.`);
   if(is("moist","high"))say("수분이 많습니다","섭취량이 줄 수 있습니다. 사일리지 수분을 재고 건초를 늘리세요.");
   if(is("moist","low"))say("배합이 건조합니다",`원료를 골라 먹기 쉽습니다. 물이나 사일리지로 수분 ${rgt(by.moist.lo,by.moist.hi)}%를 맞추세요.`);
   if(is("ca","low")||is("cap","low"))say("칼슘이 부족합니다","칼슘 보충제를 넣으세요.");
@@ -1317,7 +1318,7 @@ function solveMix(list){const q=NS.R,F=list.map(r=>{const f=feedByCode(r.code),b
   F.forEach((x,i)=>rows.push({a:F.map((_,j)=>i===j?1:0),b:x.hi-x.lo}));
   ge(dm,D*.97,D,3e5);le(dm,D*1.03,D,3e5);ge(tot("nel",1),q.nel,q.nel,3e5);le(tot("nel",1),q.nel*1.06,q.nel,6e4);ge(tot("cp",.01),q.cp,q.cp,3e5);le(tot("cp",.01),q.cp*1.1,q.cp,6e4);
   den("nel",rng.nel[0],rng.nel[1],2e5);den("cp",rng.cp[0],rng.cp[1],2e5);den("adf",rng.adf[0],rng.adf[1],3e4);if(RG.rup)den("rup",RG.rup[0],RG.rup[1],4e4);
-  den("rndf",rng.fndf[0],null,3e5);den("ndf",rng.ndf[0],rng.ndf[1],8e4);den("nfc",rng.nfc[0],rng.nfc[1],5e4);den("fat",null,7,1e5);den("ca",rng.ca[0],rng.ca[1],2e4);den("p",rng.p[0],rng.p[1],1.5e4);
+  den("rndf",rng.fndf[0],null,3e5);den("ndf",rng.ndf[0],rng.ndf[1],8e4);den("nfc",rng.nfc[0],rng.nfc[1],5e4);den("fat",null,rng.fat[1],1e5);den("fat",rng.fat[0],null,3e4);den("ca",rng.ca[0],rng.ca[1],2e4);den("p",rng.p[0],rng.p[1],1.5e4);
   ge(F.map(x=>(x.f.type==="조사료"?x.d:0)-.4*x.d),0,D*.4,1e5);
   if(has("ca")&&has("p")){le(F.map(x=>x.d*(x.v("ca")-2.5*x.v("p"))),0,D,3e5);ge(F.map(x=>x.d*(x.v("ca")-1.35*x.v("p"))),0,D,3e5)}
   ge(F.map(x=>(1-x.d)-(rng.moist[0]||0)/100),0,D,8e3);le(F.map(x=>(1-x.d)-rng.moist[1]/100),0,D,8e3);
