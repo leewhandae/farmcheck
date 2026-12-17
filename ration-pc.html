@@ -329,6 +329,8 @@ body.emb>:not(#ovHost):not(#toast){display:none!important}.emb .ov{background:va
             <div class="spacer"></div>
             <button class="btn soft" id="bSheet" type="button">배합표 출력</button>
             <button class="btn save" id="bSave" type="button">배합 저장 · 폰 반영</button>
+            <button class="btn soft" id="bXl" type="button">엑셀로 보내기</button>
+            <button class="btn soft" id="bXlAll" type="button">모든 목장 엑셀로</button>
           </div>
           <div class="hint" id="bSaveHint"></div>
         </div>
@@ -1022,6 +1024,22 @@ const canSave=()=>{if(!curFarm){toast("저장할 목장을 위에서 선택하�
 const saveFail=e=>toast("저장하지 못했습니다 ("+(e.code||"오류")+"). 이 PC에는 남아 있으니 다시 눌러 주세요");
 $("#bSave").onclick=async()=>{if(!canSave())return;if(!build.some(r=>r.code)){toast("원료를 1개 이상 넣으세요");return}
   try{await saveRation();toast("배합과 우군 정보를 저장했습니다 — 폰·PC 반영됨")}catch(e){saveFail(e)}};
+/* 엑셀 프로그램으로 보내기: 저장된 배합비를 파일로 내려받고, 엑셀의 '앱 배합비 가져오기'가 이 파일을 읽습니다 */
+function xlSet(key,doc){let l=null;try{l=JSON.parse(localStorage.getItem(key)||"null")}catch(_){}return((l&&(!doc||(l.at||0)>=(doc.at||0))?l:doc&&doc.set)||{})}
+function xlFarm(f){const id=sanId(f),d=rationDocs[id];if(!d||!Array.isArray(d.items)||!d.items.some(r=>+r.kg>0))return null;
+  const sh=xlSet("sheet_set_"+id,rationDocs["sheet_"+id]),od=xlSet("order_set_"+id,rationDocs["order_"+id]),cd=rationDocs["nut_"+id],c=(cd&&cd.cow)||{},v=k=>num(c[k]),g=(sh.grp&&sh.grp.o)||{},mp=v("nMilkP"),m=new Map;
+  d.items.forEach(r=>{if(!(+r.kg>0))return;const w=feedByCode(r.name)||{},k=w.code||r.name,x=m.get(k),price=+r.price||0;if(x){x.price=(x.price*x.kg+price*+r.kg)/(x.kg+ +r.kg);x.kg=+(x.kg+ +r.kg).toFixed(4);return}
+    m.set(k,{name:w.name||r.name,kg:+r.kg,price,multi:!(sh.grp&&sh.grp.on===false)&&(k in g?!!g[k]:/반제품|단미사료/.test((w.sub||"")+(w.name||""))),note:(sh.tx||{})[k]||"",code:(od.code||{})[k]||"",f:w})});
+  const t=sh.t||1,items=[...m.values()];
+  return{out:{farm:f,date:dstr(d.at||Date.now()),head:sh.n>0?+sh.n:v("nHead"),times:t===.5?"2일에 1회":t+"회",milk:v("nMilk"),mp:mp>=500&&mp<=3000?mp:null,lact:v("nLact"),dim:v("nDim"),bw:v("nBw"),fat:v("nFat"),prot:v("nProt"),lac:v("nLac"),temp:v("nTemp"),dbw:v("nDbw"),lead:cd?(c.nLead===false?"미적용":"적용"):null,
+    order:(od.amt||[]).map(x=>+x||0),items:items.map(({f,...r})=>r)},feeds:items.map(r=>r.f).filter(w=>w.name)}}
+function xlSend(L){const R=L.map(xlFarm).filter(Boolean);if(!R.length){toast("저장된 배합비가 없습니다. 먼저 배합 저장을 눌러 주세요");return}
+  const F=new Map;R.forEach(r=>r.feeds.forEach(w=>F.set(w.name,{name:w.name,type:["조사료","배합사료","첨가제"].includes(w.type)&&w.dm!==0?w.type:"기타",sub:w.sub||null,price:w.price==null?null:+w.price,...Object.fromEntries(NUT.map(([k])=>[k,w[k]==null?null:+w[k]]))})));
+  const u=URL.createObjectURL(new Blob([JSON.stringify({app:"farmcheck-ration",v:1,at:Date.now(),farms:R.map(r=>r.out),feeds:[...F.values()]})],{type:"application/json"})),a=document.createElement("a"),T=new Date,z=x=>String(x).padStart(2,"0");
+  a.href=u;a.download=`배합비_앱에서_${R.length>1?"모든목장":R[0].out.farm}_${dstr(Date.now())}_${z(T.getHours())}${z(T.getMinutes())}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(u),3000);
+  toast(`${R.length>1?R.length+"개 목장":R[0].out.farm} 파일을 받았습니다 — 엑셀에서 ‘앱 배합비 가져오기’를 누르세요`)}
+$("#bXl").onclick=()=>{if(!curFarm){toast("목장을 먼저 선택하세요");return}if(dirty||cowTouched){toast("고친 내용이 저장되지 않았습니다. 배합 저장을 먼저 눌러 주세요");return}xlSend([curFarm])};
+$("#bXlAll").onclick=()=>{if(dirty||cowTouched){toast("고친 내용이 저장되지 않았습니다. 배합 저장을 먼저 눌러 주세요");return}xlSend([...new Set(Object.keys(rationDocs).map(k=>rationDocs[k]).filter(d=>d&&d.farm&&Array.isArray(d.items)&&d.items.length).map(d=>d.farm))].sort())};
 /* 저장하지 않고 나가도 이 PC에 남겨 두었다가 다시 들어오면 되살립니다 */
 let DRAFT=null,BASE=null,OLDD;
 const setOld=d=>{OLDD=d;try{d?localStorage.setItem("ration_old",JSON.stringify(d)):localStorage.removeItem("ration_old")}catch(_){}};
