@@ -607,6 +607,8 @@ function startApp(){
   col("feedlib").onSnapshot(s=>{const m={};s.docs.forEach(d=>m[d.id]=d.data());feeds=m;try{localStorage.setItem("feedlib_cache",JSON.stringify(m))}catch(_){}build.forEach(r=>{const f=feedByCode(r.code);if(f)r.code=f.code});renderLib();if(view!=="lib")renderBuild()},
     e=>{ if(!Object.keys(feeds).length){try{const c=JSON.parse(localStorage.getItem("feedlib_cache")||"null");if(c)feeds=c}catch(_){}} renderLib(); });
   col("ration").onSnapshot(s=>{const m={};s.docs.forEach(d=>m[d.id]=d.data());rationDocs=m;
+    /* 다른 기기에서 저장한 배합표·주문 설정이 더 새로우면 다시 읽습니다 */
+    if(curFarm){const a=m[shId()],b=m[odId()];if(SH&&a&&a.at>(SH.at||0))SH=null;if(OD&&b&&b.at>(OD.at||0))OD=null}
     /* 저장본이 더 새로우면 예전 임시 배합 대신 저장본을 엽니다 */
     if(DRAFT){const d=savedDoc();if(d&&BASE!==d.at){if(rsig(build)!==rsig(d.items))setOld(DRAFT);DRAFT=null;dirty=false;cowTouched=false;loadedFarm=null;keepDraft()}}
     if(DRAFT){const c=DRAFT.cow||{};DRAFT=null;cowTouched=true;applyCow(c);loadHerd();$("#bFarm").textContent=curFarm?"· "+curFarm:"· 목장 미선택";toast("저장하지 않고 나간 배합을 되살렸습니다 — 저장을 눌러 주세요")}if(!rationReady){rationReady=!(s.metadata&&s.metadata.fromCache);if(!dirty&&!cowTouched)loadedFarm=null}if(curFarm||view!=="lib")loadBuildFromDoc();if(autoTab&&curFarm&&(openResult()||rationReady))autoTab=false;deepLink()},()=>{});
@@ -626,7 +628,7 @@ $("#farmSel").onchange=async e=>{const sel=e.target,to=sel.value||null,from=curF
 let autoTab=true;
 /* 휴대폰 앱에서 배합표·사료 주문을 누르면 그 목장의 그 화면으로 바로 엽니다 */
 let DL=(q=>/^(sheet|order|nut|build)$/.test(q.get("v")||"")?{v:q.get("v"),farm:q.get("farm")||""}:null)(new URLSearchParams(location.search));
-async function deepLink(){if(!DL||!rationReady||!Object.keys(farms).length)return;const d=DL,s=$("#farmSel");DL=null;autoTab=false;try{history.replaceState(null,"",location.pathname)}catch(_){}
+async function deepLink(){if(!DL||!Object.keys(rationDocs).length||!Object.keys(farms).length)return;const d=DL,s=$("#farmSel");DL=null;autoTab=false;try{history.replaceState(null,"",location.pathname)}catch(_){}
   if(d.farm&&d.farm!==curFarm&&Object.values(farms).some(f=>f.name===d.farm)){s.value=d.farm;await s.onchange({target:s})}
   $(`.tab[data-v="${d.v}"]`).click()}
 function openResult(){if(view!=="lib"||!build.some(r=>r.code&&+r.kg>0))return false;$('.tab[data-v="nut"]').click();$('.stab[data-s="res"]').click();return true}
