@@ -100,7 +100,7 @@ tbody tr:hover{background:#eef5ff}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
 .card h3{margin:0 0 10px;font-size:15px}
 .pickbar{display:flex;align-items:center;gap:12px;margin:0 0 10px;font-weight:600}
-#libTbl .pk{width:44px;text-align:center}#libTbl .pk input{width:18px;height:18px;cursor:pointer;vertical-align:middle}
+#libTbl .pk{display:table-cell;width:44px;text-align:center}#libTbl .pk input{width:18px;height:18px;cursor:pointer;vertical-align:middle}
 #libTbl tr.picked td{background:#eaf2fd}
 .brow{display:grid;grid-template-columns:1fr 92px 86px 34px;gap:8px;align-items:center;margin-bottom:7px}
 .brow select,.brow input{padding:7px 9px;border:1px solid var(--line);border-radius:8px}
@@ -282,7 +282,7 @@ body.emb>:not(#ovHost):not(#toast){display:none!important}.emb .ov{background:va
         <button class="btn soft" id="btnAdds" type="button">기본 첨가제 넣기</button>
         <button class="btn soft" id="btnSeed" type="button">원료 파일 불러오기</button><input type="file" id="seedFile" accept=".json,application/json" hidden>
       </div>
-      <div class="pickbar" id="pickBar" hidden><span id="pickTxt"></span><button class="btn calc" id="pickGo" type="button">배합 설계에서 급여량 넣기</button></div>
+      <div class="pickbar" id="pickBar" hidden><span id="pickTxt"></span><button class="btn calc" id="pickGo" type="button">배합 설계에서 급여량 넣기</button><button class="btn primary" id="pickNut" type="button">분석 결과 보기</button></div>
       <div class="tablewrap">
         <table id="libTbl">
           <thead><tr>
@@ -595,7 +595,7 @@ function startApp(){
   col("ration").onSnapshot(s=>{const m={};s.docs.forEach(d=>m[d.id]=d.data());rationDocs=m;
     /* 저장본이 더 새로우면 예전 임시 배합 대신 저장본을 엽니다 */
     if(DRAFT){const d=savedDoc();if(d&&BASE!==d.at){if(rsig(build)!==rsig(d.items))setOld(DRAFT);DRAFT=null;dirty=false;cowTouched=false;loadedFarm=null;keepDraft()}}
-    if(DRAFT){const c=DRAFT.cow||{};DRAFT=null;cowTouched=true;applyCow(c);loadHerd();$("#bFarm").textContent=curFarm?"· "+curFarm:"· 목장 미선택";toast("저장하지 않고 나간 배합을 되살렸습니다 — 저장을 눌러 주세요")}if(!rationReady){rationReady=!(s.metadata&&s.metadata.fromCache);if(!dirty&&!cowTouched)loadedFarm=null}if(curFarm||view!=="lib")loadBuildFromDoc()},()=>{});
+    if(DRAFT){const c=DRAFT.cow||{};DRAFT=null;cowTouched=true;applyCow(c);loadHerd();$("#bFarm").textContent=curFarm?"· "+curFarm:"· 목장 미선택";toast("저장하지 않고 나간 배합을 되살렸습니다 — 저장을 눌러 주세요")}if(!rationReady){rationReady=!(s.metadata&&s.metadata.fromCache);if(!dirty&&!cowTouched)loadedFarm=null}if(curFarm||view!=="lib")loadBuildFromDoc();if(autoTab&&curFarm&&(openResult()||rationReady))autoTab=false},()=>{});
 }
 
 function renderFarms(){const sel=$("#farmSel");const names=Object.values(farms).map(f=>f.name).sort((a,b)=>a.localeCompare(b,"ko"));
@@ -604,10 +604,13 @@ function renderFarms(){const sel=$("#farmSel");const names=Object.values(farms).
 $("#farmSel").onchange=async e=>{const sel=e.target,to=sel.value||null,from=curFarm,n=build.filter(r=>r.code).length;let keep=false;
   if(dirty&&n&&to!==from){const a=await askFarmChange(to||"목장 미선택",n);if(!a){sel.value=from||"";return}keep=a==="keep"}
   curFarm=to;sel.value=to||"";const t=$("#farmTag");t.hidden=!curFarm;t.textContent=curFarm||"";
-  if(!keep){dirty=false;keepDraft();loadBuildFromDoc();return}
+  if(!keep){dirty=false;keepDraft();loadBuildFromDoc();openResult();return}
   BASE=(savedDoc()||{}).at||null;const typed=from?"":$("#bMilk").value;$("#bMilk").value="";loadCow();if(!$("#bMilk").value)$("#bMilk").value=typed;
   loadedFarm=to;$("#bFarm").textContent=to?"· "+to:"· 목장 미선택";renderBuild();toast("고른 원료를 "+(to||"목장 미선택")+"(으)로 가져왔습니다")};
 
+/* 급여량이 있는 배합이면 원료 목록 대신 분석 결과를 먼저 보여 줍니다. 탭을 직접 누른 뒤에는 처음 열 때 옮기지 않습니다 */
+let autoTab=true;
+function openResult(){if(view!=="lib"||!build.some(r=>r.code&&+r.kg>0))return false;$('.tab[data-v="nut"]').click();$('.stab[data-s="res"]').click();return true}
 function feedList(){return Object.values(feeds)}
 /* 소분류: 원료에 저장된 값을 쓰고, 없으면 '미분류' */
 const TYPES=["조사료","배합사료","첨가제","참조사료"],typeOf=f=>f.type||"배합사료",subOf=f=>f.sub||"미분류";
@@ -763,6 +766,7 @@ function pickFeed(code,on,quiet){const f=feedByCode(code);if(!f)return;
   else toast("이미 담긴 원료입니다");
   renderBuild()}
 $("#fPick").onchange=e=>{const c=e.target.value;e.target.value="";if(c)pickFeed(c,true)};
+$("#pickNut").onclick=()=>{$('.tab[data-v="nut"]').click();$('.stab[data-s="res"]').click()};
 $("#pickGo").onclick=()=>document.querySelector('.tab[data-v="build"]').click();
 $("#fType").onchange=renderLib;$("#fSub").onchange=renderLib;$("#fSearch").oninput=renderLib;
 
@@ -1587,7 +1591,7 @@ $("#shCsv").onclick=()=>{const q=s=>{s=String(s??"");return/[",\n]/.test(s)?'"'+
   if(SH.m)A.push([],["적을 말",SH.m]);
   const u=URL.createObjectURL(new Blob(["\ufeff"+A.map(r=>r.map(q).join(",")).join("\r\n")],{type:"text/csv;charset=utf-8"})),a=document.createElement("a");a.href=u;a.download=`${curFarm||"목장"}_배합표_${dstr(Date.now())}.csv`;a.click();setTimeout(()=>URL.revokeObjectURL(u),2000)};
 $("#bSheet").onclick=()=>document.querySelector('.tab[data-v="sheet"]').click();
-$$(".tab").forEach(t=>t.onclick=()=>{
+$$(".tab").forEach(t=>t.onclick=e=>{if(e.isTrusted)autoTab=false;
   view=t.dataset.v;$$(".tab").forEach(x=>x.classList.toggle("on",x===t));
   $("#v-lib").hidden=view!=="lib";$("#v-build").hidden=view!=="build";$("#v-nut").hidden=view!=="nut";$("#v-cost").hidden=view!=="cost";$("#v-sheet").hidden=view!=="sheet";
   if(view==="nut"&&NS&&NS.R)foldCow(true);
