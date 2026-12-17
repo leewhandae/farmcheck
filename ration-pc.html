@@ -507,6 +507,7 @@ body.emb>:not(#ovHost):not(#toast){display:none!important}.emb .ov{background:va
         <div class="card nsec"><div class="mxh"><h3>추천 배합비</h3><span class="count">부족·과다를 채우는 대체 원료와 양</span></div>
           <div class="tgt"><div class="fld"><label for="tgM">목표 유량(kg)</label><input id="tgM" type="number" min="0" step="0.5"></div><div class="fld"><label for="tgF">목표 유지방(%)</label><input id="tgF" type="number" min="2" max="7" step="0.1"></div><p class="hint" id="tgMsg"></p></div>
           <p class="verdict" id="fxV"></p><div id="fxPlan"></div></div>
+        <div class="card nsec" id="fxDiff" hidden></div>
         <div id="fxList"></div>
         <details class="card nsec more" id="mxAll"><summary>원료 전체를 다시 짜서 사료비 최소로 맞추기</summary>
         <div class="mxh" style="margin-top:12px"><div class="chips" id="mxMode"><button type="button" data-v="near" class="on">지금 배합에서 조금 조정 (±30%)</button><button type="button" data-v="free">처음부터 새로 짜기</button></div><div class="spacer"></div><button class="btn soft" id="mxApply" type="button">추천 급여량 적용만</button><button class="btn save" id="mxSave" type="button">추천대로 바꾸고 저장</button></div>
@@ -1369,17 +1370,17 @@ const fxAfter=(S,mv)=>{const T=S.slice();mv.forEach(([x,d])=>x.vec.v.forEach((v,
 /* 부족·과다마다 서로 다른 종류의 원료로 셋까지 고릅니다 */
 function fxPick(o){const a=Object.entries(o).map(([k,x])=>({k,...x})).sort((x,y)=>x.j-y.j),cl=a.filter(x=>!x.nb),src=cl.length?cl:a.slice(0,2),out=[],sub={};
   for(const pass of [0,1])for(const x of src){if(out.length>=3||out.includes(x))continue;const f=x.mv[0][0].f,s=x.k[0]==="-"?"-":x.k==="*"?"*":typeOf(f)+subOf(f);if(!pass&&sub[s])continue;sub[s]=1;out.push(x)}return out.sort((x,y)=>x.j-y.j)}
-function fxItems(){const m={};build.filter(r=>r.code&&+r.kg>0).forEach(r=>{const f=feedByCode(r.code);if(!f)return;const x=m[f.code]||(m[f.code]={code:f.code,f,kg:0,price:null,add:f.type==="첨가제",fix:inert(f),...(MIX[f.code]||{})});x.kg+=+r.kg;if(x.price==null)x.price=r.price!=null&&r.price!==""?+r.price:f.price});return Object.values(m)}
+function fxItems(list=build){const m={};list.filter(r=>r.code&&+r.kg>0).forEach(r=>{const f=feedByCode(r.code);if(!f)return;const x=m[f.code]||(m[f.code]={code:f.code,f,kg:0,price:null,add:f.type==="첨가제",fix:inert(f),...(MIX[f.code]||{})});x.kg+=+r.kg;if(x.price==null)x.price=r.price!=null&&r.price!==""?+r.price:f.price});return Object.values(m)}
 const fxLib=its=>feedList().filter(f=>!its.some(x=>x.code===f.code)&&mixOk(f)&&(f.dm===0||f.price>0&&!inert(f)&&!/반제품/.test((f.sub||"")+f.name)&&!(typeOf(f)==="배합사료"&&f.price<400)));
 function fxPlanOf(its,lib,rows,first){const st=its.map(x=>({...x})),by=Object.fromEntries(st.map(x=>[x.code,x]));let g=first,n=0;
   for(;n<8;n++){if(!g.G.length||!g.top||g.top.nb>=1||g.top.pen>g.pen0-.008)break;g.top.mv.forEach(([x,d])=>{let t=by[x.code];if(!t){t=by[x.code]={...x,kg:0,neu:undefined};st.push(t)}t.kg=Math.max(0,+(t.kg+d).toFixed(3))});
     const cur=st.filter(x=>x.kg>0||its.some(y=>y.code===x.code));g=fxGen(cur,lib.filter(f=>!by[f.code]),rows)}
   const ch=st.map(x=>({x,a:(its.find(y=>y.code===x.code)||{kg:0}).kg,b:x.kg})).filter(c=>Math.abs(c.a-c.b)>.001);return{n,ch,g}}
-let FX=null,fxUndo=null;
+let FX=null,fxUndo=[];
 const fxKg=v=>String(+(+v).toFixed(v<1?3:2)),fxVal=(r,s)=>{const v=r.f(s),d=fxDev(r,s)>r.tol;return`${r.n} <b class="${d?(r.lo!=null&&v<r.lo?"t-bad":"t-warn"):"t-good"}">${v.toFixed(r.d)}${r.u}</b>${d?(r.lo!=null&&v<r.lo?" 부족":" 과다"):" 적정"}`};
 const fxMove=(x,d)=>`<p class="${d<0?"out":"in"}">${d<0?"빼기":"넣기"} <b>${esc(x.f.name)} ${d<0?"−":"+"}${fxKg(Math.abs(d))}kg</b>${x.neu?'<span class="new">새 원료</span>':""} <small>${fxKg(x.kg)} → ${fxKg(Math.max(0,x.kg+d))}kg</small></p>`;
 const fxWon=d=>Math.abs(d)<.5?"변화 없음":(d>0?"+":"−")+won(Math.abs(d))+"원";
-function renderFix(){const V=$("#fxV"),P=$("#fxPlan"),O=$("#fxList"),its=fxItems();FX=null;const und=fxUndo&&fxUndo.farm===curFarm?'<button class="btn soft" type="button" data-fx="undo">방금 적용 되돌리기</button>':"",sv=dirty?'<button class="btn save" type="button" data-fx="save">배합 저장 · 폰 반영</button>':"";
+function renderFix(){const V=$("#fxV"),P=$("#fxPlan"),O=$("#fxList"),its=fxItems();FX=null;const und="",sv="";renderDiff(its);
   const stop=t=>{V.className="verdict";V.textContent=t;P.innerHTML=und||sv?`<div class="fxb">${und}${sv}</div>`:"";O.innerHTML=""};
   if(!NS.R)return stop("우군 정보(유량·체중·비유일령)를 먼저 넣으세요.");if(!its.length)return stop("급여량이 든 원료가 있어야 제안할 수 있습니다.");
   const no=its.filter(x=>x.f.dm==null);if(no.length)return stop("건물(DM) 값이 없는 원료가 있어 계산할 수 없습니다: "+no.map(x=>x.f.name).join(", "));
@@ -1393,11 +1394,22 @@ function renderFix(){const V=$("#fxV"),P=$("#fxPlan"),O=$("#fxList"),its=fxItems
   O.innerHTML=g.G.map(k=>{const R=g.L.map((r,i)=>[r,i]).filter(([r,i])=>r.g===k),op=fxPick(g.best[k]),st=stOf(k);return`<div class="card nsec"><div class="fxh"><h3>${GN[k]}</h3><span class="jg ${st}">${st==="low"?"부족":"과다"}</span><span>${R.filter(([r,i])=>g.bad0[i]).map(([r])=>`${r.n} 지금 <b>${r.f(g.S).toFixed(r.d)}${r.u}</b>, 기준 ${r.lo!=null&&r.hi!=null?r.lo.toFixed(r.d)+"~"+r.hi.toFixed(r.d):r.lo!=null?r.lo.toFixed(r.d)+" 이상":r.hi.toFixed(r.d)+" 이하"}${r.u}`).join(" · ")}</span></div>`+
     (op.length?op.map(x=>{const T=fxAfter(g.S,x.mv),i=FX.opt.push(x)-1,also=g.L.filter((r,n)=>r.g!==k&&g.bad0[n]&&fxDev(r,T)<=r.tol).map(r=>r.n),wr=g.L.filter((r,n)=>!g.bad0[n]&&fxDev(r,T)>r.tol).map(r=>r.n+(r.lo!=null&&r.f(T)<r.lo?" 부족":" 과다"));
       const np=x.mv.some(([y])=>y.price==null&&y.f.dm>0);return`<div class="fxo"><div>${x.k==="*"?`<p class="in"><b>모든 원료를 같은 비율로 ${Math.abs(x.mv.pc)}% ${x.mv.pc>0?"늘리기":"줄이기"}</b></p>`:x.mv.slice().reverse().map(([y,d])=>fxMove(y,d)).join("")}</div><div>${R.map(([r])=>`<p>${fxVal(r,T)}</p>`).join("")}</div><div><small>1두 사료비</small><br><b>${fxWon(x.dc)}</b>${np?"<br><small>단가 없는 원료 있음</small>":""}</div><div><small>${[also.length?"함께 해결: "+also.join(", "):"",wr.length?'<b class="t-warn">대신 '+wr.join(", ")+"</b>":""].filter(Boolean).join("<br>")||"다른 항목 이상 없음"}</small></div><div><button class="btn primary" type="button" data-fx="${i}">적용</button></div></div>`}).join(""):'<p class="hint">원료 하나를 바꿔서는 뚜렷이 나아지지 않습니다. 위 ‘한 번에 맞추기’를 쓰세요.</p>')+"</div>"}).join("")}
-function fxApply(mv){fxUndo={farm:curFarm,build:JSON.parse(JSON.stringify(build))};
+/* 적용 전후: 저장된 배합과 지금 배합을 나란히 보고 저장하거나 한 단계씩 되돌립니다 */
+function renderDiff(its){const E=$("#fxDiff");if(!dirty)fxUndo=[];fxUndo=fxUndo.filter(u=>u.farm===curFarm);const d=savedDoc(),old=d?d.items.map(r=>({code:(feedByCode(r.code||r.name)||feedByCode(r.name)||{}).code||r.name,kg:+r.kg||0,price:r.price})):fxUndo.length?fxUndo[0].build:null,n=fxUndo.length;
+  if(!old||(!n&&rsig(old)===rsig(build))){E.hidden=true;E.innerHTML="";return}E.hidden=false;
+  const A=fxItems(old),sum=L=>{const S=new Array(12).fill(0),miss=new Set();let c=0;L.forEach(x=>{const e=fxVec(x.f);e.v.forEach((v,i)=>S[i]+=v*x.kg);if(!(x.add&&x.kg*(x.f.dm||0)/100<.25))e.miss.forEach(i=>miss.add(i));c+=x.kg*(x.price||0)});return{S,miss,c}},a=sum(A),b=sum(its),codes=[...new Set([...A,...its].map(x=>x.code))];
+  const L=codes.map(k=>{const o=A.find(x=>x.code===k),w=its.find(x=>x.code===k);return{n:(o||w).f.name,o:o?o.kg:0,w:w?w.kg:0}}),mP=num($("#bMilkP").value),mk=NS.c.milk,rt=c=>mk&&mP?" 유사비 "+(c/(mk*mP)*100).toFixed(1)+"%":"";
+  const rows=NS.R?fxRows(NS.R,Object.fromEntries(["nel","cp","fndf","ndf","adf","nfc","fat","moist","ca","p","forage","cap"].map(k=>[k,densRange(k)]))):[],val=(r,t)=>!t.S[1]||r.ix.some(i=>t.miss.has(i))?null:r.f(t.S),cell=(r,v)=>{if(v==null)return"<td>–</td>";const low=r.lo!=null&&(r.lo-v)/r.lo>r.tol,hi=r.hi!=null&&(v-r.hi)/r.hi>r.tol;return`<td class="${low?"t-bad":hi?"t-warn":"t-good"}"><b>${v.toFixed(r.d)}</b> ${low?"부족":hi?"과다":"적정"}</td>`};
+  const df=(x,k)=>Math.abs(x)<.0005?"":(x>0?"+":"−")+fxKg(Math.abs(x))+(k||"");
+  E.innerHTML=`<div class="mxh"><h3>적용 전후</h3><span class="count">${d?"저장된 배합":"처음 배합"}과 지금 배합 비교${n?` · 추천 ${n}번 적용`:""}</span><div class="spacer"></div><button class="btn soft" type="button" data-fx="undo"${n?"":" disabled"}>← 이전 단계로</button>${dirty?'<button class="btn save" type="button" data-fx="save">이대로 배합 저장 · 폰 반영</button>':""}</div>
+  <p style="font-size:17px;margin:4px 0 12px">1두 사료비 <b>${won(a.c)}원</b> → <b>${won(b.c)}원</b> (${fxWon(b.c-a.c)})<small style="color:#556070">${rt(a.c)?` 적용 전${rt(a.c)} → 적용 후${rt(b.c)}`:""}</small></p>
+  <div class="dgrid"><div class="tablewrap"><table class="mx"><thead><tr><th class="l">원료</th><th>적용 전 kg</th><th>적용 후 kg</th><th>차이 kg</th></tr></thead><tbody>${L.map(x=>{const g=x.w-x.o,c=Math.abs(g)>=.0005;return`<tr${c?' style="background:#fff6d6"':""}><th class="l">${esc(x.n)}${x.o?x.w?"":" (뺌)":" (새 원료)"}</th><td>${fxKg(x.o)}</td><td>${c?"<b>"+fxKg(x.w)+"</b>":fxKg(x.w)}</td><td class="${g>0?"t-good":"t-bad"}">${df(g)}</td></tr>`}).join("")}<tr><th class="l">합계</th><td>${fxKg(a.S[0])}</td><td><b>${fxKg(b.S[0])}</b></td><td>${df(b.S[0]-a.S[0])}</td></tr></tbody></table></div>
+  <div class="tablewrap"><table class="mx"><thead><tr><th class="l">항목</th><th>적용 전</th><th>적용 후</th><th>기준</th></tr></thead><tbody>${rows.map(r=>`<tr><th class="l">${r.n}${r.u?" "+r.u:""}</th>${cell(r,val(r,a))}${cell(r,val(r,b))}<td>${r.lo!=null&&r.hi!=null?r.lo.toFixed(r.d)+"~"+r.hi.toFixed(r.d):r.lo!=null?r.lo.toFixed(r.d)+" 이상":r.hi!=null?r.hi.toFixed(r.d)+" 이하":"–"}</td></tr>`).join("")}</tbody></table></div></div>`}
+function fxApply(mv){fxUndo.push({farm:curFarm,build:JSON.parse(JSON.stringify(build))});
   mv.forEach(([x,to])=>{const R=build.filter(r=>r.code&&(feedByCode(r.code)||{}).code===x.code);to=+to.toFixed(3);if(!R.length){if(to>0)build.push({code:x.code,kg:to,price:x.f.price});return}R[0].kg=to;build=build.filter(r=>!R.includes(r)||(r===R[0]&&to>0))});
-  dirty=true;renderBuild();toast("배합에 넣었습니다. 계속 쓰려면 배합 저장을 누르세요")}
+  dirty=true;renderBuild();$("#fxDiff").scrollIntoView({block:"start",behavior:"smooth"});toast("배합에 넣었습니다. 전후를 보고 저장하세요")}
 $("#s-mix").addEventListener("click",async e=>{const b=e.target.closest("[data-fx]");if(!b)return;const a=b.dataset.fx;
-  if(a==="undo"){if(fxUndo&&fxUndo.farm===curFarm){build=fxUndo.build;fxUndo=null;dirty=true;renderBuild();toast("적용하기 전으로 되돌렸습니다")}return}
+  if(a==="undo"){const u=fxUndo.pop();if(u&&u.farm===curFarm){build=u.build;dirty=true;renderBuild();toast("이전 단계로 되돌렸습니다")}return}
   if(a==="save"){if(canSave())await $("#bSave").onclick();return}if(!FX)return;
   if(a==="plan")fxApply(FX.pl.ch.map(c=>[c.x,c.b]));else{const o=FX.opt[+a];if(o)fxApply(o.mv.map(([x,d])=>[x,Math.max(0,x.kg+d)]))}});
 function renderMix(){const keep=NS;tgDraw();try{NS=tgNS();renderFix();if($("#mxAll").open)renderLp()}finally{NS=keep}}
