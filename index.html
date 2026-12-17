@@ -1107,7 +1107,7 @@ function reportText(data,id){
   return L.join("\n");
 }
 /* ---------- 새 버전 알림: 고칠 때마다 APP_VER를 올리면, 열려 있는 앱에 '새로고침' 안내가 뜹니다 ---------- */
-const APP_VER="2026-12-16.34";
+const APP_VER="2026-12-17.35";
 async function checkVersion(){try{const t=await fetch(location.pathname+"?vc="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=t.match(/const APP_VER="([^"]+)"/);if(m&&m[1]!==APP_VER)$("#verBanner").hidden=false}catch(e){}}
 /* 휴대폰에서 앱을 오래 뒤에 두면 서버 연결이 끊긴 채 화면이 예전 자료에 머무를 수 있어, 돌아올 때 다시 연결합니다 */
 let hidAt=0;
@@ -1628,8 +1628,8 @@ const aUnit=(f,p)=>!(p>0)?null:aKind(f)==="보호지방"?(f.nel>0?p/(f.nel*(f.dm
 let rvMode="r",RV=null;
 const rvKeep=()=>{const a=$("#rMilk"),b=$("#rMilkP");if(a)RV={f:(cur.farm||"").trim(),milk:a.value!==""?+a.value:null,p:b&&b.value!==""?+b.value:null}};
 const rvMilk=f=>{const b=sibiBase(f),v=RV&&RV.f===f?RV:null;return{milk:v&&v.milk!=null?v.milk:b.milk,p:v&&v.p!=null?v.p:b.milkP}};
-const rvSeg=()=>`<div class="seg2" id="rvSeg"><button type="button" data-rv="r" class="${rvMode==="r"?"on":""}">배합·유사비</button><button type="button" data-rv="a" class="${rvMode==="a"?"on":""}">첨가제 관리</button></div>`;
-function wireSeg(){const s=$("#rvSeg");if(s)s.onclick=e=>{const b=e.target.closest("[data-rv]");if(!b||b.dataset.rv===rvMode)return;rvKeep();rvMode=b.dataset.rv;renderRation()}}
+const rvSeg=()=>`${readOnly?"":`<div class="rbtns" id="rvGo" style="margin:0 0 10px"><button class="btn" type="button" data-go="sheet">배합표 출력</button><button class="btn" type="button" data-go="order">사료 주문</button></div>`}<div class="seg2" id="rvSeg"><button type="button" data-rv="r" class="${rvMode==="r"?"on":""}">배합·유사비</button><button type="button" data-rv="a" class="${rvMode==="a"?"on":""}">첨가제 관리</button></div>`;
+function wireSeg(){const g=$("#rvGo");if(g)g.onclick=e=>{const b=e.target.closest("[data-go]");if(!b)return;if(rationDirty&&!confirm("저장하지 않은 배합이 있습니다. 저장하지 않고 넘어갈까요?"))return;location.href="ration-pc.html?v="+b.dataset.go+"&farm="+encodeURIComponent((cur.farm||"").trim())};const s=$("#rvSeg");if(s)s.onclick=e=>{const b=e.target.closest("[data-rv]");if(!b||b.dataset.rv===rvMode)return;rvKeep();rvMode=b.dataset.rv;renderRation()}}
 const addSet=f=>rationDocs["adds_"+sanId(f)]||{};let addHd=null;
 function addHead(f){if(addHd&&addHd.f===f&&addHd.n>0)return addHd.n;const s=addSet(f).head;if(s>0)return s;const x=sheetOf(f);if(x&&x.N>0)return x.N;const t=farmTests(f)[0];return t&&(t.cows||[]).length||null}
 /* 목장의 검정 성적과 배합으로 '검토할 만한 용도'를 고릅니다. 근거가 있을 때만 추천합니다 */
