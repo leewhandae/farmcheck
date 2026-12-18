@@ -677,6 +677,7 @@ input.in-b{background:var(--bad-soft)!important;color:var(--bad)!important;font-
   <div class="notice notice-accent" id="verBanner" hidden><span class="grow">앱 기능이 새로 업데이트됐습니다.</span><button class="btn sm" type="button" onclick="location.reload()">새로고침</button></div>
   <div class="notice" id="alertBox" hidden></div>
   <div class="notice notice-soft" id="updBanner" hidden></div>
+  <div class="notice" id="autoBanner" hidden></div>
   <div class="notice" id="dbNotice" hidden>체험 모드입니다. 입력한 내용은 이 기기 브라우저에만 저장되고 다른 사람과 공유되지 않습니다.</div>
 
   <!-- 현장점검: 점검 항목 + 개체관찰 -->
@@ -1107,7 +1108,7 @@ function reportText(data,id){
   return L.join("\n");
 }
 /* ---------- 새 버전 알림: 고칠 때마다 APP_VER를 올리면, 열려 있는 앱에 '새로고침' 안내가 뜹니다 ---------- */
-const APP_VER="2026-12-17.37";
+const APP_VER="2026-12-18.1";
 async function checkVersion(){try{const t=await fetch(location.pathname+"?vc="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=t.match(/const APP_VER="([^"]+)"/);if(m&&m[1]!==APP_VER)$("#verBanner").hidden=false}catch(e){}}
 /* 휴대폰에서 앱을 오래 뒤에 두면 서버 연결이 끊긴 채 화면이 예전 자료에 머무를 수 있어, 돌아올 때 다시 연결합니다 */
 let hidAt=0;
@@ -2915,7 +2916,12 @@ function promptSxPassword(auto,kind="sx"){const K=PW_KIND[kind];
       await db.colf("updreq").doc(K.req).set({at:Date.now(),by:me?.email||""});
       $("#sxPwIn").value="";$("#sxPwMsg").textContent="저장했습니다. 20분 안에 새 비밀번호로 다시 시도합니다.";setTimeout(closeOv,1800)}
     catch(e){$("#sxPwMsg").textContent="저장하지 못했습니다 ("+(e.code||"오류")+")."}}}
-async function checkSxLogin(){if(demo||myRole!=="owner")return;
+/* 자동 업데이트가 멈췄는지: 작업이 시작도 못 하면 기록이 안 남으므로, 기록이 오래되면 멈춘 것으로 봅니다 */
+const AUTO_STALE=30*3600e3,autoAge=s=>s&&s.at?Date.now()-s.at:Infinity,autoDays=ms=>ms===Infinity?"":Math.floor(ms/864e5)?Math.floor(ms/864e5)+"일":Math.max(1,Math.floor(ms/36e5))+"시간";
+async function checkAutoRun(){const B=$("#autoBanner");if(!B||demo||myRole!=="owner")return;let s=null;try{const d=await db.colf("capimeta").doc("status").get();s=d.exists?d.data():null}catch(e){return}
+  const a=autoAge(s);if(a<AUTO_STALE){B.hidden=true;return}
+  B.innerHTML=`<b>자동 업데이트가 ${a===Infinity?"아직 한 번도 돌지 않았습니다":autoDays(a)+"째 멈춰 있습니다"}.</b> 매일 아침 6시에 PC에서 MILCO·DCIC 자료를 받습니다. PC가 꺼져 있었거나 작업이 고장 났을 수 있습니다. <span class="muted">관리 › 자동 업데이트에서 자세히 봅니다.</span>`;B.hidden=false}
+async function checkSxLogin(){checkAutoRun();if(demo||myRole!=="owner")return;
   for(const [kind,meta] of [["sx","sxmeta"],["capi","capimeta"]]){try{if(sessionStorage.getItem("pw-later-"+kind))continue}catch(e){}
     try{const d=await db.colf(meta).doc("status").get();if(d.exists&&d.data().need_password){promptSxPassword(true,kind);return}}catch(e){}}}
 /* '지금 업데이트' 요청: 자동 프로그램이 20분마다 확인해서 처리합니다 */
@@ -2925,17 +2931,20 @@ async function reqInfo(kind,s){let r=null;try{const d=await db.colf("updreq").do
    ${pending?`<div class="muted">요청을 받았습니다. 20분 안에 처리되고, 끝나면 이 화면과 첫 화면 알림에 결과가 나옵니다.</div>`:""}`}
 function bindReq(kind,rerender){document.querySelectorAll(`[data-req="${kind}"]`).forEach(b=>b.onclick=async()=>{b.disabled=true;b.textContent="요청 중…";
   try{await db.colf("updreq").doc(kind).set({at:Date.now(),by:me?.email||""});toast("업데이트를 요청했습니다. 20분 안에 처리됩니다");rerender()}catch(e){b.disabled=false;b.textContent="지금 업데이트";toast("요청하지 못했습니다 ("+(e.code||"오류")+")")}})}
+async function dcLine(){let d=null;try{const x=await db.colf("capimeta").doc("dairycloud_upload").get();d=x.exists?x.data():null}catch(e){return""}if(!d)return"";
+  const w=new Date(d.at||0).toLocaleString("ko-KR",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"}),u=d.uploaded||[],er=d.errors||[];
+  return`<div style="margin-top:6px"><b>DCIC → 데어리클라우드</b> <span class="pill ${er.length?(u.length?"w":"b"):"g"}">${d.dry?"시험":er.length?(u.length?"일부 오류":"실패"):"정상"}</span> <b>${esc(w)}</b> · 올림 ${d.dry?0:u.length}건${(d.nodata||[]).length?` · 검정 없음 ${d.nodata.length}곳`:""}${d.skip_count?` · 이미 있음 ${d.skip_count}`:""}</div>${!d.dry&&u.length?`<div class="muted">올린 것: ${u.map(esc).join(", ")}</div>`:""}${er.length?`<ul class="issues">${er.slice(0,4).map(e=>`<li><span class="pill b">오류</span><span>${esc(e)}</span></li>`).join("")}</ul>`:""}`}
 async function renderCapiSync(){const B=$("#capiSync");if(!B)return;let s=null;
   try{const d=await db.colf("capimeta").doc("status").get();s=d.exists?d.data():null}catch(e){B.innerHTML=`<h3>MILCO 검정자료</h3><div class="muted">상태를 읽지 못했습니다.</div>`;return}
   if(!B.isConnected)return;const req=await reqInfo("capi",s);
   const raws=Object.values(rawDocs);
   const when=s?new Date(s.at||0).toLocaleString("ko-KR",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"}):"";
-  B.innerHTML=`<h3>MILCO 검정자료 <span class="muted" style="font-weight:500">매달 2일·16일 · 인트라넷 고정(★) 목장</span></h3>
+  B.innerHTML=`<h3>MILCO 검정자료 <span class="muted" style="font-weight:500">매일 아침 6시 · 인트라넷 고정(★) 목장</span></h3>${autoAge(s)>=AUTO_STALE?`<div class="notice"><b>${s?autoDays(autoAge(s))+"째 새 기록이 없습니다.":"기록이 없습니다."}</b> 자동 작업이 멈췄을 수 있습니다. PC가 켜져 있는지 확인하거나 ‘지금 업데이트’를 눌러 보세요.</div>`:""}
    ${s?`<div><span class="pill ${s.ok?"g":(s.new||[]).length?"w":"b"}">${s.ok?"정상":(s.new||[]).length?"일부 오류":"실패"}</span> <b>${esc(when)}</b> 실행 · 고정 목장 ${+s.farms||0}곳 · 새 검정 ${(s.new||[]).length}건${s.same?` · 이미 있음 ${s.same}`:""}</div>
      ${(s.new||[]).length?`<div class="muted">새로 받은 것: ${s.new.map(esc).join(", ")}</div>`:""}
      ${(s.errors||[]).length?`<ul class="issues">${s.errors.slice(0,6).map(e=>`<li><span class="pill b">오류</span><span>${esc(e)}</span></li>`).join("")}</ul>`:""}
      ${s.need_password?`<div class="notice"><b>인트라넷 로그인이 실패했습니다.</b> 비밀번호가 바뀌었으면 새 비밀번호를 넣어 주세요.</div>`:""}`:`<div class="muted">아직 한 번도 실행되지 않았습니다.</div>`}
-   <div class="muted">받은 엑셀 ${raws.length}개 · 앱에서 검정 기록으로 바꾼 것 ${raws.filter(r=>r.done).length}개</div>
+   ${await dcLine()}<div class="muted">받은 엑셀 ${raws.length}개 · 앱에서 검정 기록으로 바꾼 것 ${raws.filter(r=>r.done).length}개</div>
    ${req}${myRole==="owner"?`<div class="rec-act"><button class="btn sm ${s?.need_password?"primary":""}" type="button" id="capiPw">인트라넷 비밀번호 바꾸기</button></div>`:""}`;
   bindReq("capi",renderCapiSync);if($("#capiPw"))$("#capiPw").onclick=()=>promptSxPassword(false,"capi")}
 /* 인트라넷에서 받은 MILCO 엑셀(milcoraw)을 앱의 MILCO 읽기로 검정 기록(milco)으로 바꿉니다. 편집 권한이 있는 사람이 앱을 열면 자동으로 */
