@@ -1148,7 +1148,7 @@ function reportText(data,id){
   return L.join("\n");
 }
 /* ---------- 새 버전 알림: 고칠 때마다 APP_VER를 올리면, 열려 있는 앱에 '새로고침' 안내가 뜹니다 ---------- */
-const APP_VER="2026-12-20.1";
+const APP_VER="2026-12-20.2";
 async function checkVersion(){try{const t=await fetch(location.pathname+"?vc="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=t.match(/const APP_VER="([^"]+)"/);if(m&&m[1]!==APP_VER)$("#verBanner").hidden=false}catch(e){}}
 /* 휴대폰에서 앱을 오래 뒤에 두면 서버 연결이 끊긴 채 화면이 예전 자료에 머무를 수 있어, 돌아올 때 다시 연결합니다 */
 let hidAt=0;
@@ -1172,8 +1172,8 @@ function breedSync(farm){const f=(farm||"").trim(),sx0=sxLatest(f,"");let sx=sx0
   const M=new Map();(t?.cows||[]).forEach(c=>{const k=cowKey(c.id);if(k&&!M.has(k))M.set(k,c)});
   const rows=[],near=(a,b)=>!!a&&!!b&&Math.abs(ymdGap(a,b))<=3;
   for(const k of new Set([...M.keys(),...S.keys()])){const c=M.get(k)||null,b=S.get(k)||null,d=dec[k]||null;
-    const cm=c&&c.dim!=null&&td?ymdAdd(td,-c.dim):"",cs=b&&b.dim!==""&&!isNaN(+b.dim)?ymdAdd(D,-b.dim):b?b.calv:"",ps=!!b&&b.state==="임신";
-    let as=b&&b.ai_days!==""&&!isNaN(+b.ai_days)?ymdAdd(D,-b.ai_days):"";if(as&&cs&&as<=cs)as="";
+    const cm=c&&c.dim!=null&&td?ymdAdd(td,-c.dim):"",cs=b&&b.dim!==""&&!isNaN(+b.dim)?ymdAdd(D,-b.dim):b?b.calv:"";let ps=!!b&&b.state==="임신";
+    let as=b&&b.ai_days!==""&&!isNaN(+b.ai_days)?ymdAdd(D,-b.ai_days):"";if(as&&cs&&as<=cs){/* 수정 뒤 250~300일에 분만이 감지됐으면 이미 낳은 소: smaXtec에 남은 임신 표시는 쓰지 않음 */const gd=ymdGap(cs,as);if(gd>=250&&gd<=300)ps=false;as=""}
     const ms=c?(c.status||"")+"|"+(c.last_ai||""):"";
     const mr=c?{st:c.status||"",ai:c.status!=="분만"&&c.last_ai&&(!cm||c.last_ai>cm)?c.last_ai:"",calv:cm}:null;
     const sr=b?{st:ps?"임신":as?"수정":b.dim!==""?"분만":"",ai:as,calv:cs}:null;
