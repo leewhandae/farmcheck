@@ -1148,7 +1148,7 @@ function reportText(data,id){
   return L.join("\n");
 }
 /* ---------- 새 버전 알림: 고칠 때마다 APP_VER를 올리면, 열려 있는 앱에 '새로고침' 안내가 뜹니다 ---------- */
-const APP_VER="2026-12-20.2";
+const APP_VER="2026-12-20.3";
 async function checkVersion(){try{const t=await fetch(location.pathname+"?vc="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=t.match(/const APP_VER="([^"]+)"/);if(m&&m[1]!==APP_VER)$("#verBanner").hidden=false}catch(e){}}
 /* 휴대폰에서 앱을 오래 뒤에 두면 서버 연결이 끊긴 채 화면이 예전 자료에 머무를 수 있어, 돌아올 때 다시 연결합니다 */
 let hidAt=0;
@@ -1171,7 +1171,8 @@ function breedSync(farm){const f=(farm||"").trim(),sx0=sxLatest(f,"");let sx=sx0
   dup.forEach(k=>S.delete(k));
   const M=new Map();(t?.cows||[]).forEach(c=>{const k=cowKey(c.id);if(k&&!M.has(k))M.set(k,c)});
   const rows=[],near=(a,b)=>!!a&&!!b&&Math.abs(ymdGap(a,b))<=3;
-  for(const k of new Set([...M.keys(),...S.keys()])){const c=M.get(k)||null,b=S.get(k)||null,d=dec[k]||null;
+  /* src "p": smaXtec·최근 검정에 없지만 번식기록표로 넣은 소(건유우, 센서 없는 소) */
+  for(const k of new Set([...M.keys(),...S.keys(),...Object.keys(dec).filter(k=>dec[k]&&dec[k].src==="p")])){const c=M.get(k)||null,b=S.get(k)||null,d=dec[k]||null;
     const cm=c&&c.dim!=null&&td?ymdAdd(td,-c.dim):"",cs=b&&b.dim!==""&&!isNaN(+b.dim)?ymdAdd(D,-b.dim):b?b.calv:"";let ps=!!b&&b.state==="임신";
     let as=b&&b.ai_days!==""&&!isNaN(+b.ai_days)?ymdAdd(D,-b.ai_days):"";if(as&&cs&&as<=cs){/* 수정 뒤 250~300일에 분만이 감지됐으면 이미 낳은 소: smaXtec에 남은 임신 표시는 쓰지 않음 */const gd=ymdGap(cs,as);if(gd>=250&&gd<=300)ps=false;as=""}
     const ms=c?(c.status||"")+"|"+(c.last_ai||""):"";
@@ -1212,7 +1213,7 @@ function bsAllHtml(f){const L=bsFarms();if(L.length<2)return"";const sum=k=>L.re
 function breedSyncHtml(Y){if(!Y)return"";const w=!readOnly,ed=r=>w&&bsEdit&&bsEdit.f===Y.f&&bsEdit.k===r.k;
   const C=Y.rows.filter(r=>r.kind==="c"),S=Y.rows.filter(r=>r.kind==="s"),I=Y.rows.filter(r=>r.kind==="i"),rest=Y.rows.filter(r=>["e","m","x"].includes(r.kind));
   const card=r=>`<div class="bsc"><div class="bsh"><b class="num">${esc(r.k)}</b><span class="pill ${r.kind==="c"?"b":"g"}" style="white-space:normal">${esc(r.type)}</span></div><div class="bsl"><span>지금</span><div>${bsRec(r.cur,r.P)}</div></div><div class="bsl"><span>smaXtec</span><div>${bsRec(r.P,r.cur)}</div></div>${ed(r)?bsForm(r):w?`<div class="bsb"><button type="button" class="btn sm primary" data-bs="apply" data-k="${esc(r.k)}">변경</button><button type="button" class="btn sm" data-bs="keep" data-k="${esc(r.k)}">유지</button><button type="button" class="btn sm" data-bs="edit" data-k="${esc(r.k)}">직접 고치기</button></div>`:""}</div>`;
-  const line=r=>`<div class="bsr"><b class="num">${esc(r.k)}</b><div>${bsRec(r.cur)}${r.info.length?`<br><span class="pill w" style="white-space:normal">${esc(r.info.join(", "))}</span>`:""}${r.d?`<br><small class="muted">${r.d.src==="h"?"직접 고친 기록":r.d.src==="k"?"확인하고 유지한 기록":r.d.src==="v"?"수의사 임신감정"+(r.d.vd?" "+bsMd(r.d.vd):"")+(r.d.vet?" · "+esc(r.d.vet):""):"확인하고 변경한 기록"}</small>`:r.kind==="m"&&!Y.none?`<br><small class="muted">smaXtec에 번식기록 없음</small>`:r.kind==="x"?`<br><small class="muted">MILCO 검정에 없음</small>`:""}</div>${w&&!ed(r)?`<button type="button" class="btn sm" data-bs="edit" data-k="${esc(r.k)}">고치기</button>`:""}${ed(r)?bsForm(r):""}</div>`;
+  const line=r=>`<div class="bsr"><b class="num">${esc(r.k)}</b><div>${bsRec(r.cur)}${r.info.length?`<br><span class="pill w" style="white-space:normal">${esc(r.info.join(", "))}</span>`:""}${r.d?`<br><small class="muted">${r.d.src==="h"?"직접 고친 기록":r.d.src==="k"?"확인하고 유지한 기록":r.d.src==="p"?"번식기록표로 넣은 소"+(r.d.vd?" "+bsMd(r.d.vd):""):r.d.src==="v"?"수의사 임신감정"+(r.d.vd?" "+bsMd(r.d.vd):"")+(r.d.vet?" · "+esc(r.d.vet):""):"확인하고 변경한 기록"}</small>`:r.kind==="m"&&!Y.none?`<br><small class="muted">smaXtec에 번식기록 없음</small>`:r.kind==="x"?`<br><small class="muted">MILCO 검정에 없음</small>`:""}</div>${w&&!ed(r)?`<button type="button" class="btn sm" data-bs="edit" data-k="${esc(r.k)}">고치기</button>`:""}${ed(r)?bsForm(r):""}</div>`;
   const det=(id,lab,body)=>`<details class="bsd" data-bsd="${id}"${bsOpen[id]?" open":""}><summary>${lab}</summary>${body}</details>`;
   const SRC={v:"수의사 임신감정",s:"smaXtec으로 변경",k:"지금 기록 유지",h:"직접 고침",u:"되돌림"},last=new Set(),tm=x=>{const d=new Date(x);return`${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`};
   const log=Y.log.map(x=>{const top=!last.has(x.k);last.add(x.k);return`<div class="bsr"><b class="num">${esc(x.k)}</b><div><small class="muted">${tm(x.at)} · ${SRC[x.src]||""}${x.by?" · "+esc(String(x.by).split("@")[0]):""}</small><br>전: ${bsRec(x.from)}<br>후: ${bsRec(x.to)}</div>${w&&top&&x.src!=="u"?`<button type="button" class="btn sm" data-bs="undo" data-k="${esc(x.k)}" data-at="${+x.at||0}">되돌리기</button>`:""}</div>`}).join("");
