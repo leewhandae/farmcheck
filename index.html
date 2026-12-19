@@ -1017,13 +1017,28 @@ function farmData(name){
   ms.sort((a,b)=>a.month.localeCompare(b.month));
   return{ins,ms};
 }
+/* 일별 납유량(ℓ): milk 문서의 daily {"01":1234.5,…} 를 날짜순으로 모아 보여줍니다 */
+function dailyOf(farm){const f=farm.trim(),o=[];Object.values(milkDocs).forEach(d=>{if(d.farm===f&&d.daily)Object.entries(d.daily).forEach(([k,v])=>{const n=num(v);if(n!=null&&/^\d\d$/.test(k))o.push([d.month+"-"+k,n])})});return o.sort((a,b)=>a[0].localeCompare(b[0]))}
+function dailyCard(farm){
+  const D=dailyOf(farm);if(!D.length)return"";
+  const avg=a=>a.length?a.reduce((t,x)=>t+x[1],0)/a.length:null,L=D[D.length-1],w=avg(D.slice(-7)),pw=D.length>=14?avg(D.slice(-14,-7)):null;
+  const mon=L[0].slice(0,7),M=D.filter(x=>x[0].startsWith(mon)),sum=M.reduce((t,x)=>t+x[1],0);
+  const q=num(String((farmDocOf(farm.trim())[1]||{}).quota||"").replace(/,/g,"")),R=D.slice(-30);
+  const dd=x=>`${+x.slice(5,7)}/${+x.slice(8)}`;const df=w!=null&&pw!=null?w-pw:null;
+  return`<h2>일별 납유량 <small class="muted" style="font-size:14px;font-weight:600">${dd(L[0])}까지</small></h2><div class="card stack"><div class="kv">
+   <div><span>${dd(L[0])} 납유량</span><b class="num">${fmt(L[1],0)}<small style="font-size:13px"> ℓ</small></b>${q?`<em class="muted">쿼터 ${fmt(q,0)}ℓ의 ${fmt(L[1]/q*100,0)}%</em>`:""}</div>
+   <div><span>최근 7일 평균</span><b class="num">${fmt(w,0)}<small style="font-size:13px"> ℓ</small></b>${df!=null?`<em class="muted">앞 7일보다 ${df>=0?"+":""}${fmt(df,0)}ℓ</em>`:""}</div>
+   <div><span>${+mon.slice(5)}월 누계</span><b class="num">${fmt(sum,0)}<small style="font-size:13px"> ℓ</small></b><em class="muted">${M.length}일 · 하루 평균 ${fmt(sum/M.length,0)}ℓ</em></div></div>
+   ${lineChart(R.map(x=>dd(x[0])),[{n:"납유량 ℓ",c:"accent",v:R.map(x=>x[1])}],{label:"최근 30일 납유량",dec:0})}
+   <details><summary>날짜별 보기 (${D.length}일)</summary><div class="tblwrap"><table class="t"><thead><tr><th>날짜</th><th>납유량 ℓ</th><th>전날 대비</th></tr></thead><tbody>${D.map((x,i)=>[x,i?x[1]-D[i-1][1]:null]).reverse().map(([x,c])=>`<tr><td>${esc(x[0])}</td><td><b>${fmt(x[1],1)}</b></td><td>${c==null?"–":(c>=0?"+":"")+fmt(c,1)}</td></tr>`).join("")}</tbody></table></div></details></div>`;
+}
 function renderHistory(){
   const H=$("#history");const n=cur.farm.trim();
   $("#histTitle").textContent=n?`${n} 누적 데이터`:"목장 누적 데이터";
   if(!n){H.innerHTML=`<div class="empty">점검표에 목장 이름을 넣으면 그 목장의 납유량·유성분 기록이 여기에 쌓입니다.</div>`;return}
   const{ins,ms}=farmData(n);const insP=ins.filter(r=>perCow(r.data)!=null||num(r.data.prod?.milk)!=null);
   const md=r=>r.data.date?r.data.date.slice(2).replace(/-/g,"."):"–";
-  let h=`<div class="card stack"><h3>납유량·두당 유량 <span class="muted" style="font-weight:500">점검일별 ${insP.length}회</span></h3>`;
+  let h=dailyCard(n)+`<div class="card stack"><h3>납유량·두당 유량 <span class="muted" style="font-weight:500">점검일별 ${insP.length}회</span></h3>`;
   h+=lineChart(insP.map(md),[{n:"두당 유량",c:"accent",v:insP.map(r=>perCow(r.data))}],{label:"두당 유량 추세",dec:1});
   h+=insP.length?`<div class="tblwrap"><table class="t"><thead><tr><th>점검일</th><th>납유량 kg</th><th>착유우</th><th>두당 kg</th><th>점검 점수</th></tr></thead><tbody>${insP.slice().reverse().map(r=>`<tr class="${r.now?"now":""}"><td>${esc(r.data.date)}</td><td>${fmt(num(r.data.prod?.milk),0)}</td><td>${esc(r.data.herd?.milking||"–")}</td><td><b>${fmt(perCow(r.data))}</b></td><td>${total(r.data)??"–"}</td></tr>`).join("")}</tbody></table></div>`:`<div class="muted">아직 납유량을 넣은 점검이 없습니다.</div>`;
   h+=`</div><div class="card stack"><h3>월별 유성분 <span class="muted" style="font-weight:500">${ms.length}개월</span></h3>`;
@@ -1450,7 +1465,7 @@ function renderReport(){
   const milkCard=`<h2>납유 · 유성분 <small class="muted" style="font-size:14px;font-weight:600">${+selMonth.slice(5)}월</small></h2>
   <div class="card"><div class="kv"><div><span>일 납유량</span><b class="num">${fmt(num(d.prod.milk),0)}<small style="font-size:13px"> kg</small></b>${quota?`<em class="muted">쿼터 ${fmt(quota,0)}ℓ</em>`:""}</div><div><span>두당 유량</span><b class="num">${fmt(pc)}<small style="font-size:13px"> kg</small></b></div>
    <div><span>유지방 / 유단백</span><b class="num">${fmt(a.fat,2)} / ${fmt(a.prot,2)}</b></div><div><span>체세포</span><b class="num">${fmt(a.scc,0)}<small style="font-size:13px">천</small></b>${a.scc!=null?`<span class="pill ${gl}" style="align-self:flex-start">${gt}</span>`:""}</div></div>
-   ${bact?`<div class="muted" style="margin-top:8px">세균수: ${bact}</div>`:""}</div>`;
+   ${bact?`<div class="muted" style="margin-top:8px">세균수: ${bact}</div>`:""}</div>${dailyCard(cur.farm||"")}`;
   const insp=`<div class="card"><div class="score"><span class="big num" style="color:var(--${toneVar(tone(t))})">${t??"–"}</span><div>
    <b>종합 점수 <small class="muted">${esc(d.date||"")}</small></b><div class="muted">${answered}/${all}개 항목 점검 · 양호 2점, 주의 1점, 불량 0점 환산</div>
    ${delta!=null?`<div style="font-size:13px;margin-top:2px">지난 점검(${esc(p.data.date)}) ${pt}점 대비 <b style="color:var(--${delta>=0?"good":"bad"})">${delta>=0?"+":""}${delta}</b></div>`:""}</div></div></div>
@@ -1965,7 +1980,7 @@ async function saveMilk(){
   let id=milkIdFor(f,selMonth);if(!id&&!hasMilk())return;
   mSaving=true;setStatus("","저장 중…");
   try{if(!id){id=mcol.doc().id;mIdCache[f+"|"+selMonth]=id}
-    const body={farm:f,month:selMonth,weeks:clone(mcur),bact:clone(mbact),updatedAt:Date.now()};milkDocs[id]=body;await mcol.doc(id).set(body);logAct("milk",f);setStatus("ok",savedText())}
+    const body={farm:f,month:selMonth,weeks:clone(mcur),bact:clone(mbact),...(milkDocs[id]?.daily?{daily:milkDocs[id].daily}:{}),updatedAt:Date.now()};milkDocs[id]=body;await mcol.doc(id).set(body);logAct("milk",f);setStatus("ok",savedText())}
   catch(e){setStatus("err",errText(e));if(e.code==="unavailable")setTimeout(saveMilk,1500+Math.random()*1500)}
   mSaving=false;if(mPending){mPending=false;saveMilk()}
 }
@@ -2719,7 +2734,7 @@ function startApp(colf){
   col.onSnapshot(s=>{if(!s.metadata.fromCache)clearTimeout(lt);records=s.docs.map(d=>({id:d.id,data:normalize(d.data())}));refreshViews();
     if(!curId&&!cur.farm&&records.length&&!readOnly)setStatus("","기록 "+records.length+"건")},
    e=>{clearTimeout(lt);setStatus("err",e?.code==="permission-denied"?"권한이 없습니다":"기록을 불러오지 못했습니다")});
-  mcol.onSnapshot(s=>{const m={};s.docs.forEach(d=>{const x=d.data();m[d.id]={farm:String(x.farm||""),month:String(x.month||""),weeks:normWeeks(x.weeks),bact:normBact(x.bact),updatedAt:x.updatedAt||0}});milkDocs=m;
+  mcol.onSnapshot(s=>{const m={};s.docs.forEach(d=>{const x=d.data();m[d.id]={farm:String(x.farm||""),month:String(x.month||""),weeks:normWeeks(x.weeks),bact:normBact(x.bact),...(x.daily?{daily:x.daily}:{}),updatedAt:x.updatedAt||0}});milkDocs=m;
     if(!mTimer&&!mSaving){const d=cur.farm.trim()?milkFor(cur.farm,selMonth):null;if(d&&(JSON.stringify(d.weeks)!==JSON.stringify(mcur)||JSON.stringify(d.bact)!==JSON.stringify(mbact))){mcur=clone(d.weeks);mbact=clone(d.bact);paintWeeks()}}
     refreshViews()},e=>{});
   mcolM.onSnapshot(s=>{const m={};s.docs.forEach(d=>{m[d.id]=d.data()});milcoDocs=m;milcoLoaded=true;milcoChanged();showUpdates()},e=>{});
