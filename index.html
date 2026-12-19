@@ -2736,7 +2736,7 @@ function startApp(colf){
    e=>{clearTimeout(lt);setStatus("err",e?.code==="permission-denied"?"권한이 없습니다":"기록을 불러오지 못했습니다")});
   mcol.onSnapshot(s=>{const m={};s.docs.forEach(d=>{const x=d.data();m[d.id]={farm:String(x.farm||""),month:String(x.month||""),weeks:normWeeks(x.weeks),bact:normBact(x.bact),...(x.daily?{daily:x.daily}:{}),updatedAt:x.updatedAt||0}});milkDocs=m;
     if(!mTimer&&!mSaving){const d=cur.farm.trim()?milkFor(cur.farm,selMonth):null;if(d&&(JSON.stringify(d.weeks)!==JSON.stringify(mcur)||JSON.stringify(d.bact)!==JSON.stringify(mbact))){mcur=clone(d.weeks);mbact=clone(d.bact);paintWeeks()}}
-    refreshViews()},e=>{});
+    refreshViews();showUpdates()},e=>{});
   mcolM.onSnapshot(s=>{const m={};s.docs.forEach(d=>{m[d.id]=d.data()});milcoDocs=m;milcoLoaded=true;milcoChanged();showUpdates()},e=>{});
   if(!readOnly&&!demo)watchMilcoRaw(colf);
   colf("farms").onSnapshot(s=>{const m={};s.docs.forEach(d=>{const x=d.data();if(typeof x.name==="string"&&x.name.trim())m[d.id]={...x,name:x.name.trim()}});farmDocs=m;refreshViews()},e=>{});
@@ -2996,16 +2996,26 @@ function alertClick(e){const c=e.target.closest("[data-alc]");if(c){openAlertCow
   const a=e.target.closest("[data-alf]");if(a)openAlerts(a.dataset.alf)}
 ["#alertBox","#updBanner","#ov"].forEach(s=>$(s).addEventListener("click",alertClick));
 /* 첫 화면 알림: 이 기기에서 마지막으로 본 뒤 새로 들어온 자동 업데이트 */
+function milkNews(seen){const o={};Object.values(milkDocs).forEach(d=>{if(d.daily&&d.updatedAt>seen)o[d.farm]=1});
+  return Object.keys(o).map(farm=>{const D=dailyOf(farm),l=D[D.length-1];return{farm,day:l[0],v:l[1]}}).sort((a,b)=>b.day.localeCompare(a.day)||a.farm.localeCompare(b.farm,"ko"))}
+/* 카톡 공유 글: 앱에 새로 들어온 내용만, 목장 이름과 한 줄 요약 */
+function updText(lf,mk){const L=["[목장앱 업데이트]"],md=t=>`${+t.slice(5,7)}/${+t.slice(8)}`;
+  if(lf.length)L.push("","■ 검정 성적",...lf.map(([f,t])=>`${f} ${md(t)}`));
+  if(mk.length)L.push("","■ 납유량",...mk.map(x=>`${x.farm} ${md(x.day)} ${fmt(x.v,0)}ℓ`));return L.join("\n")}
+async function shareText(text){if(navigator.share){try{await navigator.share({text});return}catch(e){if(e&&e.name==="AbortError")return}}copyText(text,"복사했습니다. 카톡에 붙여넣으세요")}
 function showUpdates(){renderAlerts();const B=$("#updBanner");if(!B)return;let seen=0;try{seen=+localStorage.getItem("farmcheck-seen")||0}catch(e){}
   const newM=Object.values(milcoDocs).filter(d=>d.auto&&(d.uploadedAt||0)>seen);
   const sxAt=Math.max(0,...Object.values(sxDocs).filter(d=>d.source==="api").map(d=>d.updatedAt||0));
   const sxNew=sxAt>seen;
-  if(!newM.length&&!sxNew){B.hidden=true;return}
+  const mk=milkNews(seen);
+  if(!newM.length&&!sxNew&&!mk.length){B.hidden=true;return}
   const latest={};newM.forEach(d=>{if(!latest[d.farm]||d.testDate>latest[d.farm])latest[d.farm]=d.testDate});
   const lf=Object.entries(latest).sort((a,b)=>b[1].localeCompare(a[1]));
   const items=[];if(newM.length)items.push(`<b>MILCO 검정자료 ${newM.length}건 · ${lf.length}개 목장</b><br>최신: ${lf.slice(0,8).map(([f,t])=>`<button type="button" class="up-f" data-upf="${esc(f)}">${esc(f)} ${esc(t.slice(5).replace("-","/"))}</button>`).join(", ")}${lf.length>8?" 외":""}`);
   if(sxNew)items.push(`<b>smaXtec 현황</b> ${new Date(sxAt).toLocaleString("ko-KR",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"})} 갱신`);
-  B.innerHTML=`<div style="display:flex;gap:10px;align-items:flex-start"><div style="flex:1"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg> <b>새로 들어온 자료</b><br>${items.join("<br>")}</div><button class="btn sm" type="button" id="updOk">확인</button></div>`;B.hidden=false;
+  if(mk.length)items.push(`<b>납유량·유성분 ${mk.length}개 목장</b> ${+mk[0].day.slice(5,7)}/${+mk[0].day.slice(8)}까지<br>${mk.slice(0,8).map(x=>`<button type="button" class="up-f" data-upf="${esc(x.farm)}">${esc(x.farm)}</button>`).join(", ")}${mk.length>8?" 외":""}`);
+  B.innerHTML=`<div style="display:flex;gap:10px;align-items:flex-start"><div style="flex:1"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg> <b>새로 들어온 자료</b><br>${items.join("<br>")}</div><div style="display:flex;flex-direction:column;gap:8px"><button class="btn sm" type="button" id="updOk">확인</button><button class="btn sm primary" type="button" id="updShare">카톡 공유</button></div></div>`;B.hidden=false;
+  $("#updShare").onclick=()=>shareText(updText(lf,mk));
   $("#updOk").onclick=()=>{try{localStorage.setItem("farmcheck-seen",String(Date.now()))}catch(e){}B.hidden=true}}
 async function processMilcoRaw(docs){if(rawBusy||readOnly||demo)return;if(!docs.some(d=>d.data?.b64))return;if(!(await loadXLSX()))return;rawBusy=true;let n=0;const added=[];
   try{for(const {id,data:x} of docs){if(!rawRetry(x))continue;
