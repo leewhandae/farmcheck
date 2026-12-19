@@ -726,7 +726,7 @@ def _s(v):
 
 def breed_rows(animals, todos):
     """개체별 번식기록(수정일·수정후일수·임신상태·최근발정·임신감정). lifecycle+todos만 사용(추가 API 없음).
-    번식정보 있는 개체만 넣음(건유·육성 전체는 제외)."""
+    번식정보나 분만 기록이 있는 개체만 넣음(수정 전 육성우는 제외)."""
     pc = {}  # 임신감정 예정/결과: todos의 pregnancy_check
     for t in todos:
         d = t.get("data") if isinstance(t.get("data"), dict) else {}
@@ -744,7 +744,8 @@ def breed_rows(animals, todos):
         heat = lc.get("last_heat_date")
         st = str(lc.get("state") or "").lower()
         aid = a.get("_id")
-        if not (ai or heat or st in ("pregnant", "open", "inseminated", "cycling") or aid in pc):
+        calved = lc.get("last_calving_date") or lc.get("last_calving_detection")  # 갓 분만해 아직 발정·수정이 없는 소도 넣음
+        if not (ai or heat or calved or st in ("pregnant", "open", "inseminated", "cycling") or aid in pc):
             continue
         days = ""
         if isinstance(ai, str):
