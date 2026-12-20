@@ -719,6 +719,12 @@ body:not([data-view="home"]) #autoBanner{display:none}#autoBanner:not([hidden]){
 .h-k .h-f{padding:4px 0}.h-k ul{margin:4px 0 0;padding-left:1.15em;line-height:1.65}.h-i .h-say{background:var(--accent-soft);color:var(--fg);border-radius:var(--r-sm);padding:10px 12px;font-size:16px;margin-top:10px}.h-say b{white-space:nowrap}.h-b{display:flex;gap:8px;margin-top:10px}.h-b .btn{flex:1;min-height:48px;white-space:nowrap}
 h2.rep-t{font-size:23px;letter-spacing:-.01em;color:var(--fg);margin:4px 0 0}.rep-more{width:100%;min-height:52px;font-size:16px;font-weight:700}
 .h-core{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px;word-break:keep-all}#v-home{margin-top:12px}#updBanner+*:not([hidden]){margin-top:10px}.h-kv em{font-style:normal;font-size:14px}.h-core .h-kv{grid-template-columns:repeat(3,minmax(0,1fr))}.h-core h3{font-size:19px;margin:18px 0 6px}.h-core ol{margin:0;padding-left:1.3em;display:grid;gap:12px;line-height:1.5}.h-core li b{display:block;font-size:17px}.h-core li span{display:block}.h-core li em{display:block;font-style:normal;font-weight:700}.h-core li small{font-weight:400;color:var(--muted);font-size:14px}.h-core .btn{width:100%;min-height:50px;margin-top:14px}.h-good{background:var(--good-soft);border-radius:var(--r-sm);padding:9px 12px;margin:14px 0 0;font-weight:600}
+.v-list{padding-bottom:16px}.v-f{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-height:72px;padding:12px 0;border:0;border-top:1px solid var(--line);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}.v-f b{display:block;font-size:18px}.v-f small{display:block;font-size:15px;color:var(--muted);line-height:1.5}.v-f .v-w{color:var(--warn);font-weight:700}.v-f em{font-style:normal;font-size:14px;color:var(--muted);text-align:right;white-space:nowrap}.v-f em b{font-size:23px;color:var(--fg)}.v-h{font-size:19px;margin:0}
+.v-back{font-size:16px}.v-top{display:flex;justify-content:space-between;align-items:flex-end;gap:12px}.v-top label{font-size:14px;color:var(--muted)}.v-top input{display:block;min-height:46px;font-size:16px;width:150px}
+.v-gh{width:100%;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;padding:4px 0;min-height:52px;align-items:center}.v-gh h3 small{display:block;font-size:15px;font-weight:400;color:var(--muted);margin-top:2px}.v-gh>b::after{content:"";display:inline-block;width:9px;height:9px;margin:0 3px 5px 10px;border:solid var(--muted);border-width:0 2px 2px 0;transform:rotate(45deg)}.v-gh[aria-expanded=true]>b::after{transform:rotate(225deg);margin-bottom:0}
+.v-r{border-top:1px solid var(--line);padding:10px 0 14px}.v-r.on{background:var(--accent-soft);margin:0 -16px;padding-left:16px;padding-right:16px}.v-t{display:flex;align-items:center;gap:12px;min-height:44px}.v-n{border:0;background:none;color:inherit;font:inherit;font-size:25px;font-weight:800;padding:4px 0;min-height:44px;cursor:pointer}.v-t>b{flex:1;font-size:17px}.v-x{border:0;background:none;color:var(--muted);font:inherit;font-size:15px;min-height:44px;padding:0 4px;cursor:pointer;text-decoration:underline;text-underline-offset:4px}.v-x.on{color:var(--bad);font-weight:700}.h-i .v-r p{margin:0 0 8px;font-size:16px;color:var(--fg)}
+.v-b{display:flex;gap:8px}.v-b button{flex:1 1 0;min-width:0;min-height:52px;padding:4px 2px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--surface);color:var(--fg);font:inherit;font-size:16px;font-weight:700;white-space:nowrap;cursor:pointer}.v-b button.on{background:var(--accent);border-color:var(--accent);color:var(--surface)}.v-b button.on.o{background:var(--bad);border-color:var(--bad)}.v-i{display:grid;gap:8px;margin-top:10px}.v-i label{font-size:15px;color:var(--muted)}.v-i input,.v-top input{border:1px solid var(--line);border-radius:var(--r-sm);background:var(--surface);color:var(--fg);padding:6px 10px;font-family:inherit}.v-i input{display:block;width:100%;min-height:46px;font-size:16px}.v-i label input{margin-top:3px}.v-u{margin-top:10px}.v-e{width:100%;min-height:48px}
+.v-save{position:sticky;bottom:calc(74px + env(safe-area-inset-bottom));z-index:6;display:flex;gap:8px;margin:14px -8px 0;padding:8px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);box-shadow:0 4px 18px rgb(0 0 0 / .18)}.v-save .primary{flex:1;min-height:52px;font-size:18px}.v-save .btn:last-child{min-width:78px}.v-kv b{font-size:20px}@media(max-width:899px){.v-pr{display:none}}
 </style>
 
 <header class="top"><div class="top-in">
@@ -1263,7 +1269,7 @@ function reportText(data,id){
   return L.join("\n");
 }
 /* ---------- 새 버전 알림: 고칠 때마다 APP_VER를 올리면, 열려 있는 앱에 '새로고침' 안내가 뜹니다 ---------- */
-const APP_VER="2026-12-20.10";
+const APP_VER="2026-12-20.11";
 async function checkVersion(){try{const t=await fetch(location.pathname+"?vc="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=t.match(/const APP_VER="([^"]+)"/);if(m&&m[1]!==APP_VER)$("#verBanner").hidden=false}catch(e){}}
 /* 휴대폰에서 앱을 오래 뒤에 두면 서버 연결이 끊긴 채 화면이 예전 자료에 머무를 수 있어, 돌아올 때 다시 연결합니다 */
 let hidAt=0;
@@ -1278,9 +1284,9 @@ function sxBreed(v){return Array.isArray(v)?v.slice(0,200).filter(r=>r&&typeof r
 /* 확인한 변경은 ration 컬렉션의 brd_<목장> 문서에 둡니다: dec = 소마다 지금 쓰는 확인 기록, log = 지우지 않는 변경 이력 */
 const brdId=f=>"brd_"+sanId((f||"").trim());
 let bsEdit=null,bsOpen={},bsBusy=false;
-function breedSync(farm){const f=(farm||"").trim(),sx0=sxLatest(f,"");let sx=sx0&&(sx0.breed||[]).length?sx0:null;
+function breedSync(farm,force){const f=(farm||"").trim(),sx0=sxLatest(f,"");let sx=sx0&&(sx0.breed||[]).length?sx0:null;
   /* smaXtec이 없는 목장도 수의사 임신감정·직접 고친 확인 기록이 있으면 그 기록을 씁니다 */
-  if(!sx){if(!Object.keys((rationDocs[brdId(f)]||{}).dec||{}).length)return null;sx={date:new Date(Date.now()+324e5).toISOString().slice(0,10),breed:[],none:true}}
+  if(!sx){if(!force&&!Object.keys((rationDocs[brdId(f)]||{}).dec||{}).length)return null;sx={date:new Date(Date.now()+324e5).toISOString().slice(0,10),breed:[],none:true}}
   const t=farmTests(f).find(x=>(x.cows||[]).length)||null,D=sx.date,td=t?.testDate||"",S=new Map(),dup=new Set(),store=rationDocs[brdId(f)]||{},dec=store.dec||{};
   for(const b of sx.breed){const k=cowKey(b.no);if(!k)continue;if(S.has(k)){dup.add(k);continue}S.set(k,b)}
   dup.forEach(k=>S.delete(k));
@@ -1303,7 +1309,7 @@ function breedSync(farm){const f=(farm||"").trim(),sx0=sxLatest(f,"");let sx=sx0
       if(mr&&d.ms!==ms&&(mr.calv&&(!cur.calv||ymdGap(mr.calv,cur.calv)>10)||mr.ai&&(!cur.ai||mr.ai>cur.ai||near(mr.ai,cur.ai)))){const keep=cur.st==="임신"&&near(mr.ai,cur.ai);cur={...mr,st:keep?"임신":mr.st};by="m"}}
     let type="",hard=false,P=null;const info=[];
     if(b&&(mr||d)){const cg=cs&&cur.calv?ymdGap(cs,cur.calv):0,fresh=cg>=250,conf=!fresh&&Math.abs(cg)>10;
-      const newer=!!as&&(!cur.calv||as>cur.calv)&&(!cur.ai||ymdGap(as,cur.ai)>3);
+      const newer=!!as&&!(by==="d"&&d.src!=="s"&&d.vd&&cur.st==="분만"&&as<=d.vd)&&(!cur.calv||as>cur.calv)&&(!cur.ai||ymdGap(as,cur.ai)>3);
       if(fresh){if(b.calv&&Math.abs(ymdGap(cs,b.calv))>3){type="분만 감지, 등록 안 됨";hard=true}else type="새 분만"}
       else if(newer){if(cur.st==="임신"){type=ps?"임신 수정일 다름":"임신 뒤 다시 수정";hard=true}else type=ps?"임신 확인":"새 수정"}
       else if(ps&&cur.st!=="임신"){if(!as||near(as,cur.ai))type="임신 확인";else{type="smaXtec은 임신";hard=true}}
@@ -1349,14 +1355,14 @@ function breedSyncHtml(Y){if(!Y)return"";const w=!readOnly,ed=r=>w&&bsEdit&&bsEd
   ${Y.log.length?det("l",`변경 이력 ${Y.log.length}건`,log):""}
   <div class="muted" style="margin-top:8px;font-size:13px">변경하기 전 기록은 이력에 남고 되돌릴 수 있습니다. smaXtec과 MILCO 원본은 바꾸지 않습니다.${Y.dup.length?` smaXtec에 같은 번호가 둘 이상이라 뺀 소: ${esc(Y.dup.join(", "))}.`:""}</div></div>`}
 /* 확인 결과 저장: 소마다 확인 기록을 합쳐 넣고 이력은 덧붙이기만 합니다 */
-async function bsSave(f,list,msg){if(bsBusy||readOnly||!db)return;bsBusy=true;const id=brdId(f),old=rationDocs[id]||{},at=Date.now(),by=(me&&me.email)||"",dec={},log=[];
-  list.forEach((x,i)=>{dec[x.k]=x.dec?{...x.dec,at:x.dec.at||at,by:x.dec.by||by}:null;log.push({k:x.k,from:x.from,to:x.to,src:x.src,prev:(old.dec||{})[x.k]||null,at:at+i,by})});
+async function bsSave(f,list,msg){if(bsBusy||readOnly||!db)return false;let ok=true;bsBusy=true;const id=brdId(f),old=rationDocs[id]||{},at=Date.now(),by=(me&&me.email)||"",dec={},log=[];
+  list.forEach((x,i)=>{dec[x.k]=x.dec?{...x.dec,at:x.dec.at||at,by:x.dec.by||by}:null;log.push({k:x.k,from:x.from,to:x.to,src:x.src,prev:(old.dec||{})[x.k]||null,at:at+i,by,...(x.vis?{vis:x.vis}:{})})});
   try{const FV=!demo&&window.firebase&&firebase.firestore&&firebase.firestore.FieldValue;
     const job=db.colf("ration").doc(id).set({nutFor:f,dec:FV?dec:{...(old.dec||{}),...dec},log:FV?FV.arrayUnion(...log):[...(old.log||[]),...log],at,by},{merge:true});const late=await Promise.race([Promise.resolve(job).then(()=>0),new Promise(r=>setTimeout(()=>r(1),7000))]);if(late)Promise.resolve(job).catch(()=>toast("번식기록 변경을 저장하지 못했습니다. 다시 확인해 주세요"));
     const now=rationDocs[id]||old,have=new Set((now.log||[]).map(x=>x.at+"|"+x.k));rationDocs={...rationDocs,[id]:{...now,nutFor:f,dec:{...(now.dec||{}),...dec},log:[...(now.log||[]),...log.filter(x=>!have.has(x.at+"|"+x.k))],at,by}};
     bsEdit=null;try{logAct("breed",f)}catch(_){}toast(late?"인터넷이 느립니다. 연결되면 저장됩니다":msg)}
-  catch(e){toast("저장하지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요")}
-  bsBusy=false;if(!$("#v-report").hidden)renderReport()}
+  catch(e){ok=false;toast("저장하지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요")}
+  bsBusy=false;if(!$("#v-report").hidden)renderReport();return ok}
 const bsItem=(r,to,src)=>({k:r.k,from:r.cur,to,src,dec:{...to,ms:r.ms,xs:r.xs,src}});
 $("#v-report").addEventListener("toggle",e=>{const k=e.target.dataset&&e.target.dataset.bsd;if(k)bsOpen[k]=e.target.open},true);
 $("#v-report").addEventListener("click",async e=>{const g=e.target.closest("[data-bsgo]");if(!g)return;bsEdit=null;bsOpen={s:true,c:true,a:false};const n=g.dataset.bsgo;if(n===(cur.farm||"").trim())renderReport();else await selectFarm(n);setTimeout(()=>{const t=$("#bsTop");if(t){t.style.scrollMarginTop="130px";t.scrollIntoView()}},150)});
@@ -2146,7 +2152,7 @@ document.querySelectorAll(".tabs [data-tab]").forEach(b=>b.addEventListener("cli
 function moreOpen(v){$("#morePop").hidden=!v;$("#moreBtn").setAttribute("aria-expanded",v)}
 $("#moreBtn").addEventListener("click",()=>moreOpen($("#morePop").hidden));document.addEventListener("click",e=>{if(!e.target.closest("#morePop,#moreBtn"))moreOpen(false)});
 $("#v-home").addEventListener("click",homeClick);
-$("#v-report").addEventListener("click",e=>{if(e.target.closest("[data-hs]"))homeClick(e);if(e.target.closest("#repMore")){repOpen=!repOpen;renderReport()}});
+$("#v-report").addEventListener("click",e=>{if(e.target.closest("[data-hs]"))homeClick(e);const vf=e.target.closest("[data-vf]");if(vf)openVet(vf.dataset.vf);if(e.target.closest("#repMore")){repOpen=!repOpen;renderReport()}});
 document.body.dataset.view="home";
 /* 현장점검 안에서 점검 항목 ↔ 개체관찰 전환 */
 let ckPane=(()=>{try{return localStorage.getItem("ckPane")||"insp"}catch(e){return"insp"}})();
@@ -3275,13 +3281,14 @@ function homeHtml(A){const all=(k,t)=>A.flatMap(o=>o[k].map(x=>({f:o.f,id:x[0],n
   const K=A.map(o=>({o,k:keepScore(o)})).sort((a,b)=>b.k.s-a.k.s||a.o.f.localeCompare(b.o.f,"ko")),done=K.filter(x=>x.o.contact&&Date.now()-x.o.contact<7*864e5),todo=K.filter(x=>!done.includes(x)&&x.k.s>0);
   const card=({o,k})=>{const c=farmCore(o)[0];return`<section class="h-i h-k"><div class="h-h"><h3><button type="button" class="h-f" data-hgo="${esc(o.f)}">${esc(o.f)}</button></h3><span class="muted">${k.d==null?"연락 기록 없음":k.d>0?k.d+"일 전 연락":"오늘 연락"}</span></div><ul>${k.w.slice(0,3).map(x=>`<li>${esc(x)}</li>`).join("")}</ul>${c?`<p class="h-say">${esc(c.say)}${c.w?` <b>지키는 돈 ${c.per}${won(c.w)}</b>`:""}</p>`:""}<div class="h-b"><button type="button" class="btn primary" data-hs="${esc(o.f)}">카톡으로 보내기</button>${readOnly?"":`<button type="button" class="btn" data-hd="${esc(o.f)}">연락했어요</button>`}</div></section>`};
   return`<p class="h-s h-top">먼저 도움을 주면 거래가 이어져요. 연락할 이유가 많은 순서예요.</p>${todo.slice(0,homeOpen.keep?99:5).map(card).join("")||`<p class="h-none">지금 먼저 연락할 목장이 없어요.</p>`}${todo.length>5?`<button type="button" class="h-m" data-hm="keep">${homeOpen.keep?"접기":`나머지 ${todo.length-5}곳 보기`}</button>`:""}${done.length?`<section class="h-i"><div class="h-h"><h3>이번 주 연락한 목장</h3><b class="num">${done.length}곳</b></div><p>${done.map(x=>esc(hCut(x.o.f))).join(", ")}</p></section>`:""}`}
-function renderHome(){const V=$("#v-home");if(!V||V.hidden)return;const S=[["d","오늘"],["w","이번 주"],["m","이달"],...(readOnly?[]:[["k","거래유지"]])];if(!S.some(x=>x[0]===homeSeg))homeSeg="d";
+function renderHome(){const V=$("#v-home");if(!V||V.hidden)return;const S=[["d","오늘"],["w","이번 주"],["m","이달"],["v","검진"],...(readOnly?[]:[["k","거래유지"]])];if(!S.some(x=>x[0]===homeSeg))homeSeg="d";const ae=document.activeElement;if(homeSeg==="v"&&ae&&ae.dataset&&ae.dataset.vi&&V.contains(ae)&&!vtTap)return;
   const seg=`<div class="seg2 h-seg">${S.map(([k,l])=>`<button type="button" data-hseg="${k}" class="${k===homeSeg?"on":""}" aria-pressed="${k===homeSeg}">${l}</button>`).join("")}</div>`;
   if(!HX.ready){V.innerHTML=seg+`<div class="card muted">최신 자료를 확인하고 있어요…</div>`;return}
+  if(homeSeg==="v"){V.innerHTML=seg+(HX.offline?`<div class="notice">인터넷이 약해 이 기기에 저장된 자료로 보여 드려요. 최신이 아닐 수 있어요.</div>`:"")+`<div class="h-list v-list">${vtFarm?vetFarm(vtFarm):vetHome()}</div>`;return}
   V.innerHTML=seg+(HX.offline?`<div class="notice">인터넷이 약해 이 기기에 저장된 자료로 보여 드려요. 최신이 아닐 수 있어요.</div>`:"")+`<div class="h-list">${homeHtml(homeData())}</div><p class="muted h-foot">금액은 추정치예요. 공태 하루 ${ECON.dayOpen.toLocaleString()}원, 유대 ${ECON.milkKg.toLocaleString()}원으로 계산했어요.</p>`}
 let homeT=0;function homeSoon(){clearTimeout(homeT);homeT=setTimeout(renderHome,120)}
 async function homeClick(e){const q=s=>e.target.closest(s);let b;
-  if(b=q("[data-hseg]")){homeSeg=b.dataset.hseg;renderHome();return}
+  if(b=q("[data-hseg]")){homeSeg=b.dataset.hseg;vtFarm="";renderHome();return}
   if(b=q("[data-hm]")){homeOpen[b.dataset.hm]=!homeOpen[b.dataset.hm];renderHome();return}
   if(b=q("[data-hc]")){const f=b.dataset.hf,c=alertCowOf(f,b.dataset.hc);if(!c){toast("최근 검정에 없는 소라 성적이 없습니다");return}b.disabled=true;await capWait(needFarm(f),6000);b.disabled=false;openCow(c.id,f);return}
   if(b=q("[data-hgo]")){goFarmReport(b.dataset.hgo,"report");return}
@@ -3294,7 +3301,79 @@ let repOpen=false;
 function coreCard(f){if(!f)return"";if(!HX.ready)return`<div class="card muted">최신 자료를 확인하고 있어요…</div>`;const o=farmTodo(f),C=farmCore(o),g=farmGood(o),w=C.slice(0,3),u=s=>`<small style="font-size:14px">${s}</small>`;
   return`<div class="h-core"><div class="kv h-kv"><div><span>7일 평균 납유</span><b class="num">${o.milk?fmt(o.milk.w,0)+u("ℓ"):"–"}</b>${o.trend!=null?`<em class="muted">앞 주보다 ${o.trend>=0?"+":""}${fmt(o.trend,1)}%</em>`:""}</div><div><span>체세포</span><b class="num">${o.scc?fmt(o.scc.v/10,1)+u("만"):"–"}</b>${o.scc?`<em class="muted">${o.scc.m}월 ${o.scc.w}주</em>`:""}</div><div><span>150일↑ 공태</span><b class="num">${o.stale?"–":o.long.length+u("두")}</b></div></div>
    ${g?`<p class="h-good">${esc(g)}</p>`:""}<h3>지금 할 일</h3>${w.length?`<ol>${w.map(x=>`<li><b>${esc(x.t)}</b><span>${esc(x.say)}</span>${x.w?`<em>지키는 돈 ${x.per}${won(x.w)} <small>추정 (${esc(x.cn)})</small></em>`:""}</li>`).join("")}</ol>${C.length>3?`<p class="muted">그다음: ${C.slice(3).map(x=>esc(x.t)).join(" · ")}</p>`:""}`:`<p>지금 급한 일은 없어요.</p>`}
-   ${o.chk.length?`<p class="muted">기록을 확인해야 하는 소 ${o.chk.length}두는 뺐어요.</p>`:""}<button type="button" class="btn primary" data-hs="${esc(f)}">카톡으로 보내기</button></div>`}
+   ${o.chk.length?`<p class="muted">기록을 확인해야 하는 소 ${o.chk.length}두는 뺐어요.</p>`:""}<button type="button" class="btn primary" data-hs="${esc(f)}">카톡으로 보내기</button><button type="button" class="btn" data-vf="${esc(f)}">검진 목록 보기</button></div>`}
+/* ================= 검진 목록: 수의사 검진 때 볼 소 =================
+   상태는 번식기록 확인(breedSync)의 것을 그대로 씁니다. 현장 사진·직접 기록 > smaXtec > 검정 순서입니다.
+   검진 결과는 같은 확인 기록(dec)과 이력(log)에 저장되어 앱 전체에 바로 쓰입니다. */
+const VT={preg:35,soon:21,none:150,open:45,fresh:20,a1:80,a2:110,seen:6,keep:60};
+const VG=[["preg","임신감정","r","수정하고 35일 넘은 소"],["soon","조금 뒤 임신감정","","35일 되는 날부터 볼 소"],["treat","지난 처치 확인","a","처치한 뒤 새 수정 기록이 없는 소"],["open","분만 뒤 수정 못한 소","a","분만 45일이 넘었는데 수정 기록이 없는 소"],["fresh","분만 뒤 첫 검진","","분만 20~44일 된 소"],["again","임신 재확인","","수정 80~110일 된 임신우, 필요하면 확인"],["ask","기록부터 확인할 소","","기록이 서로 안 맞거나 비어 있는 소"]];
+const VP=[["p","임신"],["o","미임신"],["r","재검"]],VO=[["i","수정함"],["h","발정유도"],["t","처치"],["n","이상 없음"]];
+const VR={preg:VP,soon:VP,treat:VO,open:VO,fresh:[["n","이상 없음"],["t","처치"],["h","발정유도"]],again:[["p","임신 맞음"],["o","임신 아님"]]};
+let vtTap=false,vtFarm="",vtDay="",vtOpen={},vtBusy=false;
+const vtDate=()=>vtDay&&vtDay>today()?vtDay:today();
+function vtDraft(f){try{const x=JSON.parse(localStorage.getItem("vt_"+f)||"null");return x&&Date.now()-x.at<7*864e5?x.d:{}}catch(_){return{}}}
+function vtKeep(f,d){try{Object.keys(d).length?localStorage.setItem("vt_"+f,JSON.stringify({at:Date.now(),d})):localStorage.removeItem("vt_"+f)}catch(_){}}
+function vetList(f){const T=vtDate(),t=farmTests(f).find(x=>(x.cows||[]).length)||null,age=t?ymdGap(today(),t.testDate):null,old=age==null||age>HR.stale;let Y=breedSync(f);
+  if(!Y||(Y.none&&old)){if(old)return{f,stale:true,test:t?t.testDate:""};Y=breedSync(f,true);if(!Y)return{f,stale:true,test:t.testDate}}
+  const dec=(rationDocs[brdId(f)]||{}).dec||{},G={},done=[];VG.forEach(g=>G[g[0]]=[]);let photo="";
+  Object.values(dec).forEach(d=>{if(d&&d.vd&&d.vet&&d.vd>photo)photo=d.vd});
+  for(const r of Y.rows){const d=dec[r.k]||null,vet=(d&&d.vet)||"";if(/도태/.test(vet)||(old&&!r.b&&!r.d))continue;
+    const nw=r.kind==="s"&&r.P&&!/^임신/.test(r.type),e=nw?r.P:r.cur,x={k:r.k,r,e,ad:e.ai?ymdGap(T,e.ai):null,cd:e.calv?ymdGap(T,e.calv):null,h:r.heifer&&!e.calv,m:[]};
+    if(x.h&&!e.ai)continue;const put=g=>G[g].push(x);
+    if(/^기록 확인 필요/.test(vet)){x.m.push(vet);put("ask");continue}
+    if(vet&&d.vd&&!/번식기록표/.test(vet)&&ymdGap(T,d.vd)<=VT.seen){x.m.push(vet);x.vd=d.vd;x.mine=!!d.vis;done.push(x);continue}
+    if(r.kind==="c"){x.m.push("smaXtec과 다름: "+r.type);put("ask");continue}
+    if(nw)x.m.push(`smaXtec ${r.type}${e.ai?" "+hMd(e.ai):""}, 맞는지 확인`);
+    if(e.st==="임신"){if(x.ad==null)continue;if(x.ad>287){x.m.push(`분만 예정일이 ${x.ad-280}일 지났는데 분만 기록 없음`);put("ask")}else if(x.ad>=VT.a1&&x.ad<=VT.a2&&!/재확인|OK/.test(vet))put("again")}
+    else if(e.st==="수정"&&x.ad!=null){if(/^임신 표시/.test(r.type))x.m.push("smaXtec은 임신 표시, 감정 기록 없음");if(/재검/.test(vet))x.m.push(`${hMd(d.vd)} 재검`);
+      if(x.ad>VT.none){x.m.push(`수정 뒤 ${x.ad}일 동안 결과 없음`);put("ask")}else if(x.ad>=VT.preg)put("preg");else if(x.ad>=VT.soon){x.m.unshift(`${hMd(ymdAdd(e.ai,VT.preg))}부터`);put("soon")}}
+    else if(e.st==="분만"&&x.cd!=null){const tr=!nw&&/PG|GnRH|발정|낭종|내막염|축농증|동기화|배아|재검|처치|일 수정/.test(vet)&&d.vd&&ymdGap(T,d.vd)<=VT.keep;if(vet&&!nw)x.m.push(`${hMd(d.vd)} ${vet}`);
+      if(tr)put("treat");else if(x.cd>=VT.open)put("open");else if(x.cd>=VT.fresh)put("fresh")}
+    else if(!e.st&&r.c){x.m.push("번식 상태가 비어 있음");put("ask")}}
+  ["preg","soon"].forEach(g=>G[g].sort((a,b)=>b.ad-a.ad));["treat","open","fresh"].forEach(g=>G[g].sort((a,b)=>b.cd-a.cd));G.again.sort((a,b)=>b.ad-a.ad);
+  const last={};Y.log.forEach(x=>{if(!last[x.k])last[x.k]=x});const V=Object.values(last).filter(x=>x.vis),n=r=>V.filter(x=>r.includes(x.vis.r)).length;
+  const src=[photo?`검진·사진 ${hMd(photo)}`:"",Y.none?"":`smaXtec ${hMd(Y.date)}`,t?`검정 ${hMd(t.testDate)}`:""].filter(Boolean);
+  return{f,T,G,done,Y,src,weak:Y.none&&Object.values(dec).filter(d=>d&&d.vet&&!d.vis).length<10,photo,total:VG.reduce((s,g)=>s+G[g[0]].length,0),st:{all:V.length,p:V.filter(x=>["preg","soon"].includes(x.vis.g)&&x.vis.r==="p").length,o:V.filter(x=>["preg","soon"].includes(x.vis.g)&&x.vis.r==="o").length,w:n("w")}}}
+const vtDays=(g,x)=>["preg","soon","again"].includes(g)?`수정 ${x.ad}일`:["treat","open","fresh"].includes(g)?`분만 ${x.cd}일`:"";
+function vetHome(){const A=activeFarms().map(vetList),L=A.filter(x=>!x.stale&&x.total).sort((a,b)=>b.G.preg.length-a.G.preg.length||b.total-a.total),S=A.filter(x=>x.stale),K=L.filter(x=>!x.weak),U=L.filter(x=>x.weak),p=K.reduce((s,x)=>s+x.G.preg.length,0);
+  return`<div class="h-i r"><div class="h-h"><h3>임신감정 할 소</h3><b class="num">${p}두</b></div><p>목장을 누르면 검진 때 볼 소가 나와요.</p></div>${[...K,...(U.length?[0]:[]),...U].map(x=>{if(!x)return`<div class="h-i v-u"><h3 class="v-h">검정 기록만 있는 목장</h3><p>smaXtec이나 검진 기록이 없어요. 검정 뒤에 이미 감정한 소가 섞여 있을 수 있으니 먼저 물어봐 주세요.</p></div>`;const n=k=>x.G[k].length,c=[["지난 처치",n("treat")],["수정 못한 소",n("open")],["분만 뒤 첫 검진",n("fresh")]].filter(y=>y[1]),w=Object.keys(vtDraft(x.f)).length;
+    return`<button type="button" class="v-f" data-vf="${esc(x.f)}"><span><b>${esc(x.f)}</b><small>${c.map(y=>`${y[0]} ${y[1]}`).join(" · ")||"다른 검진 소 없음"}</small>${w?`<small class="v-w">저장 안 한 결과 ${w}두</small>`:""}</span><em>임신감정<b class="num">${n("preg")}두</b></em></button>`}).join("")}${S.length?`<div class="h-i"><h3 class="v-h">목록을 만들지 않은 목장</h3><p>자료가 ${HR.stale}일 넘게 오래돼 틀릴 수 있어서 뺐어요.</p>${S.map(x=>`<div class="h-r"><span>${esc(x.f)}</span><em>${x.test?"마지막 검정 "+hMd(x.test):"검정 없음"}</em></div>`).join("")}</div>`:""}`}
+function vetRow(g,x,D){const c=D[x.k],w=!readOnly,q=`data-vk="${esc(x.k)}" data-vg="${g}"`,m=[x.h?"육성우":"",...x.m].filter(Boolean).join(" · "),dy=vtDays(g,x);
+  return`<div class="v-r${c?" on":""}"><div class="v-t"><button type="button" class="v-n num" data-hc="${esc(x.k)}" data-hf="${esc(vtFarm)}">${esc(x.k)}</button><b>${dy}</b>${w&&g!=="ask"?`<button type="button" class="v-x${c&&c.r==="w"?" on":""}" ${q} data-vr="w">기록 틀림</button>`:""}</div>${m?`<p>${esc(m)}</p>`:""}${!w?"":g==="ask"?`<button type="button" class="btn v-e" data-ve="${esc(x.k)}">기록 고치기</button>`:`<div class="v-b">${VR[g].map(([r,l])=>`<button type="button" class="${c&&c.r===r?"on "+r:""}" aria-pressed="${!!(c&&c.r===r)}" ${q} data-vr="${r}">${l}</button>`).join("")}</div>${c?`<div class="v-i">${c.r==="i"?`<label>수정한 날<input type="date" max="${today()}" value="${esc(c.ai||"")}" data-vi="ai" data-vk="${esc(x.k)}"></label>`:""}<input type="text" maxlength="60" aria-label="메모" placeholder="${c.r==="w"?"무엇이 틀렸나요":"메모"}" value="${esc(c.memo||"")}" data-vi="memo" data-vk="${esc(x.k)}"></div>`:""}`}</div>`}
+function vetFarm(f){const L=vetList(f),back=`<button type="button" class="h-m v-back" data-vf="">‹ 모든 목장</button>`;if(L.stale)return`${back}<h2 class="rep-t">${esc(f)}</h2><p class="h-none">마지막 검정이 ${L.test?hMd(L.test):"없어서"}${L.test?"이라 오래돼서":""} 검진 목록을 만들지 않았어요. 새 검정이 들어오면 나와요.</p>`;
+  const D=vtDraft(f),n=Object.keys(D).length,s=L.st,G=VG.filter(g=>L.G[g[0]].length),fut=L.T>today();
+  return`${back}<div class="v-top"><h2 class="rep-t">${esc(f)}</h2><label>검진하는 날<input type="date" id="vtDay" min="${today()}" value="${L.T}"></label></div>
+  <p class="h-s">${fut?`${hMd(L.T)}에 보는 것으로 날짜를 셌어요. `:""}${esc(L.src.join(", "))} 자료예요.${L.weak?" <b>검정 뒤에 수정하거나 감정한 소는 빠져 있을 수 있어요.</b>":""}</p>
+  ${G.map(([g,t,c,h],i)=>{const o=vtOpen[g]??i<1;return`<section class="h-i ${c} v-g"><button type="button" class="h-h v-gh" data-vo="${g}" aria-expanded="${o}"><h3>${t}<small>${h}</small></h3><b class="num">${L.G[g].length}두</b></button>${o?L.G[g].map(x=>vetRow(g,x,D)).join(""):""}</section>`}).join("")||`<p class="h-none">지금 검진할 소가 없어요.</p>`}
+  ${L.done.length?`<section class="h-i v-g"><button type="button" class="h-h v-gh" data-vo="done" aria-expanded="${!!vtOpen.done}"><h3>최근에 본 소<small>7일 안에 검진 결과가 들어간 소</small></h3><b class="num">${L.done.length}두</b></button>${vtOpen.done?L.done.map(x=>`<div class="h-r"><span class="num">${esc(x.k)}</span><em>${hMd(x.vd)} ${esc(x.m[0])}${x.mine&&!readOnly?` <button type="button" class="h-m" data-vu="${esc(x.k)}">되돌리기</button>`:""}</em></div>`).join(""):""}</section>`:""}
+  ${s.all?`<section class="h-i"><h3 class="v-h">지금까지 앱에 적은 검진 결과</h3><div class="kv h-kv v-kv"><div><span>임신감정</span><b class="num">${s.p+s.o}두</b></div><div><span>그중 임신</span><b class="num">${s.p}두</b></div><div><span>기록이 맞은 소</span><b class="num">${s.all-s.w}/${s.all}</b></div></div></section>`:""}
+  <div class="h-b"><button type="button" class="btn" data-vs>카톡으로 보내기</button><button type="button" class="btn v-pr" data-vp>인쇄</button></div>
+  ${n&&!readOnly?`<div class="v-save"><button type="button" class="btn primary" data-vsave>결과 ${n}두 저장</button><button type="button" class="btn" data-vclear>지우기</button></div>`:""}`}
+function vetText(f){const L=vetList(f);return[`[${f} 검진 목록 ${hMd(L.T)}]`,...VG.filter(g=>L.G[g[0]].length).map(([g,t])=>`\n${t} ${L.G[g].length}두\n${L.G[g].map(x=>{const d=vtDays(g,x),m=["soon","treat","ask"].includes(g)?x.m.join(", "):"";return`- ${x.k}${d||m?" ("+[d,m].filter(Boolean).join(", ")+")":""}`}).join("\n")}`),"",`${L.src.join(", ")} 자료로 만들었어요.`].join("\n")}
+function vetPrint(f){const L=vetList(f),w=window.open("","_blank");if(!w){toast("새 창이 막혀 있어요. 팝업을 허용해 주세요");return}
+  w.document.write(`<!doctype html><html lang="ko"><meta charset="utf-8"><title>${esc(f)} 검진 목록</title><style>@page{size:A4;margin:11mm 12mm}body{font:11pt/1.35 "Malgun Gothic",sans-serif;margin:0;color:#111}h1{font-size:19pt;margin:0}h2{font-size:13pt;margin:13px 0 3px;break-after:avoid}table{width:100%;border-collapse:collapse;table-layout:fixed}td{border-bottom:1px solid #aaa;padding:5px;overflow-wrap:anywhere}td:nth-child(1){width:13%;font-size:13pt;font-weight:700}td:nth-child(2){width:16%}td:nth-child(4){width:30%;border-left:1px solid #aaa}tr{break-inside:avoid}</style><h1>${esc(f)} 검진 목록</h1>${hMd(L.T)} 기준, ${esc(L.src.join(", "))} 자료${VG.filter(g=>L.G[g[0]].length).map(([g,t])=>`<h2>${t} ${L.G[g].length}두</h2><table>${L.G[g].map(x=>`<tr><td>${esc(x.k)}</td><td>${vtDays(g,x)}</td><td>${esc(x.m.join(" · "))}</td><td></td></tr>`).join("")}</table>`).join("")}</html>`);w.document.close();w.focus();setTimeout(()=>w.print(),300)}
+async function vetSave(f){if(vtBusy||bsBusy||readOnly)return;const D=vtDraft(f),L=vetList(f),T=today(),list=[],M=new Map();VG.forEach(([g])=>L.G[g].forEach(x=>M.set(x.k,[g,x])));
+  for(const [k,c] of Object.entries(D)){const y=M.get(k);if(!y)continue;const[g,x]=y,e=x.e,off={st:"분만",ai:"",calv:e.calv||""};
+    if(c.r==="i"){if(!c.ai){toast(`${k}번 수정한 날을 넣어 주세요`);return}if(c.ai>T||e.calv&&c.ai<=e.calv){toast(`${k}번 수정한 날을 확인해 주세요`);return}}
+    const to=c.r==="p"?{st:"임신",ai:e.ai,calv:e.calv||""}:c.r==="o"||c.r==="h"?off:c.r==="i"?{st:"수정",ai:c.ai,calv:e.calv||""}:c.r==="w"?{...x.r.cur}:{st:e.st,ai:e.ai||"",calv:e.calv||""};
+    const lb={p:g==="again"?"임신 재확인 OK":"임신",o:"미임신",r:"재검",i:"수정함",h:"발정유도",t:"처치",n:"이상 없음",w:"기록 확인 필요"}[c.r],it=bsItem(x.r,to,"v");
+    it.dec={...it.dec,vd:T,vet:lb+(c.memo?" · "+c.memo.trim():""),vis:1};it.vis={vd:T,g,r:c.r};list.push(it)}
+  if(!list.length){vtKeep(f,{});renderHome();return}
+  vtBusy=true;const ok=await bsSave(f,list,`${f} ${list.length}두 검진 결과를 저장했습니다`);vtBusy=false;if(ok)vtKeep(f,{});renderHome()}
+function openVet(f){vtFarm=f;vtOpen={};homeSeg="v";tab("home");const v=$(".v-list");if(v){v.style.scrollMarginTop="76px";v.scrollIntoView()}}
+async function vetClick(e){vtTap=true;try{await vetTap(e)}finally{vtTap=false}}
+async function vetTap(e){const q=s=>e.target.closest(s),f=vtFarm;let b;
+  if(b=q("[data-vf]")){openVet(b.dataset.vf);return}if(!f)return;
+  if(b=q("[data-vo]")){const g=b.dataset.vo;vtOpen[g]=b.getAttribute("aria-expanded")!=="true";renderHome();return}
+  if(q("[data-vs]")){shareText(vetText(f));return}if(q("[data-vp]")){vetPrint(f);return}if(readOnly)return;
+  if(b=q("[data-vr]")){const D=vtDraft(f),k=b.dataset.vk,r=b.dataset.vr,o=D[k];if(o&&o.r===r)delete D[k];else D[k]={r,memo:(o&&o.memo)||"",ai:r==="i"?(o&&o.ai)||today():""};vtKeep(f,D);renderHome();return}
+  if(q("[data-vsave]")){vetSave(f);return}
+  if(q("[data-vclear]")){if(confirm("아직 저장하지 않은 결과를 모두 지울까요?")){vtKeep(f,{});renderHome()}return}
+  if(b=q("[data-vu]")){const Y=breedSync(f),x=Y&&Y.log.find(z=>z.k===b.dataset.vu);if(!x||x.src==="u"||!x.vis||!confirm(`${x.k}번 검진 결과를 되돌릴까요?`))return;await bsSave(f,[{k:x.k,from:x.to,to:x.from,src:"u",dec:x.prev||null}],`${x.k}번을 되돌렸습니다`);renderHome();return}
+  if(b=q("[data-ve]")){const k=b.dataset.ve,r=vetList(f).Y.rows.find(x=>x.k===k);if(!r)return;await selectFarm(f);repOpen=true;repTab="breed";bsEdit={f,k,st:r.cur.st||"분만",ai:r.cur.ai||"",calv:r.cur.calv||""};bsOpen={s:true,c:true,i:true,r:true};tab("report");setTimeout(()=>{const t=$(".bsf")||$("#bsTop");if(t){let p=t;while(p=p.parentElement)if(p.tagName==="DETAILS")p.open=true;t.style.scrollMarginTop="180px";t.scrollIntoView()}},250)}}
+$("#v-home").addEventListener("click",vetClick);
+$("#v-home").addEventListener("input",e=>{const i=e.target.dataset&&e.target.dataset.vi;if(!i||!vtFarm)return;const D=vtDraft(vtFarm),c=D[e.target.dataset.vk];if(c){c[i]=e.target.value;vtKeep(vtFarm,D)}});
+$("#v-home").addEventListener("change",e=>{if(e.target.id==="vtDay"){vtDay=e.target.value;renderHome()}});
 /* ---------- 주의 알림: smaXtec 건강 알림이 뜬 목장과 소를 첫 화면에서 바로 엽니다 ---------- */
 const condRank=c=>({b:0,w:1,n:2})[condTone(c)];
 function alertFarms(){const L=activeFarms().map(f=>({f,d:sxLatest(f,"")})).filter(x=>x.d&&(x.d.hp||[]).length),last=L.map(x=>x.d.date).sort().pop();if(!last)return[];
