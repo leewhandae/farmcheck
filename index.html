@@ -1273,7 +1273,7 @@ function reportText(data,id){
   return L.join("\n");
 }
 /* ---------- 새 버전 알림: 고칠 때마다 APP_VER를 올리면, 열려 있는 앱에 '새로고침' 안내가 뜹니다 ---------- */
-const APP_VER="2026-12-21.1";
+const APP_VER="2026-12-21.2";
 async function checkVersion(){try{const t=await fetch(location.pathname+"?vc="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=t.match(/const APP_VER="([^"]+)"/);if(m&&m[1]!==APP_VER)$("#verBanner").hidden=false}catch(e){}}
 /* 휴대폰에서 앱을 오래 뒤에 두면 서버 연결이 끊긴 채 화면이 예전 자료에 머무를 수 있어, 돌아올 때 다시 연결합니다 */
 let hidAt=0;
@@ -2160,11 +2160,28 @@ async function flushAll(){if(timer){clearTimeout(timer);await save()}while(savin
 $("#newBtn").addEventListener("click",async()=>{await flushAll();cur=blank();curId=null;fillForm();setStatus("","");tab("check");openFarmPicker()});
 
 /* ---------- tabs & toast ---------- */
-function tab(n){document.querySelectorAll(".tabs [data-tab]").forEach(b=>b.classList.toggle("on",b.dataset.tab===n));moreOpen(false);$("#moreBtn").classList.toggle("on",["check","prod","records"].includes(n));document.body.dataset.view=n;
+function tab(n){const VS=window.VS||(window.VS=[]),pv=document.body.dataset.view;if(!tab.back&&pv&&pv!==n){VS.push(pv);if(VS.length>12)VS.shift()}if(n==="home"&&!tab.back)VS.length=0;document.querySelectorAll(".tabs [data-tab]").forEach(b=>b.classList.toggle("on",b.dataset.tab===n));moreOpen(false);$("#moreBtn").classList.toggle("on",["check","prod","records"].includes(n));document.body.dataset.view=n;
   if(n!=="home"&&db&&allFarms().includes(cur.farm.trim()))needFarm(cur.farm); // 목장 화면은 지난 기록까지
   ["home","check","prod","milco","report","ration","records"].forEach(k=>$("#v-"+k).hidden=k!==n);
   if(n==="home")renderHome();if(n==="check")renderFocus();if(n==="prod"){paintProd();paintMilkCalc();renderHistory()}if(n==="milco"){renderPreview();renderMilco()}if(n==="report")renderReport();if(n==="ration")renderRation();if(n==="records")renderRecords();scrollTo(0,0)}
 document.querySelectorAll(".tabs [data-tab]").forEach(b=>b.addEventListener("click",()=>tab(b.dataset.tab)));
+/* 휴대폰 뒤로가기: 열린 창 닫기 → 이전 화면 → 첫 화면. 첫 화면에서는 2초 안에 한 번 더 눌러야 앱이 닫힙니다 */
+let bkAt=0;
+function bkArm(){try{history.pushState({fc:1},"")}catch(e){}}
+function bkStep(){const vis=s=>{const e=$(s);return!!e&&!e.hidden};
+  if(vis("#ov")){closeOv();return true}
+  if(document.body.classList.contains("mr-on")){closeMonthlyReport();return true}
+  if(vis("#morePop")){moreOpen(false);return true}
+  const v=document.body.dataset.view||"home",vb=document.querySelector(`#v-${v} .v-back`);
+  if(vb&&vb.offsetParent){vb.click();return true}
+  const VS=window.VS||[];while(VS.length){const p=VS.pop();if(p!==v){tab.back=1;try{tab(p)}finally{tab.back=0}return true}}
+  if(v!=="home"){tab.back=1;try{tab("home")}finally{tab.back=0}return true}
+  return false}
+addEventListener("popstate",()=>{if(vis2("#gate"))return;if(bkStep()){bkArm();return}
+  if(Date.now()-bkAt<2000){history.back();return}
+  bkAt=Date.now();toast("한 번 더 누르면 앱이 닫혀요");bkArm()});
+function vis2(s){const e=$(s);return!!e&&!e.hidden}
+bkArm();
 function moreOpen(v){$("#morePop").hidden=!v;$("#moreBtn").setAttribute("aria-expanded",v)}
 $("#moreBtn").addEventListener("click",()=>moreOpen($("#morePop").hidden));document.addEventListener("click",e=>{if(!e.target.closest("#morePop,#moreBtn"))moreOpen(false)});
 $("#v-home").addEventListener("click",homeClick);
