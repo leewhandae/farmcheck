@@ -666,6 +666,7 @@ input.in-b{background:var(--bad-soft)!important;color:var(--bad)!important;font-
 /* 할 일 화면 */
 #updBanner:not([hidden]){display:flex;flex-wrap:wrap;gap:6px 10px;align-items:flex-start;padding:10px 14px}.upd{flex:1 1 170px;min-width:0}.upd summary{cursor:pointer;padding:8px 0;line-height:1.45}.upd-b{display:flex;gap:8px;padding-top:2px}
 body:not([data-view="check"]) #alertBox{display:none}
+body:not([data-view="home"]) #autoBanner{display:none}#autoBanner:not([hidden]){background:#b3362b;color:#fff;border-radius:var(--r);padding:14px 16px 6px;margin-bottom:10px;word-break:keep-all}#autoBanner h2{font-size:18px;margin:0 0 8px;color:#fff}#autoBanner ul{list-style:none;margin:0;padding:0}#autoBanner li{padding:10px 0;border-top:1px solid rgba(255,255,255,.35)}#autoBanner li b{display:block;font-size:16px}#autoBanner li span{display:block;font-size:15px;line-height:1.5}#autoBanner button{margin-top:8px;min-height:44px;padding:0 16px;border:0;border-radius:10px;background:#fff;color:#8f241b;font:inherit;font-weight:700;cursor:pointer}#autoBanner button:disabled{opacity:.8;cursor:default}
 .tabs-in{position:relative;grid-template-columns:repeat(5,minmax(0,1fr))}.tabs button{font-size:13px}
 .more-pop{position:absolute;right:8px;bottom:calc(100% + 8px);width:190px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);box-shadow:0 8px 24px rgb(0 0 0 / .18);padding:6px}.more-pop[hidden]{display:none}
 .more-pop button{flex-direction:row;gap:10px;width:100%;min-height:52px;padding:8px 12px;font-size:16px;color:var(--fg);border-radius:var(--r-sm)}.more-pop button::before{display:none}.more-pop button.on{background:var(--accent-soft);color:var(--accent)}
@@ -693,9 +694,9 @@ h2.rep-t{font-size:23px;letter-spacing:-.01em;color:var(--fg);margin:4px 0 0}.re
 
 <div class="wrap"><main>
   <div class="notice notice-accent" id="verBanner" hidden><span class="grow">앱 기능이 새로 업데이트됐습니다.</span><button class="btn sm" type="button" onclick="location.reload()">새로고침</button></div>
+  <div id="autoBanner" role="alert" hidden></div>
   <div class="notice" id="alertBox" hidden></div>
   <div class="notice notice-soft" id="updBanner" hidden></div>
-  <div class="notice" id="autoBanner" hidden></div>
   <div class="notice" id="dbNotice" hidden>체험 모드입니다. 입력한 내용은 이 기기 브라우저에만 저장되고 다른 사람과 공유되지 않습니다.</div>
 
   <!-- 할 일: 첫 화면 -->
@@ -1148,7 +1149,7 @@ function reportText(data,id){
   return L.join("\n");
 }
 /* ---------- 새 버전 알림: 고칠 때마다 APP_VER를 올리면, 열려 있는 앱에 '새로고침' 안내가 뜹니다 ---------- */
-const APP_VER="2026-12-20.3";
+const APP_VER="2026-12-20.4";
 async function checkVersion(){try{const t=await fetch(location.pathname+"?vc="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=t.match(/const APP_VER="([^"]+)"/);if(m&&m[1]!==APP_VER)$("#verBanner").hidden=false}catch(e){}}
 /* 휴대폰에서 앱을 오래 뒤에 두면 서버 연결이 끊긴 채 화면이 예전 자료에 머무를 수 있어, 돌아올 때 다시 연결합니다 */
 let hidAt=0;
@@ -2794,7 +2795,7 @@ async function loadLite(){const T=today();let ok;
     if(ok){const fs=[...new Set([...Object.values(farmDocs).map(d=>d.name),...Object.values(milcoDocs).map(d=>d.farm)])].filter(f=>f&&!farmOff(f)),w=[];
       for(const f of fs){if(farmTests(f).length<2)w.push(watchSrc("milco","f|"+f,["farm","==",f]));if(!sxLatest(f,""))w.push(watchSrc("sx","f|"+f,["farm","==",f]))}
       ok=await capWait(Promise.all(w).then(a=>a.every(Boolean)),20000)}}
-  HX.ready=true;HX.offline=!ok;milcoLoaded=ok;milcoChanged();refreshViews();showUpdates();renderHome();
+  HX.ready=true;HX.offline=!ok;milcoLoaded=ok;milcoChanged();refreshViews();showUpdates();renderHome();checkAutoRun(true);
   if(!ok)needAll().then(x=>{if(x){HX.offline=false;milcoLoaded=true;milcoChanged();renderHome()}})}
 function startApp(colf){
   db={colf};col=colf("inspections");mcol=colf("milk");mcolM=colf("milco");pcol=colf("photos");assets=makeAssets(colf);
@@ -3003,9 +3004,41 @@ function promptSxPassword(auto,kind="sx"){const K=PW_KIND[kind];
     catch(e){$("#sxPwMsg").textContent="저장하지 못했습니다 ("+(e.code||"오류")+")."}}}
 /* 자동 업데이트가 멈췄는지: 작업이 시작도 못 하면 기록이 안 남으므로, 기록이 오래되면 멈춘 것으로 봅니다 */
 const AUTO_STALE=30*3600e3,autoAge=s=>s&&s.at?Date.now()-s.at:Infinity,autoDays=ms=>ms===Infinity?"":Math.floor(ms/864e5)?Math.floor(ms/864e5)+"일":Math.max(1,Math.floor(ms/36e5))+"시간";
-async function checkAutoRun(){const B=$("#autoBanner");if(!B||demo||myRole!=="owner")return;let s=null;try{const d=await db.colf("capimeta").doc("status").get();s=d.exists?d.data():null}catch(e){return}
-  const a=autoAge(s);if(a<AUTO_STALE){B.hidden=true;return}
-  B.innerHTML=`<b>자동 업데이트가 ${a===Infinity?"아직 한 번도 돌지 않았습니다":autoDays(a)+"째 멈춰 있습니다"}.</b> 매일 아침 6시에 PC에서 MILCO·DCIC 자료를 받습니다. PC가 꺼져 있었거나 작업이 고장 났을 수 있습니다. <span class="muted">관리 › 자동 업데이트에서 자세히 봅니다.</span>`;B.hidden=false}
+/* 첫 화면 빨간 알림: 자료가 제때 안 들어오면 무엇이 언제부터 멈췄는지 알립니다. 상태 기록이 없거나 오래된 것도 멈춘 것으로 봅니다 */
+const AUTO_LATE=16*3600e3,ymdLocal=t=>{const d=new Date(t);return`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`};
+let feedSt=null,feedAt=0,feedReq={};
+function feedRows(now,S){const o=[],when=t=>{const d=new Date(t);return`${d.getMonth()+1}/${d.getDate()} ${d.getHours()}시`},last=t=>t?`마지막으로 받은 때는 ${when(t)}예요.`:"아직 받은 기록이 없어요.",names=L=>L.slice(0,4).map(hCut).join(", ")+(L.length>4?` 외 ${L.length-4}곳`:"");
+  const T=ymdLocal(now),act=new Set(activeFarms());
+  // smaXtec: 6·12·18시. 가장 긴 간격(밤 12시간)에 예약 지연 4시간을 더해 봅니다
+  if(S.sx!==undefined){const s=S.sx||{},at=s.at||0,late=now-at>AUTO_LATE;
+    if(s.need_password)o.push({t:"smaXtec 로그인이 안 돼요",d:"비밀번호가 바뀌었으면 새로 넣어 주세요.",pw:"sx"});
+    else if(late)o.push({t:"smaXtec 자료가 멈췄어요",d:last(at)+" 하루 3번 들어와야 해요.",req:"smaxtec",at});
+    else if(!s.ok)o.push({t:s.farms?"smaXtec 일부 목장을 못 받았어요":"smaXtec 자료를 못 받았어요",d:`${when(at)} 실행에서 오류가 ${(s.errors||[]).length||1}건 났어요.`,req:"smaxtec",at});
+    if(!late){const L=[...act].filter(f=>{const d=sxList(f).find(x=>x.source==="api");return d&&d.date<ymdAdd(T,-1)&&d.date>=ymdAdd(T,-30)});if(L.length)o.push({t:`smaXtec이 ${L.length}곳만 안 들어와요`,d:names(L)+". 다른 목장은 정상이에요."})}}
+  // 검정(MILCO·DCIC): 매일 아침 6시 PC
+  if(S.capi!==undefined){const s=S.capi||{},dc=S.dcic||{},er=(s.errors||[]).filter(e=>!/검정 없음/.test(e)),de=dc.errors||[],at=S.dcic===undefined?s.at||0:Math.min(s.at||0,dc.at||0);
+    if(s.need_password)o.push({t:"인트라넷 로그인이 안 돼요",d:"검정 성적을 받을 수 없어요. 비밀번호가 바뀌었으면 새로 넣어 주세요.",pw:"capi"});
+    else if(now-at>AUTO_STALE)o.push({t:"검정 자료 확인이 멈췄어요",d:last(at)+" 매일 아침 6시에 PC가 켜져 있어야 해요.",req:"capi",at:s.at||0});
+    else if(er.length||de.length)o.push({t:"검정 자료 일부를 못 받았어요",d:[...er,...de].slice(0,2).join(" / "),req:er.length?"capi":"",at:s.at||0})}
+  const bad=Object.values(rawDocs).filter(x=>x.error&&x.error!=="개체 없음");if(bad.length)o.push({t:`검정 엑셀 ${bad.length}개를 읽지 못했어요`,d:names([...new Set(bad.map(x=>x.farm))])});
+  // 서울우유: 매일 15시 PC. 17시가 지나면 오늘 것, 그 전이면 어제 것이 들어와 있어야 합니다
+  const W=Object.values(milkDocs).filter(d=>d.daily&&act.has(d.farm));
+  if(W.length&&S.milk!==undefined){const s=S.milk||{},ok=s.okAt||Math.max(0,...W.map(d=>d.updatedAt||0)),n=new Date(now),due=new Date(n.getFullYear(),n.getMonth(),n.getDate()-(n.getHours()>=17?0:1),15).getTime();
+    if(s.needLogin&&s.at>ok)o.push({t:"서울우유 로그인이 필요해요",d:last(ok)+" PC 크롬에서 서울우유에 로그인해 주세요."});
+    else if(ok<due)o.push({t:"납유량이 안 들어왔어요",d:last(ok)+" 매일 오후 3시에 PC가 켜져 있고 서울우유에 로그인돼 있어야 해요."});
+    else{const E=[...new Set(W.map(d=>d.farm))].map(f=>[f,(dailyOf(f).pop()||[""])[0]]),mx=E.map(x=>x[1]).sort().pop(),L=mx?E.filter(x=>x[1]&&x[1]<ymdAdd(mx,-1)&&x[1]>=ymdAdd(T,-45)).map(x=>x[0]):[];if(L.length)o.push({t:`납유량이 ${L.length}곳만 멈췄어요`,d:names(L)+". 다른 목장은 정상이에요."})}}
+  if(S.err)o.push({t:"자료가 최신인지 확인하지 못했어요",d:"인터넷을 확인하고 앱을 다시 열어 주세요."});
+  return o}
+async function checkAutoRun(force){if(!db||demo||readOnly||!HX.ready)return;if(!force&&Date.now()-feedAt<5*6e4){renderFeed();return}feedAt=Date.now();
+  const S={},g=async(k,c,i)=>{try{const d=await db.colf(c).doc(i).get();if(d.metadata&&d.metadata.fromCache)return;S[k]=d.exists?d.data():null}catch(e){if(navigator.onLine!==false)S.err=true}};
+  await Promise.all([g("sx","sxmeta","status"),g("capi","capimeta","status"),g("dcic","capimeta","dcic_app"),g("milk","capimeta","seoulmilk"),g("r1","updreq","smaxtec"),g("r2","updreq","capi")]);
+  feedReq={smaxtec:S.r1?.at||0,capi:S.r2?.at||0};feedSt=S;renderFeed()}
+function renderFeed(){const B=$("#autoBanner");if(!B||!feedSt||!HX.ready||readOnly||demo)return;const R=feedRows(Date.now(),feedSt);if(!R.length){B.hidden=true;B.innerHTML="";return}
+  B.innerHTML=`<h2>자료가 안 들어왔어요 (${R.length}건)</h2><ul>${R.map(r=>{const p=r.req&&feedReq[r.req]>(r.at||0);return`<li><b>${esc(r.t)}</b><span>${esc(r.d)}</span>${r.pw?(myRole==="owner"?`<button type="button" data-fpw="${r.pw}">비밀번호 넣기</button>`:""):r.req?`<button type="button" data-freq="${r.req}"${p?" disabled":""}>${p?"요청했어요":"지금 다시 받기"}</button>`:""}</li>`}).join("")}</ul>`;B.hidden=false}
+async function feedClick(e){const p=e.target.closest("[data-fpw]");if(p){promptSxPassword(false,p.dataset.fpw);return}
+  const b=e.target.closest("[data-freq]");if(!b||readOnly)return;const k=b.dataset.freq;b.disabled=true;b.textContent="요청 중…";
+  try{const at=Date.now();await db.colf("updreq").doc(k).set({at,by:me?.email||""});feedReq[k]=at;toast("다시 받기를 요청했습니다. 보통 20분쯤 걸립니다")}catch(x){toast("요청하지 못했습니다: "+errText(x))}renderFeed()}
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkAutoRun()});setInterval(()=>{if(!document.hidden)checkAutoRun()},10*6e4);
 async function checkSxLogin(){checkAutoRun();if(demo||myRole!=="owner")return;
   for(const [kind,meta] of [["sx","sxmeta"],["capi","capimeta"]]){try{if(sessionStorage.getItem("pw-later-"+kind))continue}catch(e){}
     try{const d=await db.colf(meta).doc("status").get();if(d.exists&&d.data().need_password){promptSxPassword(true,kind);return}}catch(e){}}}
@@ -3174,7 +3207,7 @@ function alertClick(e){const c=e.target.closest("[data-alc]");if(c){openAlertCow
   const b=e.target.closest("[data-al]");if(b){const k=b.dataset.al;if(k==="all")openAlerts();else if(k==="back")openAlerts(b.dataset.alf||null);
     else{try{const s=alertSig(alertFarms());localStorage.setItem("farmcheck-alert",localStorage.getItem("farmcheck-alert")===s?"":s)}catch(x){}renderAlerts()}return}
   const a=e.target.closest("[data-alf]");if(a)openAlerts(a.dataset.alf)}
-["#alertBox","#updBanner","#ov"].forEach(s=>$(s).addEventListener("click",alertClick));
+["#alertBox","#updBanner","#ov"].forEach(s=>$(s).addEventListener("click",alertClick));$("#autoBanner").addEventListener("click",feedClick);
 /* 첫 화면 알림: 이 기기에서 마지막으로 본 뒤 새로 들어온 자동 업데이트 */
 function milkNews(seen){const o={};Object.values(milkDocs).forEach(d=>{if(d.daily&&d.updatedAt>seen)o[d.farm]=1});
   return Object.keys(o).map(farm=>{const D=dailyOf(farm),l=D[D.length-1];return{farm,day:l[0],v:l[1]}}).sort((a,b)=>b.day.localeCompare(a.day)||a.farm.localeCompare(b.farm,"ko"))}
@@ -3183,7 +3216,7 @@ function updText(lf,mk){const L=["[목장앱 업데이트]"],md=t=>`${+t.slice(5
   if(lf.length)L.push("","■ 검정 성적",...lf.map(([f,t])=>`${f} ${md(t)}`));
   if(mk.length)L.push("","■ 납유량",...mk.map(x=>`${x.farm} ${md(x.day)} ${fmt(x.v,0)}ℓ`));return L.join("\n")}
 async function shareText(text){if(navigator.share){try{await navigator.share({text});return}catch(e){if(e&&e.name==="AbortError")return}}copyText(text,"복사했습니다. 카톡에 붙여넣으세요")}
-function showUpdates(){renderAlerts();const B=$("#updBanner");if(!B)return;let seen=0;try{seen=+localStorage.getItem("farmcheck-seen")||0}catch(e){}
+function showUpdates(){renderAlerts();renderFeed();const B=$("#updBanner");if(!B)return;let seen=0;try{seen=+localStorage.getItem("farmcheck-seen")||0}catch(e){}
   const newM=Object.values(milcoDocs).filter(d=>d.auto&&(d.uploadedAt||0)>seen);
   const sxAt=Math.max(0,...Object.values(sxDocs).filter(d=>d.source==="api").map(d=>d.updatedAt||0));
   const sxNew=sxAt>seen;
