@@ -139,6 +139,33 @@ class Intranet:
         diag["stars"] = sum(1 for tr in sp.select("tr[data-fcode]") if "star_full" in str(tr))
         return farms
 
+    def cattle(self, farm):
+        """목장의 개체 목록 전체를 읽습니다 (조회만). 이름이 다르거나 다 읽지 못하면 None"""
+        self.s.get(FARM_URL.format(fc=farm["fc"], fk=farm["fk"]), timeout=60)
+        rows, total = {}, 0
+        for pn in range(1, 80):
+            r = self.s.get(FARM_URL.split("?")[0] + f"?cp=cattle&pn={pn}", timeout=60)
+            sp = self.soup(r.text)
+            if pn == 1:
+                m = re.search(r"\[착유 목장\s*/\s*([^\]]+)\]", sp.get_text(" "))
+                if not m or m.group(1).strip() != farm["name"]:
+                    return None
+            new = 0
+            for tr in sp.select("tr[data-no]"):
+                no = int(tr["data-no"])
+                td = [x.get_text(strip=True) for x in tr.find_all("td")]
+                btn = tr.find("input", class_="l-action-detail")
+                if no in rows or len(td) < 13 or not btn:
+                    continue
+                new += 1
+                rows[no] = {"id": btn.get("value", "").strip(), "birth": td[6], "sex": td[7], "par": td[8],
+                            "last": td[9], "st": td[10], "out": td[12]}
+                total = max(total, no)
+            if not new or len(rows) >= total:
+                break
+            time.sleep(0.2)
+        return list(rows.values()) if rows and len(rows) == total else None
+
     def open_report(self, farm, year):
         """목장을 고르고 MILCO → 개체 분석(예정일) 화면을 엽니다. (화면, 그 해 검정일 목록) 반환"""
         self.s.get(FARM_URL.format(fc=farm["fc"], fk=farm["fk"]), timeout=60)
@@ -190,6 +217,31 @@ class Intranet:
         except (UnicodeEncodeError, UnicodeDecodeError):
             pass
         return sp, fname, ctype, r.content
+
+
+def herd_summary(cows, day):
+    """개체 목록 → 두수. 건유는 번호·날짜까지 남겨 앱이 검정·분만 기록과 맞춰 봅니다.
+    육성우는 18개월 이상만 셉니다. 산차 0은 나간 소가 남아 있는 일이 많아
+    30개월이 넘으면 최근 300일 안에 번식 기록이 있는 소만 셉니다."""
+    live = [c for c in cows if not c["out"]]
+    adult = [c for c in live if c["par"] not in ("", "0")]
+    dry = [c for c in adult if c["st"] == "건유확인"]
+
+    def months(c):
+        try:
+            return (day - datetime.date.fromisoformat(c["birth"])).days / 30.4
+        except ValueError:
+            return 999
+
+    def recent(c):
+        try:
+            return c["st"] in ("발정확인", "수정확인", "임신확인") and (day - datetime.date.fromisoformat(c["last"])).days <= 300
+        except ValueError:
+            return False
+    young = [(months(c), recent(c)) for c in live if c["par"] in ("", "0") and c["sex"] == "암"]
+    heifer = sum(m >= 18 and (m <= 30 or ok) for m, ok in young if m < 999)
+    return {"date": day.isoformat(), "adult": len(adult), "milking": len(adult) - len(dry),
+            "dry": [{"id": c["id"], "d": c["last"]} for c in dry], "heifer18": heifer}
 
 
 def main():
@@ -279,6 +331,20 @@ def main():
             except Exception as e:  # noqa: BLE001
                 status["errors"].append(f"{f['name']}: {e}")
             time.sleep(1)
+        # 두수(건유·육성): 개체 목록에서 읽어 capimeta/herd에 둡니다. 못 읽은 목장은 지난 값을 그대로 둡니다
+        herd = {}
+        for f in farms:
+            try:
+                cows = it.cattle(f)
+                if cows:
+                    herd[f["name"]] = herd_summary(cows, now.date())
+            except Exception:  # noqa: BLE001
+                pass
+        if herd:
+            db.collection("capimeta").document("herd").set({"at": int(time.time() * 1000), "farms": herd}, merge=True)
+        status["herd"] = len(herd)
+        if len(herd) < len(farms):
+            status["errors"].append(f"두수를 읽지 못한 목장 {len(farms) - len(herd)}곳")
         status["ok"] = not status["errors"]
         log(f"완료: 새 검정 {len(status['new'])}건, 이미 있음 {status['same']}, 오류 {len(status['errors'])}")
     except Exception as e:  # noqa: BLE001
