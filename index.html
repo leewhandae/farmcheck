@@ -752,6 +752,7 @@ h2.rep-t{font-size:23px;letter-spacing:-.01em;color:var(--fg);margin:4px 0 0}.re
       </div>
       <datalist id="farmNames"></datalist>
       <h3>사육 두수</h3>
+      <p class="muted" id="herdSrc" style="margin:0"></p>
       <div class="grid4">
         <label class="f">착유우<input id="h_milking" inputmode="numeric" class="num"></label>
         <label class="f">건유우<input id="h_dry" inputmode="numeric" class="num"></label>
@@ -948,6 +949,9 @@ const prevCk=(data,id)=>records.filter(r=>r.id!==id&&r.data.farm.trim()===data.f
 const tone=v=>v==null?"n":v>=80?"g":v>=60?"w":"b";
 function thiCalc(t,rh){t=num(t);rh=num(rh);if(t==null||rh==null||rh<0||rh>100||t<-40||t>50)return null;return Math.round(((1.8*t+32)-(0.55-0.0055*rh)*(1.8*t-26))*10)/10}
 function thiLevel(v){if(v==null)return["n","온도·습도를 넣으세요"];if(v<68)return["g","쾌적"];if(v<72)return["w","경미한 스트레스"];if(v<80)return["w","중등도 스트레스"];if(v<90)return["b","심한 스트레스"];return["b","위험"]}
+/* 두수는 검정 기준입니다. smaXtec에는 센서를 단 소만 있어 목장 두수로 쓰지 않습니다. 검정이 50일 넘게 지났으면 비워 둡니다 */
+const herdTest=f=>{const t=farmTests(f).find(x=>(x.cows||[]).length);return t&&ymdGap(today(),t.testDate)<=HR.stale?t:null};
+const herdOf=f=>{const t=herdTest(f);return{milking:t?String(t.cows.length):"",dry:"",heifer:"",calf:""}};
 function perCow(d){const m=num(d.prod?.milk),c=num(d.herd?.milking);return m>0&&c>0?Math.round(m/c*10)/10:null}
 function perHead(d){const m=num(d.prod?.milk),c=(num(d.herd?.milking)||0)+(num(d.herd?.dry)||0);return m>0&&c>0?Math.round(m/c*10)/10:null}
 function monthAvg(weeks){const r={};for(const k of["fat","prot","scc"]){const v=(weeks||[]).map(w=>num(w[k])).filter(x=>x!=null);r[k]=v.length?v.reduce((a,x)=>a+x,0)/v.length:null;r[k+"N"]=v.length}return r}
@@ -1006,6 +1010,7 @@ $("#cowSug").addEventListener("click",e=>{if(e.target.closest("[data-sugall]")){
   cur.cows.unshift({k:uid(),id:b.dataset.sug,bcs:"",loco:"",hyg:"",rumen:"",flags:[],memo:b.dataset.why});renderCows();changed();$("#cowList").scrollIntoView({block:"center"})});
 function paintCkTop(){const T=$("#ckTop");if(!T)return;const f=cur.farm.trim(),n=ckN(cur),c={g:0,w:0,b:0};Object.entries(cur.checks).forEach(([id,v])=>{if(CK_BY[id]&&v.s)c[v.s]++});const t=total(cur),pk=n&&f?prevCk(cur,curId):null,cm=pk?cmpTotal(cur,pk.data):null;
   $("#farmQuick").hidden=!!f;const h=cur.herd||{};$("#ckInfoS").textContent=[ckMd(cur.date),h.milking?`착유 ${h.milking}`:"",h.dry?`건유 ${h.dry}`:""].filter(Boolean).join(", ");
+  {const t=f?herdTest(f):null,o=f&&!t?farmTests(f).find(x=>(x.cows||[]).length):null;$("#herdSrc").textContent=t?`착유우는 최근 검정(${ckMd(t.testDate)}) ${t.cows.length}두가 기준이에요. 다르면 고치고, 건유·육성은 직접 넣어 주세요.`:o?`최근 검정(${ckMd(o.testDate)})이 50일 넘게 지나 비워 뒀어요. 직접 넣어 주세요.`:"검정 자료가 없어요. 직접 넣어 주세요."}
   CATS.forEach(x=>{const E=document.querySelector(`[data-cn="${x.id}"]`);if(!E)return;const k=x.items.map(([id])=>cur.checks[id]?.s),a=k.filter(Boolean).length,b=k.filter(v=>v==="b").length,w=k.filter(v=>v==="w").length;E.textContent=b?`불량 ${b}${w?`, 주의 ${w}`:""}`:w?`주의 ${w}`:a===x.items.length?"모두 양호":`${a}/${x.items.length}`;E.className="cat-n "+(b?"b":w?"w":a===x.items.length?"g":"")});
   if(!f){T.innerHTML=`<h2 class="rep-t" style="margin:0 0 8px">현장점검</h2><p style="margin:0">점검할 목장을 먼저 골라 주세요.</p><button type="button" class="btn primary" data-ckpick>목장 고르기</button>`;return}
   T.innerHTML=`<h2 class="rep-t" style="margin:0 0 12px">${esc(f)}</h2><div class="kv h-kv"><div><span>점검</span><b class="num">${n}<small>/${CK_ALL}</small></b></div><div><span>양호</span><b class="num">${c.g}</b></div><div><span>주의·불량</span><b class="num"${c.w+c.b?` style="color:var(--${c.b?"bad":"warn"})"`:""}>${c.w+c.b}</b></div></div>${n?`<p class="muted" style="margin:10px 0 0">${n>=CK_MIN?`점검한 ${n}개로 낸 점수는 ${t}점이에요.`:`점수는 ${CK_MIN}개부터 나와요.`}${cm?` 지난 점검과 같은 항목 ${cm.n}개를 견주면 ${cm.d?(cm.d>0?"+":"")+cm.d+"점이에요":"점수가 같아요"}.`:""}</p>`:""}`}
@@ -1086,7 +1091,7 @@ function paintProd(){
   const pc=perCow(cur),ph=perHead(cur),p=prevOf(cur,curId),pp=p?perCow(p.data):null;
   $("#pcVal").innerHTML=pc==null?"–":`${fmt(pc)}<small> kg</small>`;
   let sub="납유량과 착유우 두수를 넣으면 계산됩니다";
-  if(pc!=null){sub=`건유우 포함 두당 ${fmt(ph)} kg`;if(pp!=null){const d=Math.round((pc-pp)*10)/10;sub+=` · 지난 점검(${p.data.date.slice(5).replace("-","/")}) 대비 ${d>=0?"+":""}${fmt(d)} kg`}}
+  if(pc!=null){sub=num(cur.herd.dry)>0?`건유우 포함 두당 ${fmt(ph)} kg`:`착유우 ${cur.herd.milking}두 기준`;if(pp!=null){const d=Math.round((pc-pp)*10)/10;sub+=` · 지난 점검(${p.data.date.slice(5).replace("-","/")}) 대비 ${d>=0?"+":""}${fmt(d)} kg`}}
   $("#pcSub").textContent=sub;
 }
 function paintBact(){["h1","h2"].forEach(k=>{const el=$("#bt_"+k);if(el&&document.activeElement!==el)el.value=mbact[k]||""});
@@ -1245,7 +1250,7 @@ function reportText(data,id){
   return L.join("\n");
 }
 /* ---------- 새 버전 알림: 고칠 때마다 APP_VER를 올리면, 열려 있는 앱에 '새로고침' 안내가 뜹니다 ---------- */
-const APP_VER="2026-12-20.6";
+const APP_VER="2026-12-20.7";
 async function checkVersion(){try{const t=await fetch(location.pathname+"?vc="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=t.match(/const APP_VER="([^"]+)"/);if(m&&m[1]!==APP_VER)$("#verBanner").hidden=false}catch(e){}}
 /* 휴대폰에서 앱을 오래 뒤에 두면 서버 연결이 끊긴 채 화면이 예전 자료에 머무를 수 있어, 돌아올 때 다시 연결합니다 */
 let hidAt=0;
@@ -1526,7 +1531,7 @@ function consultParts(farm){const D=consultData(farm);
   let sxp="";
   if(sx){const H=sx.herd||{},day=esc((sx.date||"").slice(5).replace("-","/"));
     sxp+=`<div class="ch"><div><b>smaXtec</b><span>현황 기준일 <b>${esc(sx.date)}</b>${sx.source==="api"?" · 자동 연동":" · 손입력"}</span></div></div>`;
-    sxp+=`<div class="card"><div class="kv"><div><span>착유</span><b class="num">${esc(H.milking||"–")}</b></div><div><span>건유</span><b class="num">${esc(H.dry||"–")}</b></div><div><span>육성</span><b class="num">${esc(H.heifer||"–")}</b></div><div><span>임신 / 공태</span><b class="num">${esc(sx.fert?.preg||"–")} / ${esc(sx.fert?.open||"–")}</b></div></div></div>`;
+    sxp+=`<div class="card"><div class="kv"><div><span>착유</span><b class="num">${esc(H.milking||"–")}</b></div><div><span>건유</span><b class="num">${esc(H.dry||"–")}</b></div><div><span>육성</span><b class="num">${esc(H.heifer||"–")}</b></div><div><span>임신 / 공태</span><b class="num">${esc(sx.fert?.preg||"–")} / ${esc(sx.fert?.open||"–")}</b></div></div><div class="muted" style="margin-top:8px">센서를 단 소만 센 숫자예요. 목장 두수는 검정 기준으로 보세요.</div></div>`;
     sxp+=sxTrend(D.f);
     {const bd=behLatest(D.f,"");if(bd)sxp+=`<h2>소 편안함: 행동</h2><div class="card">${behHtml(bd,{head:false})}<div class="muted" style="margin-top:6px">${esc(behDay(bd))} 기준${bd.beh.src==="api"?" (자동 연동)":""}${bd.beh.group?" · "+esc(bd.beh.group):""} · 참고 기준: 누움 12h↑, 반추 450분↑·누워서 65%↑, 동시 누움 80%↑</div></div>`}
     if(D.hp.length)sxp+=`<h2>건강 확인할 소</h2><div class="cl"><div class="cl-h">건강 플러스 <span class="pill b">${D.hp.length}두</span><small>smaXtec ${day}</small></div>${D.hp.map(r=>cowRow(r,`<span class="pill ${condTone(r.cond)}">${esc(r.cond||"건강 알림")}</span>`)).join("")}</div>`;
@@ -2058,11 +2063,11 @@ $("#recSearch").addEventListener("input",renderRecords);
 async function openRecord(r){await flushAll();cur=normalize(clone(r.data));curId=r.id;fillForm();setStatus("ok","저장됨")}
 $("#recList").addEventListener("click",async e=>{
   const sb=e.target.closest("[data-start]");
-  if(sb){await flushAll();const n=blank();n.farm=sb.dataset.start;const s=sxList(n.farm)[0];if(s)n.herd={milking:s.herd.milking,dry:s.herd.dry,heifer:s.herd.heifer,calf:""};cur=n;curId=null;fillForm();setStatus("","");tab("check");toast(n.farm+" 새 점검을 시작합니다");return}
+  if(sb){await flushAll();const n=blank();n.farm=sb.dataset.start;n.herd=herdOf(n.farm);cur=n;curId=null;fillForm();setStatus("","");tab("check");toast(n.farm+" 새 점검을 시작합니다");return}
   const hb=e.target.closest("[data-hist]"),ab=e.target.closest("[data-again]");
   if(hb||ab){const r=records.find(x=>x.id===(hb||ab).dataset[hb?"hist":"again"]);if(!r)return;
     if(hb){await openRecord(r);tab("prod");setTimeout(()=>$("#histTitle").scrollIntoView({block:"start"}),50);return}
-    await flushAll();const n=blank();n.farm=r.data.farm;n.inspector=r.data.inspector;n.herd={...r.data.herd};cur=n;curId=null;fillForm();setStatus("","");tab("check");toast(r.data.farm+" 새 점검을 시작합니다");return}
+    await flushAll();const n=blank();n.farm=r.data.farm;n.inspector=r.data.inspector;n.herd=herdOf(n.farm);cur=n;curId=null;fillForm();setStatus("","");tab("check");toast(r.data.farm+" 새 점검을 시작합니다");return}
   const el=e.target.closest("[data-rec]");if(!el)return;const r=records.find(x=>x.id===el.dataset.rec);if(!r)return;
   if(e.target.closest("[data-open]")){await openRecord(r);tab("check");toast(r.data.farm+" "+r.data.date+" 점검을 열었습니다")}
   const d=e.target.closest("[data-rdel]");
@@ -2159,8 +2164,7 @@ async function selectFarm(name){name=(name||"").trim();if(!name)return;if(cur.fa
   const td=records.filter(x=>x.data.farm.trim()===name&&x.data.date===today()).sort((a,b)=>(b.data.updatedAt||0)-(a.data.updatedAt||0))[0];
   if(td){cur=normalize(clone(td.data));curId=td.id;fillForm();setStatus("ok","저장됨");tab(farmTab());renderFarmQuick();toast(name+" 오늘 점검을 이어서 합니다");return}
   cur.farm=name;
-  // 사육 두수가 비어 있으면 smaXtec 최근 우군 숫자로 채웁니다
-  const s=sxLatest(name,"");if(s&&!cur.herd.milking&&!cur.herd.dry&&!cur.herd.heifer)cur.herd={milking:s.herd.milking||"",dry:s.herd.dry||"",heifer:s.herd.heifer||"",calf:""};
+  cur.herd=herdOf(name);
   fillForm();setStatus("","");tab(farmTab());renderFarmQuick();toast(name+(hasWork?" 새 점검을 시작합니다":" 목장을 골랐습니다"))}
 $("#farmPick").addEventListener("click",openFarmPicker);
 $("#hdrFarmBtn").addEventListener("click",openFarmPicker);
@@ -2198,7 +2202,7 @@ function openFarmAdmin(){const can=!readOnly;
     openFarmEdit(n)}}
 function openFarmEdit(f){const can=!readOnly;const[id,d0]=farmDocOf(f);const d=d0||{};const i=farmInfo(f),sx=sxLatest(f,""),mt=farmTests(f).find(t=>(t.cows||[]).length);
   const md=s=>s?s.slice(2).replace(/-/g,"."):"";
-  const auto=[sx?["smaXtec 우군",`착유 ${sx.herd.milking||"-"} · 건유 ${sx.herd.dry||"-"} · 육성 ${sx.herd.heifer||"-"}  (${md(sx.date)})`]:["smaXtec","연결 안 됨"],
+  const auto=[sx?["smaXtec (센서 단 소만)",`착유 ${sx.herd.milking||"-"} · 건유 ${sx.herd.dry||"-"} · 육성 ${sx.herd.heifer||"-"}  (${md(sx.date)})`]:["smaXtec","연결 안 됨"],
     mt?["최근 검정",`${md(mt.testDate)} · ${mt.cows.length}두`]:["최근 검정","없음"],["최근 점검",i.ins?md(i.ins):"없음"],
     id&&/^dc/.test(id)?["인트라넷","고정★ 목장"]:null].filter(Boolean);
   const dis=can?"":" disabled";
@@ -2700,7 +2704,7 @@ function buildSx(){
   <div class="grid4">${BEH_IN.map(([k,l,u])=>`<label class="f">${l} (${u})<input id="bh_${k}" data-b="${k}" inputmode="decimal" class="num"></label>`).join("")}</div>
   <label class="f">메모 (일중 패턴 등)<textarea id="bh_note" data-b="note" rows="2"></textarea></label></div></details>
   <div id="behView"></div>
-  <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" id="sxHerd" type="button">우군 숫자를 사육 두수에 넣기</button><button class="btn sm primary" id="sxBoard" type="button">smaXtec 현황판 보기</button></div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm primary" id="sxBoard" type="button">smaXtec 현황판 보기</button></div>
   <div id="sxCows"></div>
   <div id="sxHist"></div>`}
 const SXROW_KEYS=["no","lact","dim","group","cond","at","n"];
@@ -2767,7 +2771,7 @@ function openSxBoard(farm){farm=(farm||cur.farm||"").trim();const L=farm?sxList(
     <div class="sec-h">건강 알림 <small>최근 24시간</small></div><div class="sb-list">${health}</div>
     <div class="sec-h">번식 상태${rate!=null?` <small>임신우 비율 <b>${rate}%</b></small>`:""}</div><div class="sb-list">${fert}</div>
     ${(()=>{const bd=behLatest(farm,"");return bd?`<div class="sec-h">소 편안함 · 행동 <small>${esc(bd.beh.group||"")} ${esc(behDay(bd).slice(5).replace("-","/"))}</small></div>${behHtml(bd,{head:false})}`:""})()}
-    <div class="sec-h">우군</div><div class="sb-herd">${herd}</div>
+    <div class="sec-h">우군 <small>센서 단 소만</small></div><div class="sb-herd">${herd}</div>
     ${sxCowTables(d)}
     <div class="muted">자동 연동은 하루 3번(6·12·18시)입니다. 지금 이 순간의 숫자는 smaXtec 원본과 조금 다를 수 있습니다.</div>
     <a class="btn" href="${esc(link)}" target="_blank" rel="noopener">smaXtec 원본 열기 (PC용 화면)</a></div>`);
@@ -2808,8 +2812,6 @@ $("#sxCard").addEventListener("input",e=>{const t=e.target,g=t.dataset.g,k=t.dat
 $("#sxCard").addEventListener("change",async e=>{if(e.target.id!=="sx_date"||!e.target.value)return;await flushSx();sxDate=e.target.value;loadSx()});
 $("#sxCard").addEventListener("click",async e=>{
   if(e.target.id==="sxBoard"){openSxBoard(cur.farm);return}
-  if(e.target.id==="sxHerd"){if(readOnly)return;const h=sxCur.herd;if(!h.milking&&!h.dry&&!h.heifer){toast("우군 숫자를 먼저 넣으세요");return}
-    for(const k of["milking","dry","heifer"])if(h[k]!==""){cur.herd[k]=h[k];$("#h_"+k).value=h[k]}$("#p_cows").value=cur.herd.milking;changed();toast("사육 두수에 넣었습니다");return}
   const r=e.target.closest("[data-sxd]");if(r){await flushSx();sxDate=r.dataset.sxd;loadSx()}});
 
 const CFG=window.FARM_CONFIG||{};
