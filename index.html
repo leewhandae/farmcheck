@@ -1273,7 +1273,7 @@ function reportText(data,id){
   return L.join("\n");
 }
 /* ---------- 새 버전 알림: 고칠 때마다 APP_VER를 올리면, 열려 있는 앱에 '새로고침' 안내가 뜹니다 ---------- */
-const APP_VER="2026-12-20.15";
+const APP_VER="2026-12-21.1";
 async function checkVersion(){try{const t=await fetch(location.pathname+"?vc="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=t.match(/const APP_VER="([^"]+)"/);if(m&&m[1]!==APP_VER)$("#verBanner").hidden=false}catch(e){}}
 /* 휴대폰에서 앱을 오래 뒤에 두면 서버 연결이 끊긴 채 화면이 예전 자료에 머무를 수 있어, 돌아올 때 다시 연결합니다 */
 let hidAt=0;
@@ -1711,7 +1711,7 @@ function sibiBase(f){const s=rationSrc(f),avg=milkAvgOf(f),sh=sheetOf(f)||{},mil
   return{s,milk,milkP:saved||(sh.price>=500&&sh.price<=3000?sh.price:0)||ECON.milkKg||0,fromSave:!!(s&&s.milk),savedP:!!saved}}
 function sibiFarms(){return activeFarms().map(f=>{const b=sibiBase(f);if(!b.s)return null;const c=rationCalc(b.s.items),r=c.cost&&b.milk&&b.milkP?c.cost/(b.milk*b.milkP)*100:null;return{f,r,cost:c.cost,milk:b.milk,at:b.s.at,np:c.noPrice}}).filter(Boolean).sort((a,b)=>(b.r||0)-(a.r||0))}
 function sibiListHtml(cf){if(readOnly)return"";const L=sibiFarms();
-  return`<h2>목장별 유사비 <small class="muted" style="font-size:13px;font-weight:600">높은 목장부터 · 누르면 열립니다</small></h2><div class="card" id="rFarms">${L.length?L.map(x=>`<button type="button" class="sb-row${x.f===cf?" cur":""}" data-sf="${esc(x.f)}"><span><b>${esc(x.f)}</b><small>사료비 ${x.cost?Math.round(x.cost).toLocaleString()+"원":"–"} · 유량 ${x.milk?fmt(x.milk,1)+"kg":"–"}${x.np?` · 단가 없음 ${x.np}종`:""}</small></span><b class="num">${x.r==null?"–":fmt(x.r,1)+"%"}</b>${x.r==null?"":`<span class="pill ${x.r<=45?"g":x.r<=50?"w":"b"}">${x.r<=45?"양호":x.r<=50?"주의":"경고"}</span>`}</button>`).join(""):`<div class="muted">저장된 배합이 없습니다. PC 배합설계에서 ‘배합 저장 · 폰 반영’을 누르면 여기에 나옵니다.</div>`}</div>`}
+  return`<h2>목장별 유사비 <small class="muted" style="font-size:13px;font-weight:600">높은 목장부터 · 누르면 열립니다</small></h2><div class="card" id="rFarms">${L.length?L.map(x=>`<button type="button" class="sb-row${x.f===cf?" cur":""}" data-sf="${esc(x.f)}"><span><b>${esc(x.f)}</b><small>사료비 ${x.cost?Math.round(x.cost).toLocaleString()+"원":"–"} · 유량 ${x.milk?fmt(x.milk,1)+"kg":"–"}${x.np?` · 단가 없음 ${x.np}종`:""}</small></span><b class="num">${x.r==null?"–":(x.np?"최소 ":"")+fmt(x.r,1)+"%"}</b>${x.r==null?"":x.np&&x.r<=50?`<span class="pill w">단가 확인</span>`:`<span class="pill ${x.r<=45?"g":x.r<=50?"w":"b"}">${x.r<=45?"양호":x.r<=50?"주의":"경고"}</span>`}</button>`).join(""):`<div class="muted">저장된 배합이 없습니다. PC 배합설계에서 ‘배합 저장 · 폰 반영’을 누르면 여기에 나옵니다.</div>`}</div>`}
 function wireSibiList(){const b=$("#rFarms");if(b)b.onclick=async e=>{const x=e.target.closest("[data-sf]");if(x){await selectFarm(x.dataset.sf);tab("ration")}}}
 const milkPNow=()=>{const e=$("#rMilkP");return e&&e.value!==""?+e.value||0:ECON.milkKg||0};
 async function saveRation(){const f=(cur.farm||"").trim();if(!f||!db||readOnly)return;const id=sanId(f);
@@ -2357,7 +2357,7 @@ function milcoFacts(cows,baseDate){
     fcs_preg_bcs35:by(c=>c.status==="임신"&&(c.bcs||0)>=3.5).length,semen_usage:Object.fromEntries(Object.entries(semen).sort((a,b)=>b[1]-a[1])),
     primiparous_305_avg:avg(cows.filter(c=>c.parity===1&&c.m305).map(c=>c.m305)),multiparous_305_avg:avg(cows.filter(c=>(c.parity||0)>=2&&c.m305).map(c=>c.m305)),
     primiparous_early_count:early.filter(c=>c.parity===1).length,repeat_count:rep.length};
-  return{ind,status,lists,actions,notable,since,fp};
+  return{ind,status,lists,actions,notable,since,fp,base:baseDate||null};
 }
 
 const IND=[
@@ -2386,11 +2386,11 @@ const won=v=>{v=Math.round(v||0);if(v<=0)return"";if(v>=1e8)return"약 "+(Math.r
 /* MUN은 거의 모든 목장이 함께 낮을 때가 있어, 최근 검정끼리 견줘 이 목장만의 문제인지 가립니다 */
 const munAvg=C=>{const a=(C||[]).map(c=>num(c.mun)).filter(v=>v>0);return a.length>=5?a.reduce((x,y)=>x+y,0)/a.length:null};
 function munMed(){const a=activeFarms().map(f=>farmTests(f).find(x=>(x.cows||[]).length)).filter(t=>t&&ymdGap(today(),t.testDate)<=HR.stale).map(t=>munAvg(t.cows)).filter(v=>v!=null).sort((x,y)=>x-y),n=a.length;return n<5?null:n%2?a[(n-1)/2]:(a[n/2-1]+a[n/2])/2}
-function diagnoses(F){const i=F.ind,a=F.actions,nt=F.notable,L=F.lists,out=[],P=x=>fmt((x||0)*100,0)+"%",few=(xs,n=8)=>xs.slice(0,n).join(", ")+(xs.length>n?` 외 ${xs.length-n}두`:"");
+function diagnoses(F){const i=F.ind,a=F.actions,nt=F.notable,L=F.lists,out=[],P=x=>fmt((x||0)*100,0)+"%",few=(xs,n=8)=>xs.slice(0,n).join(", ")+(xs.length>n?` 외 ${xs.length-n}두`:""),bAt=F.base?`${hMd(F.base)} 기준 (그 뒤 기록은 할 일에 반영) · `:"";
   if((i.days_open_avg||0)>130||(i.ci_pred_avg||0)>13.5)out.push({w:10,p:"번식 지연",e:`평균 공태 ${fmt(i.days_open_avg,0)}일, 예측 분만간격 ${fmt(i.ci_pred_avg,1)}개월, 공태 150일 초과 ${P(i.days_open_150_ratio)}.`,a:"발정 관찰 강화와 수정 후 28~35일 임신감정을 정례화하고, 장기 공태우는 번식 검진으로 계속 수정할지 결정합니다.",c:Math.max(0,(i.days_open_avg||0)-115)*ECON.dayOpen*(i.open_n||0),cn:`공태 목표(115일) 초과분 × 미임신 ${i.open_n||0}두 · 공태 1일 ₩${ECON.dayOpen.toLocaleString()} 가정`});
   if((i.repeat_ratio||0)>.15)out.push({w:9,p:"반복수정우 많음",e:`4회 이상 수정 ${nt.repeat_count}두 (수정 개체의 ${P(i.repeat_ratio)}), 평균 수정횟수 ${fmt(i.services_avg,2)}회.`,a:"자궁·난소 정밀검진, 정액·수정사·수정 시각 점검. 치료·호르몬은 수의사와 상의합니다.",c:(nt.repeat_count||0)*2*ECON.service,cn:`반복수정 ${nt.repeat_count||0}두 × 추가 2회 · 수정 1회 ₩${(ECON.service/1e4)}만 가정`});
-  if(nt.bred_since_ai_28plus.length)out.push({w:8,p:"임신감정 지연",e:`수정 후 28일이 지났는데 임신 미확인 ${nt.bred_since_ai_28plus.length}두.`,a:"이번 주에 임신감정을 하고, 미임신우는 바로 재수정 계획을 세웁니다."});
-  if(i.open60>0)out.push({w:8,p:"분만 후 60일↑ 미수정",e:`${i.open60}두 (${few(a["3"])}).`,a:"번식 검진 후 발정 확인, 필요하면 수의사와 동기화 프로그램 상담.",c:(i.open60||0)*ECON.open60Delay*ECON.dayOpen,cn:`${i.open60||0}두 × 수정 지연 ${ECON.open60Delay}일 가정 · 공태 1일 ₩${ECON.dayOpen.toLocaleString()}`});
+  if(nt.bred_since_ai_28plus.length)out.push({w:8,p:"임신감정 지연",e:`${bAt}수정 후 28일이 지났는데 임신 미확인 ${nt.bred_since_ai_28plus.length}두.`,a:"이번 주에 임신감정을 하고, 미임신우는 바로 재수정 계획을 세웁니다."});
+  if(i.open60>0)out.push({w:8,p:"분만 후 60일↑ 미수정",e:`${bAt}${i.open60}두 (${few(a["3"])}).`,a:"번식 검진 후 발정 확인, 필요하면 수의사와 동기화 프로그램 상담.",c:(i.open60||0)*ECON.open60Delay*ECON.dayOpen,cn:`${i.open60||0}두 × 수정 지연 ${ECON.open60Delay}일 가정 · 공태 1일 ₩${ECON.dayOpen.toLocaleString()}`});
   if(nt.early_fp_over.length)out.push({w:7,p:"비유초기 케토시스 위험",e:`분만 후 100일 이내 지방/단백비 1.5 초과 ${nt.early_fp_over.length}두 (${few(nt.early_fp_over)}).`,a:"BHB 간이검사, 분만 전후 에너지 보강은 수의·영양 상담 후 결정합니다."});
   if((i.scc_ratio||0)>.15)out.push({w:7,p:"유방 건강",e:`체세포 200천 초과 ${P(i.scc_ratio)} (${L["13"].length}두), 300천 초과 ${L["14"].length}두.`,a:"CMT·배양검사, 감염우 마지막 착유, 건유 전 치료 대상 선별.",c:(L["13"].length||0)*ECON.sccLossKg*ECON.milkKg*ECON.sccDays,cn:`체세포 200천↑ ${L["13"].length||0}두 × ${ECON.sccLossKg}kg/일·${ECON.sccDays}일 · 유대 ₩${ECON.milkKg.toLocaleString()} 가정`});
   if((i.mun_out_ratio||0)>.3){const mHi=nt.mun_over_15.length,mLo=(nt.mun_under||[]).length,dir=[];
@@ -3253,7 +3253,7 @@ const hEcon={heat:n=>n*21*ECON.dayOpen,long:n=>n*30*ECON.dayOpen,drop:l=>l*ECON.
 function sccTop(o){const t=farmTests(o.f).find(x=>(x.cows||[]).length),C=t&&!o.old?t.cows.filter(c=>num(c.scc)>0&&num(c.milk)>0).map(c=>[c.id,num(c.scc)*num(c.milk),num(c.scc)]).sort((a,b)=>b[1]-a[1]):[],s=C.reduce((a,c)=>a+c[1],0),T=C.filter(c=>c[2]>=HR.scc).slice(0,3),p=s?T.reduce((a,c)=>a+c[1],0)/s*100:0;
   return T.length&&p>=25?`${hMd(t.testDate)} 검정에서 ${T.map(c=>c[0]).join(", ")}번이 목장 체세포의 ${fmt(p,0)}%를 차지했어요. 이 소부터 유방염 검사를 해 주세요.`:"높은 소부터 유방염 검사를 해 주세요."}
 /* 목장 하나의 핵심: 급한 순서대로. say = 목장주께 드릴 말, w = 추정 금액 */
-function farmCore(o){const L=[],ids=(a,n=6)=>a.slice(0,n).map(x=>x[0]).join(", ")+(a.length>n?` 외 ${a.length-n}두`:"번");
+function farmCore(o){const hs=new Set(o.heat.map(x=>x[0])),nh=a=>a.filter(x=>!hs.has(x[0]));o={...o,long:nh(o.long),open:nh(o.open)};const L=[],ids=(a,n=6)=>a.slice(0,n).map(x=>x[0]).join(", ")+(a.length>n?` 외 ${a.length-n}두`:"번");
   const add=(k,t,say,w,cn)=>L.push({k,t,say,w:w||0,cn:cn||"",per:k==="drop"?"하루 ":k==="long"?"한 달 ":""});
   if(o.heat.length)add("heat",`수정 적기 ${o.heat.length}두`,`${ids(o.heat)} 지금이 수정할 때예요. 오늘 놓치지 마세요.`,hEcon.heat(o.heat.length),`21일, 공태 1일 ${ECON.dayOpen.toLocaleString()}원`);
   if(o.fresh.length)add("fresh",`분만 직후 이상 ${o.fresh.length}두`,`${ids(o.fresh)} 분만한 지 얼마 안 됐는데 이상 신호가 있어요. 체온과 사료 먹는 모습을 먼저 봐 주세요.`);
