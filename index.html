@@ -1273,7 +1273,7 @@ function reportText(data,id){
   return L.join("\n");
 }
 /* ---------- 새 버전 알림: 고칠 때마다 APP_VER를 올리면, 열려 있는 앱에 '새로고침' 안내가 뜹니다 ---------- */
-const APP_VER="2026-12-21.2";
+const APP_VER="2026-12-21.3";
 async function checkVersion(){try{const t=await fetch(location.pathname+"?vc="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=t.match(/const APP_VER="([^"]+)"/);if(m&&m[1]!==APP_VER)$("#verBanner").hidden=false}catch(e){}}
 /* 휴대폰에서 앱을 오래 뒤에 두면 서버 연결이 끊긴 채 화면이 예전 자료에 머무를 수 있어, 돌아올 때 다시 연결합니다 */
 let hidAt=0;
@@ -1297,16 +1297,19 @@ function breedSync(farm,force){const f=(farm||"").trim(),sx0=sxLatest(f,"");let 
   /* 수정 20~45일 된 소가 5두 이상인데 모두 임신이면 감정 결과가 아니라 한꺼번에 표시된 것으로 보고 확인을 받습니다 */
   const pd=[...S.values()].filter(b=>b.ai_days!==""&&+b.ai_days>=20&&+b.ai_days<=45),bulk=pd.length>=5&&pd.every(b=>b.state==="임신");
   const M=new Map();(t?.cows||[]).forEach(c=>{const k=cowKey(c.id);if(k&&!M.has(k))M.set(k,c)});
+  /* 건유우는 최신 검정에서 빠지므로, 그 전 검정에서 같은 수정일로 임신이었던 소는 smaXtec에 감정 결과가 없어도 임신으로 봅니다 */
+  const M2=new Map();farmTests(f).forEach(x=>{if(x===t||!x.testDate||ymdGap(D,x.testDate)>300)return;(x.cows||[]).forEach(c=>{const k=cowKey(c.id);if(k&&!M2.has(k))M2.set(k,c)})});
   const lastLog={};(Array.isArray(store.log)?store.log:[]).forEach(x=>{if(!lastLog[x.k]||(x.at||0)>=(lastLog[x.k].at||0))lastLog[x.k]=x});
   const undone=new Set(Object.keys(lastLog).filter(k=>lastLog[k].src==="u"));
-  const rows=[],near=(a,b)=>!!a&&!!b&&Math.abs(ymdGap(a,b))<=3;
+  let wantHist=false;const rows=[],near=(a,b)=>!!a&&!!b&&Math.abs(ymdGap(a,b))<=3;
   /* src "p": smaXtec·최근 검정에 없지만 번식기록표로 넣은 소(건유우, 센서 없는 소) */
   for(const k of new Set([...M.keys(),...S.keys(),...Object.keys(dec).filter(k=>dec[k]&&dec[k].src==="p")])){const c=M.get(k)||null,b=S.get(k)||null,d=dec[k]||null;
     const cm=c&&c.dim!=null&&td?ymdAdd(td,-c.dim):"",cs=b&&b.dim!==""&&!isNaN(+b.dim)?ymdAdd(D,-b.dim):b?b.calv:"";let ps=!!b&&b.state==="임신"&&!(bulk&&!c&&!d&&+b.ai_days>=20&&+b.ai_days<=45);
     let as=b&&b.ai_days!==""&&!isNaN(+b.ai_days)?ymdAdd(D,-b.ai_days):"";if(as&&cs&&as<=cs){/* 수정 뒤 250~300일에 분만이 감지됐으면 이미 낳은 소: smaXtec에 남은 임신 표시는 쓰지 않음 */const gd=ymdGap(cs,as);if(gd>=250&&gd<=300)ps=false;as=""}
     const ms=c?(c.status||"")+"|"+(c.last_ai||""):"";
     const mr=c?{st:c.status||"",ai:c.status!=="분만"&&c.last_ai&&(!cm||c.last_ai>cm)?c.last_ai:"",calv:cm}:null;
-    const sr=b?{st:ps?"임신":as?"수정":b.dim!==""?"분만":"",ai:as,calv:cs}:null;
+    const op=!ps&&!c&&!!as&&!!M2.get(k)&&M2.get(k).status==="임신"&&near(M2.get(k).last_ai,as);if(!ps&&!c&&as&&!M2.has(k)&&b.lact!=="0"&&ymdGap(D,as)>=HR.preg)wantHist=true;
+    const sr=b?{st:ps||op?"임신":as?"수정":b.dim!==""?"분만":"",ai:as,calv:cs}:null;
     /* 지금 쓰는 기록: 확인한 기록이 있으면 그것, 그 뒤 새 검정에서 더 나아간 내용이 나오면 검정 기록 */
     let cur=mr||sr,by=mr?"m":"x";
     if(d){cur={st:d.st||"",ai:d.ai||"",calv:d.calv||""};by="d";
@@ -1334,6 +1337,8 @@ function breedSync(farm,force){const f=(farm||"").trim(),sx0=sxLatest(f,"");let 
     if(cur.st!=="임신"){o.due_date=null;o.dry_date=null}else if(ai&&(!c||!c.due_date||c.status!=="임신"||!near(ai,c.last_ai))){o.due_date=ymdAdd(ai,280);o.dry_date=ymdAdd(ai,220)}
     rows.push({k,c,b,auto,d:by==="d"?d:null,cur,P,sr,mr,ms,xs,type,info,kind,heifer,dim,since:ai?ymdGap(D,ai):null,o})}
   rows.sort((a,b)=>a.k.localeCompare(b.k,"ko",{numeric:true}));
+  /* 지난 검정이 아직 안 들어온 목장만 불러오고, 들어오면 화면이 다시 계산됩니다 */
+  if(wantHist&&typeof db!=="undefined"&&db&&!HX.p["milco:all"]&&!HX.p["milco:f|"+f])setTimeout(()=>needFarm(f),0);
   const cows=rows.filter(r=>!r.heifer&&r.cur.st).map(r=>r.o),n={};["c","s","a","i","e","m","x"].forEach(k=>n[k]=rows.filter(r=>r.kind===k).length);
   return{f,date:D,none:!!sx.none,testDate:td,rows,cows,dup:[...dup],n,log:Array.isArray(store.log)?store.log.slice().sort((a,b)=>(b.at||0)-(a.at||0)):[],facts:milcoFacts(cows,D)}}
 const bsMd=d=>d?d.slice(2).replace(/-/g,"."):"–";
