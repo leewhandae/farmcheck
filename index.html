@@ -1263,7 +1263,7 @@ function reportText(data,id){
   return L.join("\n");
 }
 /* ---------- 새 버전 알림: 고칠 때마다 APP_VER를 올리면, 열려 있는 앱에 '새로고침' 안내가 뜹니다 ---------- */
-const APP_VER="2026-12-20.8";
+const APP_VER="2026-12-20.9";
 async function checkVersion(){try{const t=await fetch(location.pathname+"?vc="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=t.match(/const APP_VER="([^"]+)"/);if(m&&m[1]!==APP_VER)$("#verBanner").hidden=false}catch(e){}}
 /* 휴대폰에서 앱을 오래 뒤에 두면 서버 연결이 끊긴 채 화면이 예전 자료에 머무를 수 있어, 돌아올 때 다시 연결합니다 */
 let hidAt=0;
@@ -1284,7 +1284,11 @@ function breedSync(farm){const f=(farm||"").trim(),sx0=sxLatest(f,"");let sx=sx0
   const t=farmTests(f).find(x=>(x.cows||[]).length)||null,D=sx.date,td=t?.testDate||"",S=new Map(),dup=new Set(),store=rationDocs[brdId(f)]||{},dec=store.dec||{};
   for(const b of sx.breed){const k=cowKey(b.no);if(!k)continue;if(S.has(k)){dup.add(k);continue}S.set(k,b)}
   dup.forEach(k=>S.delete(k));
+  /* 수정 20~45일 된 소가 5두 이상인데 모두 임신이면 감정 결과가 아니라 한꺼번에 표시된 것으로 보고 확인을 받습니다 */
+  const pd=[...S.values()].filter(b=>b.ai_days!==""&&+b.ai_days>=20&&+b.ai_days<=45),bulk=pd.length>=5&&pd.every(b=>b.state==="임신");
   const M=new Map();(t?.cows||[]).forEach(c=>{const k=cowKey(c.id);if(k&&!M.has(k))M.set(k,c)});
+  const lastLog={};(Array.isArray(store.log)?store.log:[]).forEach(x=>{if(!lastLog[x.k]||(x.at||0)>=(lastLog[x.k].at||0))lastLog[x.k]=x});
+  const undone=new Set(Object.keys(lastLog).filter(k=>lastLog[k].src==="u"));
   const rows=[],near=(a,b)=>!!a&&!!b&&Math.abs(ymdGap(a,b))<=3;
   /* src "p": smaXtec·최근 검정에 없지만 번식기록표로 넣은 소(건유우, 센서 없는 소) */
   for(const k of new Set([...M.keys(),...S.keys(),...Object.keys(dec).filter(k=>dec[k]&&dec[k].src==="p")])){const c=M.get(k)||null,b=S.get(k)||null,d=dec[k]||null;
@@ -1310,14 +1314,17 @@ function breedSync(farm){const f=(farm||"").trim(),sx0=sxLatest(f,"");let sx=sx0
       if(cur.st==="임신"&&!ps&&!newer&&!fresh)info.push("smaXtec에 임신 입력 필요");
       else if(cur.ai&&!fresh&&!ps&&(!as||ymdGap(cur.ai,as)>3))info.push("smaXtec에 수정 입력 필요")}
     const xs=b?[as,ps?1:0,cs].join("|"):"";if(type&&d&&d.xs===xs){type="";P=null;hard=false}
-    const kind=type?(hard?"c":"s"):info.length?"i":!b?"m":!mr&&!d?"x":"e",heifer=!c&&b&&b.lact==="0"&&!d;
+    /* 어긋남이 없는 smaXtec 새 기록은 자동으로 씁니다(계산만, 저장 안 함). 사진·번식기록표·직접 고침·유지·되돌림 기록이 있는 소와 수정일 없는 임신은 전처럼 확인을 받습니다 */
+    let auto=null;if(type&&!hard&&P&&(!d||d.src==="s")&&!undone.has(k)&&(P.st!=="임신"||P.ai&&!bulk&&ymdGap(D,P.ai)>=HR.preg)){auto={from:cur,type};cur=P;by="a";type="";P=null;info.length=0}
+    if(bulk&&type==="임신 확인")type="임신 표시, 감정 결과인지 확인";
+    const kind=auto?"a":type?(hard?"c":"s"):info.length?"i":!b?"m":!mr&&!d?"x":"e",heifer=!c&&b&&b.lact==="0"&&!d;
     const ai=cur.ai,dim=cur.calv?ymdGap(D,cur.calv):null,o=c?{...c}:{id:k,parity:null,milk:null,services:null,cp:null,md:null,point:null};
     Object.assign(o,{dim,status:cur.st,last_ai:ai||null,open_days:ai&&cur.calv?ymdGap(ai,cur.calv):null});
     if(c&&cm&&cur.calv&&ymdGap(cur.calv,cm)>10)o.services=ai?1:0;else if(c&&ai&&(!c.last_ai||ymdGap(ai,c.last_ai)>3))o.services=(c.services||0)+1;
     if(cur.st!=="임신"){o.due_date=null;o.dry_date=null}else if(ai&&(!c||!c.due_date||c.status!=="임신"||!near(ai,c.last_ai))){o.due_date=ymdAdd(ai,280);o.dry_date=ymdAdd(ai,220)}
-    rows.push({k,c,b,d:by==="d"?d:null,cur,P,sr,mr,ms,xs,type,info,kind,heifer,dim,since:ai?ymdGap(D,ai):null,o})}
+    rows.push({k,c,b,auto,d:by==="d"?d:null,cur,P,sr,mr,ms,xs,type,info,kind,heifer,dim,since:ai?ymdGap(D,ai):null,o})}
   rows.sort((a,b)=>a.k.localeCompare(b.k,"ko",{numeric:true}));
-  const cows=rows.filter(r=>!r.heifer&&r.cur.st).map(r=>r.o),n={};["c","s","i","e","m","x"].forEach(k=>n[k]=rows.filter(r=>r.kind===k).length);
+  const cows=rows.filter(r=>!r.heifer&&r.cur.st).map(r=>r.o),n={};["c","s","a","i","e","m","x"].forEach(k=>n[k]=rows.filter(r=>r.kind===k).length);
   return{f,date:D,none:!!sx.none,testDate:td,rows,cows,dup:[...dup],n,log:Array.isArray(store.log)?store.log.slice().sort((a,b)=>(b.at||0)-(a.at||0)):[],facts:milcoFacts(cows,D)}}
 const bsMd=d=>d?d.slice(2).replace(/-/g,"."):"–";
 const bsRec=(r,o)=>{if(!r)return"–";const w=x=>`<span style="white-space:nowrap">${x}</span>`,n=d=>`<span class="num">${bsMd(d)}</span>`;return[w(r.st==="수정"&&r.ai?`<b>수정</b> ${n(r.ai)}`:`<b>${esc(r.st||"기록 없음")}</b>`),r.ai&&r.st!=="수정"?w(`수정 ${n(r.ai)}`):"",r.calv&&(!o||!o.calv||Math.abs(ymdGap(r.calv,o.calv))>10)?w(`분만 ${n(r.calv)}`):""].filter(Boolean).join(" · ")};
@@ -1326,16 +1333,17 @@ const bsFarms=()=>[...new Set(Object.values(sxDocs).map(d=>d.farm))].filter(Bool
 function bsAllHtml(f){const L=bsFarms();if(L.length<2)return"";const sum=k=>L.reduce((a,y)=>a+y.n[k],0);
   return`<h2>전체 목장 확인 현황 <small class="muted" style="font-size:13px;font-weight:600">smaXtec 연결 ${L.length}곳</small></h2><div class="card"><details class="bsd" data-bsd="a" style="border:0"${bsOpen.a?" open":""}><summary style="padding:4px 2px">새 기록 ${sum("s")}두 · 서로 다른 기록 ${sum("c")}두</summary><div class="bsa" style="margin-top:8px"><div class="bsg muted"><span>목장</span><span>새 기록</span><span>서로 다름</span></div>${L.map(y=>`<button type="button" class="bsg${y.f===f?" on":""}" data-bsgo="${esc(y.f)}"><b>${esc(y.f)}</b><span class="num">${y.n.s||"–"}</span><span class="num"${y.n.c?' style="color:var(--bad);font-weight:700"':""}>${y.n.c||"–"}</span></button>`).join("")}</div><div class="muted" style="margin-top:8px;font-size:13px">목장을 누르면 그 목장의 확인 목록으로 갑니다.</div></details></div>`}
 function breedSyncHtml(Y){if(!Y)return"";const w=!readOnly,ed=r=>w&&bsEdit&&bsEdit.f===Y.f&&bsEdit.k===r.k;
-  const C=Y.rows.filter(r=>r.kind==="c"),S=Y.rows.filter(r=>r.kind==="s"),I=Y.rows.filter(r=>r.kind==="i"),rest=Y.rows.filter(r=>["e","m","x"].includes(r.kind));
+  const C=Y.rows.filter(r=>r.kind==="c"),S=Y.rows.filter(r=>r.kind==="s"),A=Y.rows.filter(r=>r.kind==="a"),I=Y.rows.filter(r=>r.kind==="i"),rest=Y.rows.filter(r=>["e","m","x"].includes(r.kind));
   const card=r=>`<div class="bsc"><div class="bsh"><b class="num">${esc(r.k)}</b><span class="pill ${r.kind==="c"?"b":"g"}" style="white-space:normal">${esc(r.type)}</span></div><div class="bsl"><span>지금</span><div>${bsRec(r.cur,r.P)}</div></div><div class="bsl"><span>smaXtec</span><div>${bsRec(r.P,r.cur)}</div></div>${ed(r)?bsForm(r):w?`<div class="bsb"><button type="button" class="btn sm primary" data-bs="apply" data-k="${esc(r.k)}">변경</button><button type="button" class="btn sm" data-bs="keep" data-k="${esc(r.k)}">유지</button><button type="button" class="btn sm" data-bs="edit" data-k="${esc(r.k)}">직접 고치기</button></div>`:""}</div>`;
-  const line=r=>`<div class="bsr"><b class="num">${esc(r.k)}</b><div>${bsRec(r.cur)}${r.info.length?`<br><span class="pill w" style="white-space:normal">${esc(r.info.join(", "))}</span>`:""}${r.d?`<br><small class="muted">${r.d.src==="h"?"직접 고친 기록":r.d.src==="k"?"확인하고 유지한 기록":r.d.src==="p"?"번식기록표로 넣은 소"+(r.d.vd?" "+bsMd(r.d.vd):""):r.d.src==="v"?"수의사 임신감정"+(r.d.vd?" "+bsMd(r.d.vd):"")+(r.d.vet?" · "+esc(r.d.vet):""):"확인하고 변경한 기록"}</small>`:r.kind==="m"&&!Y.none?`<br><small class="muted">smaXtec에 번식기록 없음</small>`:r.kind==="x"?`<br><small class="muted">MILCO 검정에 없음</small>`:""}</div>${w&&!ed(r)?`<button type="button" class="btn sm" data-bs="edit" data-k="${esc(r.k)}">고치기</button>`:""}${ed(r)?bsForm(r):""}</div>`;
+  const line=r=>`<div class="bsr"><b class="num">${esc(r.k)}</b><div>${r.auto?`<small class="muted">${esc(r.auto.type)}</small><br>전: ${bsRec(r.auto.from)}<br>후: `:""}${bsRec(r.cur)}${r.info.length?`<br><span class="pill w" style="white-space:normal">${esc(r.info.join(", "))}</span>`:""}${r.d?`<br><small class="muted">${r.d.src==="h"?"직접 고친 기록":r.d.src==="k"?"확인하고 유지한 기록":r.d.src==="p"?"번식기록표로 넣은 소"+(r.d.vd?" "+bsMd(r.d.vd):""):r.d.src==="v"?"수의사 임신감정"+(r.d.vd?" "+bsMd(r.d.vd):"")+(r.d.vet?" · "+esc(r.d.vet):""):"확인하고 변경한 기록"}</small>`:r.kind==="m"&&!Y.none?`<br><small class="muted">smaXtec에 번식기록 없음</small>`:r.kind==="x"?`<br><small class="muted">MILCO 검정에 없음</small>`:""}</div>${w&&!ed(r)?`<button type="button" class="btn sm" data-bs="edit" data-k="${esc(r.k)}">고치기</button>`:""}${ed(r)?bsForm(r):""}</div>`;
   const det=(id,lab,body)=>`<details class="bsd" data-bsd="${id}"${bsOpen[id]?" open":""}><summary>${lab}</summary>${body}</details>`;
   const SRC={v:"수의사 임신감정",s:"smaXtec으로 변경",k:"지금 기록 유지",h:"직접 고침",u:"되돌림"},last=new Set(),tm=x=>{const d=new Date(x);return`${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`};
   const log=Y.log.map(x=>{const top=!last.has(x.k);last.add(x.k);return`<div class="bsr"><b class="num">${esc(x.k)}</b><div><small class="muted">${tm(x.at)} · ${SRC[x.src]||""}${x.by?" · "+esc(String(x.by).split("@")[0]):""}</small><br>전: ${bsRec(x.from)}<br>후: ${bsRec(x.to)}</div>${w&&top&&x.src!=="u"?`<button type="button" class="btn sm" data-bs="undo" data-k="${esc(x.k)}" data-at="${+x.at||0}">되돌리기</button>`:""}</div>`}).join("");
   return`<h2 id="bsTop">번식기록 확인 <small class="muted" style="font-size:13px;font-weight:600">${Y.none?"수의사·직접 확인":"smaXtec "+bsMd(Y.date)}${Y.testDate?` · MILCO ${bsMd(Y.testDate)}`:""}</small></h2><div class="card bsy">
-  ${C.length+S.length?`<div class="bsn"><b>확인할 소 ${C.length+S.length}두</b><br><span class="muted">‘변경’을 누르면 smaXtec 기록으로 바뀌고, ‘유지’를 누르면 지금 기록을 그대로 씁니다.</span></div>`:`<div class="bsn"><b>확인할 소가 없습니다.</b></div>`}
+  ${C.length+S.length?`<div class="bsn"><b>확인할 소 ${C.length+S.length}두</b><br><span class="muted">‘변경’을 누르면 smaXtec 기록으로 바뀌고, ‘유지’를 누르면 지금 기록을 그대로 씁니다. 사진으로 넣은 소는 자동으로 바꾸지 않습니다.</span></div>`:`<div class="bsn"><b>확인할 소가 없습니다.</b></div>`}
   ${S.length?det("s",`새 기록 ${S.length}두 <small class="muted">새 수정·임신·분만</small>`,`${w?`<button type="button" class="btn primary" data-bs="all" style="width:100%;margin:4px 0 8px">새 기록 ${S.length}두 모두 변경</button>`:""}${S.map(card).join("")}`):""}
   ${C.length?det("c",`서로 다른 기록 ${C.length}두 <small class="muted">현장 확인 후 선택</small>`,C.map(card).join("")):""}
+  ${A.length?det("a2",`smaXtec에서 자동 반영 ${A.length}두 <small class="muted">다르면 고치기</small>`,A.map(line).join("")):""}
   ${I.length?det("i",`smaXtec에 입력이 필요한 소 ${I.length}두`,I.map(line).join("")):""}
   ${rest.length?det("r",`나머지 ${rest.length}두`,rest.map(line).join("")):""}
   ${Y.log.length?det("l",`변경 이력 ${Y.log.length}건`,log):""}
