@@ -678,6 +678,7 @@ input.in-b{background:var(--bad-soft)!important;color:var(--bad)!important;font-
 #v-milco .chip,#v-records .btn.sm,#v-ration .btn.sm,#v-milco .btn.sm{min-height:44px;font-size:16px}#v-milco .chip{min-width:56px;color:var(--fg);font-weight:600}#v-milco .chips{gap:8px}
 #v-milco .pill,#v-ration .pill,#v-records .pill{font-size:15px;padding:3px 11px}#v-milco table.t,#v-milco table.t th,#v-milco .gp{font-size:15px}
 #v-milco .lg-only{min-height:44px;font-size:16px}#v-milco .lg-only input{width:22px;height:22px}#v-milco .act-h b{font-size:17px;flex:1;min-width:0}#v-milco .diag b{font-size:17px}#v-milco .diag span,#v-milco .diag em{font-size:16px}.rx-in .econf{font-size:15px}
+.h-dq{margin-top:12px;border-top:1px solid var(--line);padding-top:4px}.h-dq summary{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:44px;cursor:pointer}.h-dq summary span{font-size:15px}.h-dq summary em{font-style:normal;font-weight:700;color:var(--warn)}.h-dq ul{list-style:none;margin:0;padding:0}.h-dq li{padding:10px 0;border-top:1px solid var(--line)}.h-dq li b{display:block}.h-dq li i{font-style:normal;font-size:13px;margin-left:4px;color:var(--muted)}.h-dq li.w i{color:var(--warn)}.h-dq li.g i{color:var(--good)}.h-dq li span{font-size:15px;line-height:1.5}
 .h-core .h-kv+.h-kv{margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}#v-milco .h-kv span,#v-ration .h-kv span{font-size:15px}.h-kv b small{font-size:14px}
 .m-sel{width:100%;min-height:50px;font-size:17px;font-weight:600;padding:8px 10px;margin:0 0 16px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--sunk);color:var(--fg)}
 .m-q{display:flex;gap:8px;margin-top:16px}.m-q input{flex:1;min-width:0;font-size:17px;min-height:50px}.h-core .m-q .btn{width:auto;min-height:50px;margin:0;padding:0 20px;font-size:16px;white-space:nowrap}.h-core .m-q input{width:auto;margin:0}#v-ration .r-np,#v-ration>.muted{font-size:15px!important}
@@ -1272,7 +1273,7 @@ function reportText(data,id){
   return L.join("\n");
 }
 /* ---------- 새 버전 알림: 고칠 때마다 APP_VER를 올리면, 열려 있는 앱에 '새로고침' 안내가 뜹니다 ---------- */
-const APP_VER="2026-12-20.13";
+const APP_VER="2026-12-20.14";
 async function checkVersion(){try{const t=await fetch(location.pathname+"?vc="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=t.match(/const APP_VER="([^"]+)"/);if(m&&m[1]!==APP_VER)$("#verBanner").hidden=false}catch(e){}}
 /* 휴대폰에서 앱을 오래 뒤에 두면 서버 연결이 끊긴 채 화면이 예전 자료에 머무를 수 있어, 돌아올 때 다시 연결합니다 */
 let hidAt=0;
@@ -3288,6 +3289,7 @@ function homeHtml(A){const all=(k,t)=>A.flatMap(o=>o[k].map(x=>({f:o.f,id:x[0],n
   if(homeSeg==="w"){const pr=v=>A.filter(o=>o.live===v).flatMap(o=>o.preg.map(x=>({f:o.f,id:x[0],n:x[1]}))),scc=A.filter(o=>o.scc&&o.scc.v>HR.scc).sort((a,b)=>b.scc.v-a.scc.v).map(o=>({f:o.f,t:`${fmt(o.scc.v/10,1)}만 (${o.scc.m}월 ${o.scc.w}주)`})),dn=n=>n+"일";
     return hItem("preg","r","임신감정 할 소",pr(true),"두",{u:dn,note:`수정한 지 ${HR.preg}~${HR.pregMax}일 된 소예요. 미임신이면 한 마리에 하루 ${cost(ECON.dayOpen)}원씩 잃어요.`})
       +hItem("dry","r","건유할 소",all("dry"),"두",{u:hDay,note:"‘임신 확인’이 붙은 소는 smaXtec에 임신 기록이 없어요. 건유 전에 한 번 더 확인해 주세요."})+hItem("calvS","a","분만 준비",all("calvS",hDay),"두")+hItem("scc","a",`체세포 ${HR.scc/10}만 넘은 목장`,scc,"곳")
+      +hItem("dq","a","숫자가 서로 안 맞는 목장",A.flatMap(o=>dqBad(o.f).filter(x=>x.k==="sum"||x.k==="fat").map(x=>({f:o.f,t:x.d.match(/납유가 \d+% (많아요|적어요)/)?.[0]||`유지방 ${x.d.match(/([\d.]+%p) 달라요/)?.[1]||""} 달라요`}))),"건",{note:"검정과 납유량을 자동으로 맞춰 본 결과예요. 목장 이름을 누르면 ‘자료 확인’에 근거가 있어요."})
       +hItem("pregT","a","감정했는지 물어볼 소",pr(false),"두",{u:dn,note:"확인 기록이 없는 목장이라 마지막 검정일 기준이에요. 이미 감정했을 수 있어요."})||`<p class="h-none">이번 주 할 일이 없어요.</p>`}
   if(homeSeg==="m"){const l=all("long"),dn=n=>n+"일",st=A.filter(o=>o.old||o.stale).map(o=>({f:o.f,t:o.test?"마지막 "+hMd(o.test):"검정 없음"})),bs=A.filter(o=>o.base&&o.base.pc>HR.base).sort((a,b)=>b.base.pc-a.base.pc).map(o=>({f:o.f,t:`하루 ${fmt(o.base.over,0)}ℓ, +${fmt(o.base.pc,1)}%`}));
     return hItem("long","r","분만 150일 넘은 공태우",l,"두",{u:dn,won:won(hEcon.long(l.length)),cn:"한 달 더 비면 잃는 돈 (추정)",note:"계속 수정할지 도태할지 목장주와 정할 소예요."})
@@ -3311,12 +3313,36 @@ async function homeClick(e){const q=s=>e.target.closest(s);let b;
   if(b=q("[data-hd]")){const f=b.dataset.hd;if(readOnly||!db)return;b.disabled=true;const who=me?.email||"demo",id="act_"+sanId(who)+"_contact_"+sanId(f),v={kind:"act",who,name:me?.name||"",type:"contact",farm:f,at:Date.now()};
     try{await db.colf("updreq").doc(id).set(v);activityDocs={...activityDocs,[id]:v};toast(f+" 연락을 기록했습니다");renderHome()}catch(x){b.disabled=false;toast("기록하지 못했습니다: "+errText(x))}return}
   if(q("[data-al]"))alertClick(e)}
+/* ================= 자료 확인: 따로 나온 자료끼리 자동으로 맞춰 봅니다 =================
+   납유량(집유)과 검정(개체)은 서로 다른 곳에서 잰 값이라, 둘이 크게 다르면 어느 한쪽에 빠진 것이 있습니다.
+   값을 고치지 않고 다르다는 사실과 근거, 날짜만 알립니다. 맞춰 볼 자료가 없으면 '확인 못 함'으로 둡니다. */
+const DQ={lo:90,hi:110,fat:.4,kg:1.03,days:3};
+function dataCheck(f){const o=[],T=today(),add=(k,s,t,d)=>o.push({k,s,t,d}),D=dailyOf(f),t=farmTests(f).find(x=>(x.cows||[]).length)||null,age=t?ymdGap(T,t.testDate):null,ld=D.length?D[D.length-1][0]:"";
+  if(!t)add("test","n","검정","검정 기록이 없어요.");else add("test",age>HR.stale?"w":"g","검정 날짜",`${hMd(t.testDate)}, ${age}일 전${age>HR.stale?". 오래돼서 새 검정이 필요해요":""}.`);
+  if(!ld)add("milk","n","납유량","납유량 기록이 없어요.");else{const a=ymdGap(T,ld);add("milk",a>3?"w":"g","납유량 날짜",`${hMd(ld)}까지 들어왔어요.`)}
+  if(t){const C=t.cows.filter(c=>num(c.milk)>0),sum=C.reduce((a,c)=>a+num(c.milk),0),W=D.filter(x=>Math.abs(ymdGap(x[0],t.testDate))<=DQ.days).map(x=>x[1]);
+    if(sum&&W.length>=3){const tank=W.reduce((a,b)=>a+b,0)/W.length*DQ.kg,r=tank/sum*100,gap=Math.round(tank-sum),n=Math.round(Math.abs(gap)/(sum/C.length)),b=`${hMd(t.testDate)} 검정 ${C.length}두 합계 ${fmt(sum,0)}kg, 그때 납유 하루 ${fmt(tank,0)}kg`;
+      if(r>DQ.hi)add("sum","w","검정과 납유량",`${b}. 납유가 ${fmt(r-100,0)}% 많아요. 검정에서 ${n}두쯤 빠졌을 수 있어요. 검정 두당 유량이 실제와 다를 수 있으니 착유 두수를 확인해 주세요.`);
+      else if(r<DQ.lo)add("sum","w","검정과 납유량",`${b}. 납유가 ${fmt(100-r,0)}% 적어요. 송아지 급여·폐기 우유가 많은지, 검정 유량이 높게 재졌는지 확인해 주세요.`);
+      else add("sum","g","검정과 납유량",`${b}. ${fmt(r,0)}%로 맞아요.`)}
+    else add("sum","n","검정과 납유량","검정 날 앞뒤 납유량이 없어 맞춰 보지 못했어요.");
+    const F=C.filter(c=>num(c.fat)>0),fm=F.reduce((a,c)=>a+num(c.milk),0),tf=fm?F.reduce((a,c)=>a+num(c.milk)*num(c.fat),0)/fm:null,M=milkFor(f,t.testDate.slice(0,7)),i=Math.min(3,Math.floor((+t.testDate.slice(8)-1)/7)),wk=M?[i,i-1].find(j=>j>=0&&num(M.weeks[j]?.fat)>0):undefined;
+    if(tf&&wk!==undefined){const bf=num(M.weeks[wk].fat),g=tf-bf,b=`검정 ${fmt(tf,2)}%, 납유 ${+t.testDate.slice(5,7)}월 ${wk+1}주 ${fmt(bf,2)}%`;add("fat",Math.abs(g)>DQ.fat?"w":"g","유지방",Math.abs(g)>DQ.fat?`${b}. ${fmt(Math.abs(g),2)}%p 달라요. 검정은 하루만 잰 값이라, 목장 전체 유지방은 납유 성분으로 보세요.`:`${b}. 서로 맞아요.`)}
+    const X=t.cows.map(c=>[c.id,[num(c.fat)>0&&(num(c.fat)<2||num(c.fat)>7)?`유지방 ${num(c.fat)}`:"",num(c.prot)>5?`유단백 ${num(c.prot)}`:"",num(c.mun)!=null&&num(c.mun)<3&&num(c.mun)>0?`MUN ${num(c.mun)}`:""].filter(Boolean)]).filter(x=>x[1].length);
+    add("cow",X.length?"w":"g","개체 성적",X.length?`보통 범위를 벗어난 소 ${X.length}두: ${X.slice(0,4).map(x=>`${x[0]}(${x[1].join(", ")})`).join(", ")}${X.length>4?" 외":""}. 시료나 측정이 잘못됐을 수 있으니 다음 검정과 견줘 보세요.`:"보통 범위를 벗어난 값이 없어요.")}
+  const s=rationSrc(f),it=s&&Array.isArray(s.items)?s.items.filter(x=>num(x.kg)>0):[];
+  if(!it.length)add("ration","n","배합비","저장된 배합비가 없어 사료비와 영양은 계산하지 않아요.");
+  else{const np=it.filter(x=>!(num(x.price)>0)&&!/^물$/.test(String(x.name).trim())).map(x=>x.name);add("ration",np.length?"w":"g","배합비 단가",np.length?`단가 없는 원료 ${np.join(", ")}. 사료비가 실제보다 낮게 나와요.`:"모든 원료에 단가가 있어요.")}
+  return o}
+const dqBad=f=>dataCheck(f).filter(x=>x.s==="w");
+function dqHtml(f){const L=dataCheck(f),b=L.filter(x=>x.s==="w").length,n=L.filter(x=>x.s==="n").length,g=L.length-b-n,ic={g:"정상",w:"확인",n:"자료 없음"},od={w:0,n:1,g:2};
+  return`<details class="h-dq"${b?" data-b":""}><summary><b>자료 확인</b><span>${b?`<em>확인할 것 ${b}개</em>`:n?`정상 ${g}개, 자료 없음 ${n}개`:`${g}개 모두 정상`}</span></summary><ul>${L.slice().sort((x,y)=>od[x.s]-od[y.s]).map(x=>`<li class="${x.s}"><b>${esc(x.t)} <i>${ic[x.s]}</i></b><span>${esc(x.d)}</span></li>`).join("")}</ul></details>`}
 /* 목장 종합진단의 맨 위: 핵심 숫자 3개와 할 일 3개만. 나머지는 눌렀을 때 만듭니다 */
 let repOpen=false;
 function coreCard(f){if(!f)return"";if(!HX.ready)return`<div class="card muted">최신 자료를 확인하고 있어요…</div>`;const o=farmTodo(f),C=farmCore(o),g=farmGood(o),w=C.slice(0,3),u=s=>`<small style="font-size:14px">${s}</small>`;
   return`<div class="h-core"><div class="kv h-kv"><div><span>7일 평균 납유</span><b class="num">${o.milk?fmt(o.milk.w,0)+u("ℓ"):"–"}</b>${o.trend!=null?`<em class="muted">앞 주보다 ${o.trend>=0?"+":""}${fmt(o.trend,1)}%</em>`:""}</div><div><span>체세포</span><b class="num">${o.scc?fmt(o.scc.v/10,1)+u("만"):"–"}</b>${o.scc?`<em class="muted">${o.scc.m}월 ${o.scc.w}주</em>`:""}</div><div><span>150일↑ 공태</span><b class="num">${o.stale?"–":o.long.length+u("두")}</b></div></div>
    ${g?`<p class="h-good">${esc(g)}</p>`:""}<h3>지금 할 일</h3>${w.length?`<ol>${w.map(x=>`<li><b>${esc(x.t)}</b><span>${esc(x.say)}</span>${x.w?`<em>지키는 돈 ${x.per}${won(x.w)} <small>추정 (${esc(x.cn)})</small></em>`:""}</li>`).join("")}</ol>${C.length>3?`<p class="muted">그다음: ${C.slice(3).map(x=>esc(x.t)).join(" · ")}</p>`:""}`:`<p>지금 급한 일은 없어요.</p>`}
-   ${o.chk.length?`<p class="muted">기록을 확인해야 하는 소 ${o.chk.length}두는 뺐어요.</p>`:""}<button type="button" class="btn primary" data-hs="${esc(f)}">카톡으로 보내기</button><button type="button" class="btn" data-vf="${esc(f)}">검진 목록 보기</button></div>`}
+   ${o.chk.length?`<p class="muted">기록을 확인해야 하는 소 ${o.chk.length}두는 뺐어요.</p>`:""}<button type="button" class="btn primary" data-hs="${esc(f)}">카톡으로 보내기</button><button type="button" class="btn" data-vf="${esc(f)}">검진 목록 보기</button>${dqHtml(f)}</div>`}
 /* ================= 검진 목록: 수의사 검진 때 볼 소 =================
    상태는 번식기록 확인(breedSync)의 것을 그대로 씁니다. 현장 사진·직접 기록 > smaXtec > 검정 순서입니다.
    검진 결과는 같은 확인 기록(dec)과 이력(log)에 저장되어 앱 전체에 바로 쓰입니다. */
