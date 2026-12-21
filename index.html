@@ -123,6 +123,7 @@ details[open] .chev{transform:rotate(90deg)}
 .cow-h input{flex:1;min-width:0;font-weight:700;font-family:var(--f-num);font-size:17px;background:var(--sunk);border:1px solid var(--line);border-radius:8px;padding:7px 10px}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chip{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:4px 11px;font-size:13px;cursor:pointer;color:var(--muted)}
+.dgrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}.dw{font-size:11px;color:var(--muted);text-align:center}.dc{border:1px solid var(--line);border-radius:6px;padding:3px 2px;text-align:center;min-height:50px;display:flex;flex-direction:column;justify-content:space-between;min-width:0;overflow:hidden}.dc i{font-style:normal;font-size:10px;color:var(--muted);text-align:left;padding-left:2px}.dc b{font-size:12px;font-variant-numeric:tabular-nums}.dc small{font-size:10px;color:var(--muted);font-variant-numeric:tabular-nums}.dc.dn{background:var(--bad-soft)}.dc.dn small{color:var(--bad);font-weight:700}.dc.up small{color:var(--good)}.dc.na{opacity:.45}
 .chip.on{background:var(--warn-soft);border-color:var(--warn);color:var(--warn);font-weight:700}
 .empty{text-align:center;color:var(--muted);padding:28px 12px;border:1px dashed var(--line);border-radius:var(--r);font-size:14px}
 
@@ -815,6 +816,7 @@ h2.rep-t{font-size:23px;letter-spacing:-.01em;color:var(--fg);margin:4px 0 0}.re
   <!-- 생산성 -->
   <section class="view" id="v-prod" hidden>
     <div id="prodFarm"></div>
+    <div id="prodDaily" class="stack"></div>
     <div class="card stack">
       <div><h3>납유 실적</h3><div class="muted">점검일 기준 하루 납유량. 집유 전표나 납유 명세서 숫자를 넣으세요.</div></div>
       <div class="prod-row">
@@ -1169,6 +1171,18 @@ function farmData(name){
 }
 /* 일별 납유량(ℓ): milk 문서의 daily {"01":1234.5,…} 를 날짜순으로 모아 보여줍니다 */
 function dailyOf(farm){const f=farm.trim(),o=[];Object.values(milkDocs).forEach(d=>{if(d.farm===f&&d.daily)Object.entries(d.daily).forEach(([k,v])=>{const n=num(v);if(n!=null&&/^\d\d$/.test(k))o.push([d.month+"-"+k,n])})});return o.sort((a,b)=>a[0].localeCompare(b[0]))}
+/* 날짜별 납유량 달력: 달을 골라 하루하루 ℓ와 전날 대비를 봅니다 (자료: milk 문서 daily) */
+let dailyMon="";
+function dailyCal(farm,mon){const D=dailyOf(farm);if(!D.length)return"";const ms=[...new Set(D.map(x=>x[0].slice(0,7)))];if(!ms.includes(mon))mon=ms[ms.length-1];
+ const V=new Map(D.map(x=>[x[0],x[1]])),I=new Map(D.map((x,i)=>[x[0],i])),y=+mon.slice(0,4),m=+mon.slice(5),n=new Date(y,m,0).getDate(),s0=new Date(y,m-1,1).getDay();
+ const M=D.filter(x=>x[0].startsWith(mon)),sum=M.reduce((t,x)=>t+x[1],0),hi=M.reduce((a,b)=>b[1]>a[1]?b:a,M[0]),lo=M.reduce((a,b)=>b[1]<a[1]?b:a,M[0]);
+ let c="";for(let i=0;i<s0;i++)c+="<div></div>";
+ for(let d=1;d<=n;d++){const k=mon+"-"+String(d).padStart(2,"0"),v=V.get(k),i=I.get(k),p=v!=null&&i>0&&D[i-1][0]===ymdAdd(k,-1)?D[i-1][1]:null,g=p!=null?v-p:null,r=g!=null&&p?g/p*100:null,cl=r==null?"":r<=-3?" dn":r>=3?" up":"";
+  c+=`<div class="dc${v==null?" na":""}${cl}" title="${k}${v!=null?" "+fmt(v,1)+"ℓ":""}"><i>${d}</i><b>${v!=null?fmt(v,0):"–"}</b><small>${g!=null?(g>=0?"+":"")+fmt(g,0):"&nbsp;"}</small></div>`}
+ return`<div class="dcal stack" data-f="${esc(farm)}"><div class="chips">${ms.map(x=>`<button type="button" class="chip${x===mon?" on":""}" onclick="dMon('${x}')">${x.slice(0,4)}년 ${+x.slice(5)}월</button>`).join("")}</div>
+ <div class="dgrid">${[..."일월화수목금토"].map(w=>`<div class="dw">${w}</div>`).join("")}${c}</div>
+ <div class="muted" style="font-size:12px">${+mon.slice(5)}월 ${M.length}일 합계 <b>${fmt(sum,0)}ℓ</b> · 하루 평균 ${fmt(sum/M.length,0)}ℓ · 최고 ${+hi[0].slice(8)}일 ${fmt(hi[1],0)}ℓ · 최저 ${+lo[0].slice(8)}일 ${fmt(lo[1],0)}ℓ<br>작은 숫자는 전날보다 늘거나 준 양(ℓ)이에요. 3% 넘게 줄면 빨간 칸, 3% 넘게 늘면 초록 숫자. 자료: 서울우유 집유량</div></div>`}
+function dMon(m){dailyMon=m;document.querySelectorAll(".dcal").forEach(el=>{el.outerHTML=dailyCal(el.dataset.f,m)})}
 function dailyCard(farm){
   const D=dailyOf(farm);if(!D.length)return"";
   const avg=a=>a.length?a.reduce((t,x)=>t+x[1],0)/a.length:null,L=D[D.length-1],w=avg(D.slice(-7)),pw=D.length>=14?avg(D.slice(-14,-7)):null;
@@ -1180,15 +1194,17 @@ function dailyCard(farm){
    <div><span>최근 7일 평균</span><b class="num">${fmt(w,0)}<small style="font-size:13px"> ℓ</small></b>${df!=null?`<em class="muted">앞 7일보다 ${df>=0?"+":""}${fmt(df,0)}ℓ</em>`:""}</div>
    <div><span>${+mon.slice(5)}월 누계</span><b class="num">${fmt(sum,0)}<small style="font-size:13px"> ℓ</small></b><em class="muted">${M.length}일 · 하루 평균 ${fmt(sum/M.length,0)}ℓ</em></div></div>
    ${lineChart(R.map(x=>dd(x[0])),[{n:"납유량 ℓ",c:"accent",v:R.map(x=>x[1])}],{label:"최근 30일 납유량",dec:0})}
-   <details><summary>날짜별 보기 (${D.length}일)</summary><div class="tblwrap"><table class="t"><thead><tr><th>날짜</th><th>납유량 ℓ</th><th>전날 대비</th></tr></thead><tbody>${D.map((x,i)=>[x,i?x[1]-D[i-1][1]:null]).reverse().map(([x,c])=>`<tr><td>${esc(x[0])}</td><td><b>${fmt(x[1],1)}</b></td><td>${c==null?"–":(c>=0?"+":"")+fmt(c,1)}</td></tr>`).join("")}</tbody></table></div></details></div>`;
+   <h3 style="margin:6px 0 0">날짜별 납유량</h3>${dailyCal(farm,dailyMon)}
+   <details><summary>표로 보기 (${D.length}일)</summary><div class="tblwrap"><table class="t"><thead><tr><th>날짜</th><th>납유량 ℓ</th><th>전날 대비</th></tr></thead><tbody>${D.map((x,i)=>[x,i?x[1]-D[i-1][1]:null]).reverse().map(([x,c])=>`<tr><td>${esc(x[0])}</td><td><b>${fmt(x[1],1)}</b></td><td>${c==null?"–":(c>=0?"+":"")+fmt(c,1)}</td></tr>`).join("")}</tbody></table></div></details></div>`;
 }
 function renderHistory(){
   const H=$("#history");const n=cur.farm.trim();
   $("#histTitle").textContent=n?`${n} 누적 데이터`:"목장 누적 데이터";
-  if(!n){H.innerHTML=`<div class="empty">점검표에 목장 이름을 넣으면 그 목장의 납유량·유성분 기록이 여기에 쌓입니다.</div>`;return}
+  if(!n){const PD=$("#prodDaily");if(PD)PD.innerHTML="";H.innerHTML=`<div class="empty">점검표에 목장 이름을 넣으면 그 목장의 납유량·유성분 기록이 여기에 쌓입니다.</div>`;return}
   const{ins,ms}=farmData(n);const insP=ins.filter(r=>perCow(r.data)!=null||num(r.data.prod?.milk)!=null);
   const md=r=>r.data.date?r.data.date.slice(2).replace(/-/g,"."):"–";
-  let h=dailyCard(n)+`<div class="card stack"><h3>납유량·두당 유량 <span class="muted" style="font-weight:500">점검일별 ${insP.length}회</span></h3>`;
+  const PD=$("#prodDaily");if(PD)PD.innerHTML=dailyCard(n);
+  let h=`<div class="card stack"><h3>납유량·두당 유량 <span class="muted" style="font-weight:500">점검일별 ${insP.length}회</span></h3>`;
   h+=lineChart(insP.map(md),[{n:"두당 유량",c:"accent",v:insP.map(r=>perCow(r.data))}],{label:"두당 유량 추세",dec:1});
   h+=insP.length?`<div class="tblwrap"><table class="t"><thead><tr><th>점검일</th><th>납유량 kg</th><th>착유우</th><th>두당 kg</th><th>점검 점수</th></tr></thead><tbody>${insP.slice().reverse().map(r=>`<tr class="${r.now?"now":""}"><td>${esc(r.data.date)}</td><td>${fmt(num(r.data.prod?.milk),0)}</td><td>${esc(r.data.herd?.milking||"–")}</td><td><b>${fmt(perCow(r.data))}</b></td><td>${total(r.data)??"–"}</td></tr>`).join("")}</tbody></table></div>`:`<div class="muted">아직 납유량을 넣은 점검이 없습니다.</div>`;
   h+=`</div><div class="card stack"><h3>월별 유성분 <span class="muted" style="font-weight:500">${ms.length}개월</span></h3>`;
@@ -1273,7 +1289,7 @@ function reportText(data,id){
   return L.join("\n");
 }
 /* ---------- 새 버전 알림: 고칠 때마다 APP_VER를 올리면, 열려 있는 앱에 '새로고침' 안내가 뜹니다 ---------- */
-const APP_VER="2026-12-21.5";
+const APP_VER="2026-12-21.6";
 async function checkVersion(){try{const t=await fetch(location.pathname+"?vc="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=t.match(/const APP_VER="([^"]+)"/);if(m&&m[1]!==APP_VER)$("#verBanner").hidden=false}catch(e){}}
 /* 휴대폰에서 앱을 오래 뒤에 두면 서버 연결이 끊긴 채 화면이 예전 자료에 머무를 수 있어, 돌아올 때 다시 연결합니다 */
 let hidAt=0;
@@ -3375,8 +3391,12 @@ function dqHtml(f){const L=dataCheck(f),b=L.filter(x=>x.s==="w").length,n=L.filt
   return`<details class="h-dq"${b?" data-b":""}><summary><b>자료 확인</b><span>${b?`<em>확인할 것 ${b}개</em>`:n?`정상 ${g}개, 자료 없음 ${n}개`:`${g}개 모두 정상`}</span></summary><ul>${L.slice().sort((x,y)=>od[x.s]-od[y.s]).map(x=>`<li class="${x.s}"><b>${esc(x.t)} <i>${ic[x.s]}</i></b><span>${esc(x.d)}</span></li>`).join("")}</ul></details>`}
 /* 목장 종합진단의 맨 위: 핵심 숫자 3개와 할 일 3개만. 나머지는 눌렀을 때 만듭니다 */
 let repOpen=false;
+/* 홈: 최근 7일 일 납유량 (누르면 생산 탭 날짜별 달력) */
+function d7Strip(f){const D=dailyOf(f).slice(-8);if(D.length<2)return"";const W="일월화수목금토";
+ return`<div style="margin-top:14px"><div class="dgrid">${D.slice(1).map((x,i)=>{const p=D[i][0]===ymdAdd(x[0],-1)?D[i][1]:null,g=p!=null?x[1]-p:null,r=g!=null&&p?g/p*100:null;return`<div class="dc${r!=null&&r<=-3?" dn":r!=null&&r>=3?" up":""}"><i>${+x[0].slice(8)} ${W[new Date(x[0]+"T00:00:00").getDay()]}</i><b>${fmt(x[1],0)}</b><small>${g!=null?(g>=0?"+":"")+fmt(g,0):"&nbsp;"}</small></div>`}).join("")}</div>
+ <button type="button" class="btn" style="min-height:42px;margin-top:8px" onclick="tab('prod')">날짜별 납유량 보기 (ℓ · 서울우유)</button></div>`}
 function coreCard(f){if(!f)return"";if(!HX.ready)return`<div class="card muted">최신 자료를 확인하고 있어요…</div>`;const o=farmTodo(f),C=farmCore(o),g=farmGood(o),w=C.slice(0,3),u=s=>`<small style="font-size:14px">${s}</small>`;
-  return`<div class="h-core"><div class="kv h-kv"><div><span>7일 평균 납유</span><b class="num">${o.milk?fmt(o.milk.w,0)+u("ℓ"):"–"}</b>${o.trend!=null?`<em class="muted">앞 주보다 ${o.trend>=0?"+":""}${fmt(o.trend,1)}%</em>`:""}</div><div><span>체세포</span><b class="num">${o.scc?fmt(o.scc.v/10,1)+u("만"):"–"}</b>${o.scc?`<em class="muted">${o.scc.m}월 ${o.scc.w}주</em>`:""}</div><div><span>150일↑ 공태</span><b class="num">${o.stale?"–":o.long.length+u("두")}</b></div></div>
+  return`<div class="h-core"><div class="kv h-kv"><div><span>7일 평균 납유</span><b class="num">${o.milk?fmt(o.milk.w,0)+u("ℓ"):"–"}</b>${o.trend!=null?`<em class="muted">앞 주보다 ${o.trend>=0?"+":""}${fmt(o.trend,1)}%</em>`:""}</div><div><span>체세포</span><b class="num">${o.scc?fmt(o.scc.v/10,1)+u("만"):"–"}</b>${o.scc?`<em class="muted">${o.scc.m}월 ${o.scc.w}주</em>`:""}</div><div><span>150일↑ 공태</span><b class="num">${o.stale?"–":o.long.length+u("두")}</b></div></div>${d7Strip(f)}
    ${g?`<p class="h-good">${esc(g)}</p>`:""}<h3>지금 할 일</h3>${w.length?`<ol>${w.map(x=>`<li><b>${esc(x.t)}</b><span>${esc(x.say)}</span>${x.w?`<em>지키는 돈 ${x.per}${won(x.w)} <small>추정 (${esc(x.cn)})</small></em>`:""}</li>`).join("")}</ol>${C.length>3?`<p class="muted">그다음: ${C.slice(3).map(x=>esc(x.t)).join(" · ")}</p>`:""}`:`<p>지금 급한 일은 없어요.</p>`}
    ${o.chk.length?`<p class="muted">기록을 확인해야 하는 소 ${o.chk.length}두는 뺐어요.</p>`:""}<button type="button" class="btn primary" data-hs="${esc(f)}">카톡으로 보내기</button><button type="button" class="btn" data-vf="${esc(f)}">검진 목록 보기</button>${dqHtml(f)}</div>`}
 /* ================= 검진 목록: 수의사 검진 때 볼 소 =================
