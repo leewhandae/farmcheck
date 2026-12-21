@@ -1273,7 +1273,7 @@ function reportText(data,id){
   return L.join("\n");
 }
 /* ---------- 새 버전 알림: 고칠 때마다 APP_VER를 올리면, 열려 있는 앱에 '새로고침' 안내가 뜹니다 ---------- */
-const APP_VER="2026-12-21.4";
+const APP_VER="2026-12-21.5";
 async function checkVersion(){try{const t=await fetch(location.pathname+"?vc="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=t.match(/const APP_VER="([^"]+)"/);if(m&&m[1]!==APP_VER)$("#verBanner").hidden=false}catch(e){}}
 /* 휴대폰에서 앱을 오래 뒤에 두면 서버 연결이 끊긴 채 화면이 예전 자료에 머무를 수 있어, 돌아올 때 다시 연결합니다 */
 let hidAt=0;
@@ -1372,7 +1372,7 @@ async function bsSave(f,list,msg){if(bsBusy||readOnly||!db)return false;let ok=t
     bsEdit=null;try{logAct("breed",f)}catch(_){}toast(late?"인터넷이 느립니다. 연결되면 저장됩니다":msg)}
   catch(e){ok=false;toast("저장하지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요")}
   bsBusy=false;if(!$("#v-report").hidden)renderReport();return ok}
-const bsItem=(r,to,src)=>({k:r.k,from:r.cur,to,src,dec:{...to,ms:r.ms,xs:r.xs,src}});
+const bsItem=(r,to,src)=>{/* 번식기록표로만 들어온 소(센서·검정 없음)는 다른 근거로 고쳐도 "p"로 남겨야 목록에서 빠지지 않음 */if(r.d&&r.d.src==="p"&&!r.ms&&!r.xs)src="p";return{k:r.k,from:r.cur,to,src,dec:{...to,ms:r.ms||"",xs:r.xs||"",src}}};
 $("#v-report").addEventListener("toggle",e=>{const k=e.target.dataset&&e.target.dataset.bsd;if(k)bsOpen[k]=e.target.open},true);
 $("#v-report").addEventListener("click",async e=>{const g=e.target.closest("[data-bsgo]");if(!g)return;bsEdit=null;bsOpen={s:true,c:true,a:false};const n=g.dataset.bsgo;if(n===(cur.farm||"").trim())renderReport();else await selectFarm(n);setTimeout(()=>{const t=$("#bsTop");if(t){t.style.scrollMarginTop="130px";t.scrollIntoView()}},150)});
 $("#v-report").addEventListener("input",e=>{const k=e.target.dataset&&e.target.dataset.bsf;if(k&&bsEdit)bsEdit[k]=e.target.value});
@@ -2723,11 +2723,15 @@ async function shrinkOnce(file,max,quality){const url=URL.createObjectURL(file);
 function photoErr(e){return{decode:"사진을 읽지 못했습니다. HEIC 사진은 JPEG로 바꿔 올리세요.",too_large:"사진이 너무 큽니다.",unsupported_type:"이 형식의 사진은 올릴 수 없습니다.",quota_or_state:"사진 저장 공간이 찼습니다. 안 쓰는 사진을 지워 주세요.","resource-exhausted":"오늘 무료 사용량을 넘었습니다. 내일 다시 올려 주세요.",rate_limited:"너무 자주 올렸습니다. 잠시 뒤 다시 하세요.",not_granted:"사진을 올릴 권한이 없습니다.","permission-denied":"사진을 올릴 권한이 없습니다."}[e?.code]||"사진을 저장하지 못했습니다."}
 $("#ph_file").addEventListener("change",async e=>{const files=[...e.target.files];e.target.value="";const f=cur.farm.trim();if(!files.length)return;
   if(!f){toast("목장 이름을 먼저 넣으세요");return}if(!assets||readOnly){toast("사진을 올릴 권한이 없습니다");return}
-  let ok=0,vetId=null;for(const [n,file] of files.entries()){setStatus("",`사진 올리는 중 ${n+1}/${files.length}`);
-    try{const blob=await shrink(file),r=await assets.upload(blob,{farm:f});
-      const _d={farm:f,date:$("#ph_date").value||cur.date,cow:$("#ph_cow").value.trim(),tag:$("#ph_tag").value,note:$("#ph_note").value.trim(),asset:r.id,createdAt:Date.now()};const _r=await pcol.add(_d);photoDocs[_r.id]=_d;if(_d.tag==="번식 진료(수의사)")vetId=_r.id;logAct("photo",f);ok++}
-    catch(err){toast(photoErr(err));break}}
-  setStatus(ok?"ok":"err",ok?`사진 ${ok}장 저장됨`:"사진 저장 실패");if(ok){$("#ph_note").value="";toast(vetId?`✓ 사진 ${ok}장 올라갔습니다. 수의 진료 사진은 곧 자동 분석됩니다`:`✓ 사진 ${ok}장을 저장했습니다`)}});
+  /* 여러 장: 한 장이 실패해도 나머지는 계속 올리고(실패한 장은 한 번 더 시도), 끝에 몇 장이 안 됐는지 알려 줌 */
+  const meta={date:$("#ph_date").value||cur.date,cow:$("#ph_cow").value.trim(),tag:$("#ph_tag").value,note:$("#ph_note").value.trim()};
+  let ok=0,done=0,vetId=null;const fails=[];const one=async file=>{let last;for(let t=0;t<2;t++){try{const blob=await shrink(file),r=await assets.upload(blob,{farm:f});
+      const _d={farm:f,...meta,asset:r.id,createdAt:Date.now()};const _r=await pcol.add(_d);photoDocs[_r.id]=_d;if(_d.tag==="번식 진료(수의사)")vetId=_r.id;logAct("photo",f);ok++;return}
+    catch(err){last=err;if(["decode","too_large","unsupported_type","not_granted","permission-denied"].includes(err?.code))break}}fails.push(photoErr(last))};
+  setStatus("",`사진 올리는 중 0/${files.length}`);const q=[...files];await Promise.all([0,1].map(async()=>{while(q.length){await one(q.shift());setStatus("",`사진 올리는 중 ${++done}/${files.length}`)}}));
+  if(typeof renderPhotos==="function")try{renderPhotos()}catch(e){}
+  setStatus(ok?"ok":"err",ok?`사진 ${ok}장 저장됨${fails.length?` · ${fails.length}장 실패`:""}`:"사진 저장 실패");if(ok)$("#ph_note").value="";
+  if(fails.length)toast(`${files.length}장 중 ${fails.length}장을 올리지 못했습니다. ${fails[0]}`);else if(ok)toast(vetId?`✓ 사진 ${ok}장 올라갔습니다. 수의 진료 사진은 번식 기록에 반영할게요`:`✓ 사진 ${ok}장을 저장했습니다`)});
 $("#phFilter").addEventListener("click",e=>{const b=e.target.closest("[data-phf]");if(b){phFilter=b.dataset.phf;renderPhotos()}});
 function photoPrompt(p){const tt=curTest(p.farm).t,c=tt?(tt.cows||[]).find(x=>x.id===p.cow):null;
     if(p.tag==="번식 진료(수의사)")return `${p.farm?p.farm+" 목장의 ":""}수의사 번식 진료 기록 사진입니다.${p.note?`\n현장 메모: ${p.note}`:""}\n맨 첫 줄에 대괄호로 [${p.farm||"목장"} · ${p.date||""}] 머리말을 쓰세요. 단, 사진 속 목장명이나 소 번호가 ${p.farm||"이 목장"}과 다르게 보이면 머리말에 "목장 확인 필요"와 그 이유를 적으세요.\n사진에 적힌 내용만 근거로 개체별로 깔끔히 정리하세요. 한국어, 마크다운 기호 없이.\n개체마다 한 줄로: 관리번호 · 날짜(있으면) · 진단·소견(임신·공태·발정·자궁 등) · 처치·투약 · 다음 조치/재검일\n관리번호 순으로 정렬. 안 보이거나 애매한 글자는 ?로 표시하고, 사진에 없는 내용은 지어내지 마세요.\n맨 끝에 요약 2~3줄: 임신감정 대상·재수정 필요·주의 개체.`;
