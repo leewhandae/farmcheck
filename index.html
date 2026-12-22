@@ -1289,7 +1289,7 @@ function reportText(data,id){
   return L.join("\n");
 }
 /* ---------- 새 버전 알림: 고칠 때마다 APP_VER를 올리면, 열려 있는 앱에 '새로고침' 안내가 뜹니다 ---------- */
-const APP_VER="2026-12-21.6";
+const APP_VER="2026-12-22.1";
 async function checkVersion(){try{const t=await fetch(location.pathname+"?vc="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=t.match(/const APP_VER="([^"]+)"/);if(m&&m[1]!==APP_VER)$("#verBanner").hidden=false}catch(e){}}
 /* 휴대폰에서 앱을 오래 뒤에 두면 서버 연결이 끊긴 채 화면이 예전 자료에 머무를 수 있어, 돌아올 때 다시 연결합니다 */
 let hidAt=0;
@@ -1461,6 +1461,17 @@ function breedLatest(f){const ts=farmTests(f).filter(x=>(x.cows||[]).length),t=t
   add("pci","직전 분만간격","일",[T(TI?.ci_prev_avg)]);
   const pi=rows.findIndex(r=>r.k==="insem");if(pi>0)rows.unshift(rows.splice(pi,1)[0]); // 수정 대상(발정)을 맨 위로 고정 — 수정 적기가 시급해 먼저 보이게
   return{rows,t,sx,tech,Y}}
+/* 수의사 검진 반영 표시: 확인 기록(dec)의 vd(검진일)·vet(소견)을 검진일별로 묶어, 가장 최근 검진이 앱에 들어갔는지 보여 줍니다 */
+function vetBox(Y){if(!Y||!Y.rows)return"";const by={};Y.rows.forEach(r=>{const d=r.d;if(d&&d.src==="v"&&d.vd&&d.vet)(by[d.vd]=by[d.vd]||[]).push({k:r.k,vet:String(d.vet)})});
+  const ds=Object.keys(by).sort().reverse();if(!ds.length)return"";const vd=ds[0],L=by[vd],md=x=>x.slice(5).replace("-","/");
+  const cat=t=>/미임신|공태|임신\s*아님/.test(t)?"미임신":/재확인|OK/.test(t)?"임신 재확인":/임신/.test(t)?"임신 확인":/낭종|내막염|자궁/.test(t)?"낭종·자궁":/분만|건유/.test(t)?"분만·건유":/PG|발정|GnRH|수정|동기화/.test(t)?"발정·수정 처치":"기타 소견";
+  const order=["임신 확인","미임신","낭종·자궁","발정·수정 처치","분만·건유","임신 재확인","기타 소견"],G={};L.forEach(x=>(G[cat(x.vet)]=G[cat(x.vet)]||[]).push(x));
+  const nk=(a,b)=>(parseInt(a.k,10)||0)-(parseInt(b.k,10)||0);
+  const sum=order.filter(c=>G[c]).map(c=>`${c} ${G[c].length}`).join(" · ");
+  const memo=x=>esc(x.vet.replace(/^\d+\/\d+\s*수의사[^:]*:\s*/,""));
+  const grp=order.filter(c=>G[c]).map(c=>`<div style="padding:6px 2px 2px"><b style="font-size:13px">${c} ${G[c].length}두</b><div style="margin-top:3px">${G[c].sort(nk).map(x=>`<div class="num" style="font-size:12.5px;padding:2px 0;border-top:1px solid color-mix(in srgb,var(--muted) 14%,transparent)"><span class="pill n num">${esc(x.k)}</span> <small class="muted">${memo(x)}</small></div>`).join("")}</div></div>`).join("");
+  const prev=ds.slice(1,3).map(d=>`${md(d)} ${by[d].length}두`).join(" · ");
+  return`<details class="brow"><summary class="brsum" style="flex-wrap:wrap"><span class="brlab">수의사 검진<span class="caret">▸</span></span><span class="num brval"><b>${L.length}</b><small> 두</small></span><span class="brsrc"><span class="pill g">반영됨</span> <span class="num">${esc(md(vd))}</span></span><span class="muted" style="flex-basis:100%;font-size:12px;line-height:1.5">${esc(sum)}</span></summary><div class="brbody"><div class="muted" style="font-size:11.5px">수의사 검진 사진(${esc(md(vd))}) 내용이 앱 번식 기록에 들어간 소예요.${prev?` 이전 검진: ${esc(prev)}`:""}</div>${grp}</div></details>`}
 function breedHtml(B){if(!B||!B.rows.length)return"";const md=d=>String(d||"").slice(5).replace("-","/");
   // 행(두수)별 개체 목록: smaXtec 값이면 smaXtec breed[](수 일치), 아니면 MILCO 로스터
   const cowsFor=r=>{const sx=B.sx,t=B.t,cows=(t&&t.cows)||[],F=t?factsOf(t):null,bd=(sx&&sx.breed)||[];
@@ -1488,7 +1499,7 @@ function breedHtml(B){if(!B||!B.rows.length)return"";const md=d=>String(d||"").s
       const note=(r.unit==="두"&&Math.abs(info.arr.length-r.v)>=1)?`<div class="muted" style="font-size:11.5px;padding:1px 2px 7px">명단은 ${info.kind==="mk"?"최근 MILCO 검정":"smaXtec"} 기준 ${info.arr.length}두 — 위 값(${fmt(r.v,0)}두)과 자료·시점이 달라 수가 다를 수 있습니다.</div>`:"";
       return`<details class="brow"><summary class="brsum"><span class="brlab">${esc(r.lab)}<span class="caret">▸</span></span><span class="num brval">${val}</span><span class="brsrc">${meta}</span></summary><div class="brbody">${note}${body(info)}</div></details>`;}
     return`<div class="brow brrow"><span class="brlab">${esc(r.lab)}</span><span class="num brval">${val}</span><span class="brsrc">${meta}</span></div>`};
-  return`<h2>번식 현황 <small class="muted" style="font-size:13px;font-weight:600">확인한 최신 기록 · 두수를 눌러 개체 보기</small></h2><div class="card">${B.rows.map(rowHtml).join("")}</div>`}
+  return`<h2>번식 현황 <small class="muted" style="font-size:13px;font-weight:600">확인한 최신 기록 · 두수를 눌러 개체 보기</small></h2><div class="card">${vetBox(B.Y)}${B.rows.map(rowHtml).join("")}</div>`}
 /* 각 두수 뒤의 실제 개체번호 명단: 임신/공태/분만/임신감정은 MILCO 검정 로스터에서, 수정 대상(발정)은 smaXtec에서 */
 function breedRoster(B,md){const t=B.t,cows=(t&&t.cows)||[],F=t?factsOf(t):null;
   const chips=arr=>arr.map(c=>{const no=typeof c==="string"?c:(c.id||c.no||"?");const dim=(c&&typeof c==="object"&&c.dim!=null&&c.status!=="임신")?` <small class="muted">${fmt(c.dim,0)}일</small>`:"";return`<span class="pill n num" style="margin:2px 3px">${esc(no)}${dim}</span>`}).join("")||`<span class="muted">명단 없음</span>`;
