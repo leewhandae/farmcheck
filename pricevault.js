@@ -18,10 +18,13 @@
         const k = keyOf(x); if (!k) return x;
         if (idx[k]) { const i = seen[k] = (seen[k] ?? -1) + 1; return merge(x, idx[k][Math.min(i, idx[k].length - 1)], fill); }
         if (!fill) return x;
-        if (k[0] === "i") return "price" in x ? x : fill(x);
+        if (k[0] === "i") return +x.price > 0 ? x : fill(x);
         const near = v.find(y => keyOf(y)[0] === "h"); if (!near) return x;
         const { cost, ratio, ...rest } = near, o = merge(x, rest, fill), its = o.items;
-        if (Array.isArray(its) && its.length && its.every(r => +r.price > 0 || !(+r.kg > 0))) o.cost = its.reduce((a, r) => a + (+r.kg || 0) * (+r.price || 0), 0);
+        if (Array.isArray(its) && its.length && its.every(r => +r.price > 0 || !(+r.kg > 0))) {
+          o.cost = its.reduce((a, r) => a + (+r.kg || 0) * (+r.price || 0), 0);
+          const mp = near.cost > 0 && near.ratio > 0 && near.milk > 0 ? near.cost / near.ratio / near.milk : 0; if (mp && +o.milk > 0) o.ratio = o.cost / (o.milk * mp);
+        }
         return o;
       });
     }
@@ -29,11 +32,11 @@
     return d;
   }
   const boxId = (c, id) => "v_" + c + "_" + id;
-  let healing = false;
-  /* 예전 화면을 켜 둔 기기가 단가를 다시 써 넣으면, 관리자 화면이 알아서 관리자 칸으로 옮깁니다 */
-  const heal = fs => { if (healing) return; healing = true; setTimeout(() => move(fs, false).catch(() => {}).then(() => setTimeout(() => { healing = false; }, 60000)), 3000); };
+  let healing = false, again = false;
+  /* 예전 화면을 켜 둔 기기가 단가를 다시 써 넣으면(대개 0원), 관리자 화면이 알아서 정리하고 보관해 둔 단가로 되살립니다 */
+  const heal = fs => { if (healing) { again = true; return; } healing = true; setTimeout(() => move(fs, false).catch(() => {}).then(() => setTimeout(() => { healing = false; if (again) { again = false; heal(fs); } }, 20000)), 3000); };
   let map = null, waiters = [], started = false, subs = new Set();
-  const feedPrice = r => { for (const k in map) { const f = k.startsWith("v_feedlib_") && map[k]; if (f && +f.price > 0 && ((r.code && f.code === r.code) || f.name === r.name)) return { ...r, price: f.price }; } return r; };
+  const feedPrice = r => { if (map) for (const k in map) { const f = k.startsWith("v_feedlib_") && map[k]; if (f && +f.price > 0 && ((r.code && f.code === r.code) || f.name === r.name)) return { ...r, price: f.price }; } return r; };
   /* 관리자 칸을 서버에서 다 읽기 전에는 화면을 그리지 않습니다. 덜 읽은 채 저장하면 단가가 빠지기 때문입니다 */
   function start(fs) {
     if (started) return; started = true; let sig = "";
@@ -84,7 +87,7 @@
         const r = await fs.runTransaction(async t => {
           const now = (await t.get(ref)).data(), b = await t.get(box), old = b.exists ? b.data().doc : null; if (!now) return null;
           if (open) { if (!old) return null; const all = merge(now, old); t.set(ref, all); return [all, all]; }
-          if (!has(now)) return null; const all = old ? merge(now, old) : now;
+          if (!has(now)) return null; const all = old ? merge(now, old, feedPrice) : now;
           t.set(box, { col: name, id: d.id, doc: all, at: Date.now() }); t.set(ref, strip(now)); return [strip(now), all];
         });
         if (!r) continue; rep.moved++;
