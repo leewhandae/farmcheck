@@ -1314,7 +1314,7 @@ function reportText(data,id){
   return L.join("\n");
 }
 /* ---------- 새 버전 알림: 고칠 때마다 APP_VER를 올리면, 열려 있는 앱에 '새로고침' 안내가 뜹니다 ---------- */
-const APP_VER="2026-12-24.3";
+const APP_VER="2026-12-24.4";
 async function checkVersion(){try{const t=await fetch(location.pathname+"?vc="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=t.match(/const APP_VER="([^"]+)"/);if(m&&m[1]!==APP_VER)$("#verBanner").hidden=false}catch(e){}}
 /* 휴대폰에서 앱을 오래 뒤에 두면 서버 연결이 끊긴 채 화면이 예전 자료에 머무를 수 있어, 돌아올 때 다시 연결합니다 */
 let hidAt=0;
@@ -1542,9 +1542,9 @@ function sxAlert(farm){const all=sxList(farm);const sx=all[0];if(!sx)return"";
   const milk=num(sx.herd&&sx.herd.milking)||0,fresh=num(sx.fert&&sx.fert.fresh);
   const rows=hp.map(r=>{const k=normId(r.no),lact=num(r.lact)||0,dim=r.dim===""?null:num(r.dim),sig=sxSig(r.cond||""),h=sxAtH(r.at,sx.date),rep=prev.filter(s=>s.has(k)).length,dry=/건유/.test(r.group||""),heifer=!lact;
     let lv=1,why=[];
-    if(sig==="cold"&&lact&&dim!=null&&dim<=3){lv=3;why.push("분만 "+dim+"일 · 유열 의심")}
-    if(sig==="fever"&&lact&&dim!=null&&dim<=21){lv=Math.max(lv,dim<=10?3:2);why.push("분만 "+dim+"일 · 자궁염 확인")}
-    if(sig==="rum"&&lact&&dim!=null&&dim<=30){lv=Math.max(lv,2);why.push("분만 "+dim+"일 · 케톤·제4위 확인")}
+    if(sig==="cold"&&lact&&dim!=null&&dim<=3){lv=3;why.push("유열 의심")}
+    if(sig==="fever"&&lact&&dim!=null&&dim<=21){lv=Math.max(lv,dim<=10?3:2);why.push("자궁염 확인")}
+    if(sig==="rum"&&lact&&dim!=null&&dim<=30){lv=Math.max(lv,2);why.push("케톤·제4위 확인")}
     if(dry&&sig!=="gen"){lv=Math.max(lv,2);why.push("건유우 · 분만 전")}
     if(rep>=2){lv=Math.max(lv,lv>=2?3:2);why.push("최근 "+(rep+1)+"일 연속 알림")}
     if(h!=null&&now!=null&&now-h>48&&lv<3)why.push("알림 "+Math.round((now-h)/24)+"일 전");
