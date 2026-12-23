@@ -1292,7 +1292,7 @@ function reportText(data,id){
   return L.join("\n");
 }
 /* ---------- 새 버전 알림: 고칠 때마다 APP_VER를 올리면, 열려 있는 앱에 '새로고침' 안내가 뜹니다 ---------- */
-const APP_VER="2026-12-23.3";
+const APP_VER="2026-12-23.4";
 async function checkVersion(){try{const t=await fetch(location.pathname+"?vc="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=t.match(/const APP_VER="([^"]+)"/);if(m&&m[1]!==APP_VER)$("#verBanner").hidden=false}catch(e){}}
 /* 휴대폰에서 앱을 오래 뒤에 두면 서버 연결이 끊긴 채 화면이 예전 자료에 머무를 수 있어, 돌아올 때 다시 연결합니다 */
 let hidAt=0;
@@ -1752,7 +1752,7 @@ function sibiListHtml(cf){if(readOnly||noPrice())return"";const L=sibiFarms();
 function wireSibiList(){const b=$("#rFarms");if(b)b.onclick=async e=>{const x=e.target.closest("[data-sf]");if(x){await selectFarm(x.dataset.sf);tab("ration")}}}
 const milkPNow=()=>{const e=$("#rMilkP");return e&&e.value!==""?+e.value||0:ECON.milkKg||0};
 async function saveRation(){const f=(cur.farm||"").trim();if(!f||!db||readOnly)return;const id=sanId(f);
-  const items=(curRation||[]).filter(r=>r.name).map(r=>({name:(feedOf(r)||r).name,kg:+r.kg||0,price:+r.price||0,co:(r.co||"").trim()}));
+  const items=(curRation||[]).filter(r=>r.name).map(r=>{const w=feedOf(r)||r;return{...(w.code?{code:w.code}:{}),name:w.name,kg:+r.kg||0,price:+r.price||0,co:(r.co||"").trim()}});
   if(!items.length){toast("원료를 1개 이상 넣으세요");return}
   const c=rationCalc(items);const mkEl=$("#rMilk"),sv=rvMilk(f),milk=mkEl?(mkEl.value!==""?+mkEl.value:null):sv.milk;const milkP=mkEl?milkPNow():sv.p;
   const ratio=(milk&&milkP&&c.cost)?c.cost/(milk*milkP):null;

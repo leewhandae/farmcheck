@@ -267,6 +267,7 @@ body.emb>:not(#ovHost):not(#toast){display:none!important}.emb .ov{background:va
     </div>
 
     <div id="dfBar" class="dfbar" hidden></div>
+    <div id="nfBar" class="notice" hidden></div>
     <div class="tabs">
       <button class="tab on" data-v="lib" type="button">원료 라이브러리</button>
       <button class="tab" data-v="build" type="button">배합 설계</button>
@@ -947,8 +948,9 @@ $("#seedFile").onchange=async e=>{const file=e.target.files[0];e.target.value=""
   let rows;try{rows=JSON.parse(await file.text())}catch(_){rows=null}
   rows=Array.isArray(rows)?rows.filter(r=>r&&r.code&&r.name):[];
   if(!rows.length){toast("원료 자료를 찾지 못했습니다");return}
-  if(!confirm(`원료 ${rows.length}종을 넣을까요? 같은 사료코드는 덮어씁니다.`))return;
-  let n=0;for(const r of rows){const o={code:String(r.code),name:String(r.name),type:String(r.type||"배합사료"),sub:r.sub?String(r.sub):null,note:r.note?String(r.note):null};NUT.forEach(k=>o[k[0]]=num(r[k[0]]));o.price=num(r.price);o.at=Date.now();o.by=me.email;
+  if(!confirm(`원료 ${rows.length}종을 넣을까요? 같은 사료코드는 성분만 바꾸고 이름은 그대로 둡니다.`))return;
+  let n=0;for(const r of rows){/* 이미 있는 원료는 지금 이름을 지킵니다. 이름이 바뀌면 저장된 배합이 성분을 못 찾습니다 */
+    const had=feeds[sanId(String(r.code))],o={code:String(r.code),name:String(had&&had.name||r.name),type:String(r.type||"배합사료"),sub:r.sub?String(r.sub):null,note:r.note?String(r.note):null};NUT.forEach(k=>o[k[0]]=num(r[k[0]]));o.price=num(r.price);if(o.price==null&&had&&had.price!=null)o.price=had.price;o.at=Date.now();o.by=me.email;
     try{await col("feedlib").doc(sanId(o.code)).set(o);n++}catch(err){toast(`${n}종 저장 후 실패 (${err.code||"오류"})`);return}}
   toast(`원료 ${n}종을 넣었습니다`)};
 
@@ -988,7 +990,9 @@ function renderBuildRows(){
     renderBuild()});
   host.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{dirty=true;build.splice(+b.dataset.del,1);renderBuild()});
 }
-function renderBuild(){renderBuildRows();recalcBuild();renderNut();updatePick();if(view==="cost"&&!(document.activeElement&&document.activeElement.closest("#v-cost")&&document.activeElement.matches("input")))renderCost();if(view==="sheet")renderSheet();if(view==="order")renderOrder(!!(document.activeElement&&document.activeElement.closest("#v-order")&&document.activeElement.matches("input")))}
+/* 성분을 못 찾은 원료가 있으면 영양소가 모두 부족으로 나오므로 먼저 알립니다 */
+function renderNf(){const b=$("#nfBar"),x=Object.keys(feeds).length?[...new Set(build.filter(r=>r.code&&+r.kg>0&&!feedByCode(r.code)).map(r=>r.code))]:[];b.hidden=!x.length;b.textContent=x.length?`원료 라이브러리에서 성분을 찾지 못한 원료가 ${x.length}종 있어 영양 분석이 맞지 않습니다: ${x.join(", ")}. 원료 이름이 바뀌었는지 확인하세요.`:""}
+function renderBuild(){renderNf();renderBuildRows();recalcBuild();renderNut();updatePick();if(view==="cost"&&!(document.activeElement&&document.activeElement.closest("#v-cost")&&document.activeElement.matches("input")))renderCost();if(view==="sheet")renderSheet();if(view==="order")renderOrder(!!(document.activeElement&&document.activeElement.closest("#v-order")&&document.activeElement.matches("input")))}
 function recalcBuild(){
   const items=build.filter(r=>r.code).map(r=>({code:r.code,name:(feedByCode(r.code)||{}).name||r.code,kg:+r.kg||0,price:+r.price||0}));
   const c=rationCalc(items);
@@ -1029,7 +1033,7 @@ function loadBuildFromDoc(){
 /* 배합과 우군 정보를 함께 저장합니다. 어느 저장 버튼을 눌러도 다음에 들어왔을 때 그대로 나오게 합니다 */
 async function saveRation(){
   if(!saveOk())throw{code:"취소함"};
-  const items=build.filter(r=>r.code).map(r=>({name:(feedByCode(r.code)||{}).name||r.code,kg:+r.kg||0,price:+r.price||0,co:r.co||""}));
+  const items=build.filter(r=>r.code).map(r=>{const w=feedByCode(r.code)||{};return{...(w.code?{code:w.code}:{}),name:w.name||r.code,kg:+r.kg||0,price:+r.price||0,co:r.co||""}});
   const at=Date.now(),by=me.email,f=curFarm,J=[col("ration").doc("nut_"+sanId(f)).set({nutFor:f,cow:cowNow(),at,by})];
   if(items.length){const c=rationCalc(items),milk=num($("#bMilk").value),milkP=num($("#bMilkP").value),ratio=(milk&&milkP&&c.cost)?c.cost/(milk*milkP):null;
     const id=sanId(f),prev=rationDocs[id]||{},hist=Array.isArray(prev.hist)?prev.hist.slice():[];
