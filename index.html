@@ -432,6 +432,27 @@ ul.bh-p{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;ga
 .sb .cl{scroll-margin-top:10px}
 a.btn{text-decoration:none;color:inherit;display:inline-flex;align-items:center;justify-content:center}
 @media (max-width:360px){.sb-todo{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* smaXtec 분석 그래프 */
+.fcc{position:relative;margin:2px 0 4px}.fcc svg{display:block;width:100%;height:auto;touch-action:pan-y;overflow:visible;user-select:none;-webkit-user-select:none}
+.fcc-g{stroke:var(--line);stroke-width:1}.fcc-yl,.fcc-xl{fill:var(--muted);font-size:10px}.fcc-goal{stroke:var(--fg);stroke-width:1.1;stroke-dasharray:4 3;opacity:.55}
+.fcc-gl{fill:var(--muted);font-size:10px;font-weight:700}.fcc-bad{fill:var(--bad-soft)}.fcc-x{stroke:var(--fg);stroke-width:1;opacity:.45}
+.fcc-mk{stroke:var(--bad);stroke-width:1.4;stroke-dasharray:2 2}.fcc-mkl{fill:var(--bad);font-size:10px;font-weight:700}
+.fcc-tip{position:absolute;top:0;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:6px 9px;font-size:12.5px;line-height:1.45;box-shadow:0 6px 18px rgba(0,0,0,.18);pointer-events:none;white-space:nowrap;z-index:3;display:flex;flex-direction:column}
+.fcc-tip i,.fcc-lg i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px;vertical-align:baseline}
+.fcc-lg{display:flex;flex-wrap:wrap;gap:3px 12px;font-size:12px;color:var(--muted);margin:2px 0 0}.fcc-lg .fcc-gi{background:none;border-top:2px dashed var(--muted);border-radius:0;height:0;width:14px;vertical-align:middle}
+.fx-c{display:flex;flex-direction:column;gap:2px}.fx-h{font-weight:800;font-size:15px;margin:10px 0 2px}.fx-h:first-child{margin-top:0}.fx-h small{font-weight:500;color:var(--muted);font-size:12.5px;margin-left:6px}
+.fx-hs{font-size:12.5px;margin:4px 0 0;color:var(--muted)}.fx-src{font-size:12px;margin-top:6px}
+ul.fx-say{margin:10px 0 0;padding-left:18px;display:flex;flex-direction:column;gap:6px;font-size:14.5px;line-height:1.5}
+.fx-k{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:8px}@media (min-width:700px){.fx-k{grid-template-columns:repeat(4,minmax(0,1fr))}}.fx-k3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.fx-t{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:10px 11px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.fx-t>span{font-size:13px;color:var(--muted);font-weight:600;line-height:1.3}.fx-t>b{font-size:26px;font-weight:800;line-height:1.15}.fx-t>b small{font-size:13px;font-weight:600;margin-left:2px;color:var(--muted)}
+.fx-t>em{font-style:normal;font-size:12.5px}.fx-t .sb-d i{font-style:normal;font-weight:500;color:var(--muted)}
+.fx-t.g{border-color:var(--good);background:var(--good-soft)}.fx-t.w{border-color:var(--warn);background:var(--warn-soft)}.fx-t.b{border-color:var(--bad);background:var(--bad-soft)}.fx-t.g>b{color:var(--good)}.fx-t.w>b{color:var(--warn)}.fx-t.b>b{color:var(--bad)}
+details.fx-why{margin-top:4px;font-size:13px}details.fx-why>summary{cursor:pointer;color:var(--fg);font-weight:700;list-style:none}details.fx-why>summary::before{content:"ⓘ ";color:var(--muted)}details.fx-why[open]>summary{margin-bottom:4px}
+details.fx-why>div{line-height:1.5;color:var(--fg)}.fx-ids{display:flex;flex-wrap:wrap;gap:4px;padding:4px 2px 8px}.fx-ids .pill{white-space:nowrap}
+.fx-ids .h-c{padding:4px 9px;min-height:36px;border:1px solid var(--line);border-radius:8px;text-decoration:none;background:var(--surface);font-size:15px}.fx-ids .h-c small{font-weight:500;color:var(--muted);margin-left:4px;font-size:12px}
+.h-core details.fx-why{font-size:13.5px}.kv .fx-why div,.kv .fx-why span{display:block;font-size:13.5px;color:var(--fg)}.kv .fx-why .fx-ids{display:flex;flex-direction:row;flex-wrap:wrap}.kv .fx-why b,.kv .fx-why button{font-size:inherit;font-family:inherit;letter-spacing:0}.kv .fx-ids .h-c{font-size:15px;width:auto}.kv .fx-ids .h-c small{display:inline;font-size:12px}.h-core li details.fx-why{margin-top:6px}.fx-lane{fill:var(--sunk);opacity:.7}.fx-ll{fill:var(--muted);font-size:10.5px;font-weight:700}.fx-cow{padding:2px 4px 8px}
+@media (max-width:420px){.fx-k3{grid-template-columns:repeat(2,minmax(0,1fr))}.fx-t>b{font-size:23px}}
 /* smaXtec 개체 목록 */
 .cl{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:var(--r);overflow:hidden;background:var(--surface)}
 .cl-h{display:flex;align-items:center;gap:8px;padding:10px 12px;background:var(--sunk);font-weight:800;font-size:16px}
@@ -1292,7 +1313,7 @@ function reportText(data,id){
   return L.join("\n");
 }
 /* ---------- 새 버전 알림: 고칠 때마다 APP_VER를 올리면, 열려 있는 앱에 '새로고침' 안내가 뜹니다 ---------- */
-const APP_VER="2026-12-24.1";
+const APP_VER="2026-12-24.2";
 async function checkVersion(){try{const t=await fetch(location.pathname+"?vc="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=t.match(/const APP_VER="([^"]+)"/);if(m&&m[1]!==APP_VER)$("#verBanner").hidden=false}catch(e){}}
 /* 휴대폰에서 앱을 오래 뒤에 두면 서버 연결이 끊긴 채 화면이 예전 자료에 머무를 수 있어, 돌아올 때 다시 연결합니다 */
 let hidAt=0;
@@ -1431,20 +1452,142 @@ function sxTrend(farm){const md=d=>String(d||"").slice(5).replace("-","/");
     return`<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid rgba(255,255,255,.07)"><span style="flex:0 0 72px;font-size:13px">${lab}</span><b class="num" style="flex:0 0 38px;color:${col}">${last==null?"–":last}</b><span class="num muted" style="flex:0 0 40px;font-size:12px">${dl}</span><span style="flex:1;text-align:right">${sp||'<small class="muted">기록 부족</small>'}</span></div>`}).filter(Boolean).join("");
   if(!rows)return"";
   return`<h2>smaXtec 추이 <small class="muted" style="font-size:13px;font-weight:600">최근 ${recs.length}회 기록</small></h2><div class="card">${rows}<div class="muted" style="margin-top:6px;font-size:12px">기록일: ${recs.map(r=>md(r.date)).join(" · ")}</div></div>`}
-/* 개체별 센서 시계열 미니 그래프: smaXtec 볼루스의 체온·활동·반추 추이를 작은 다중선으로. r.series=[{t,temp,act,rum}] */
+/* ================= smaXtec 분석 그래프 =================
+   그림은 모두 sx(매일 기록)에 실제로 들어온 값만 씁니다. 빈 날은 비워 두고, 추정해서 잇지 않습니다.
+   그래프를 누르거나 손가락으로 훑으면 그날 값이 위에 나옵니다. */
+/* 그래프는 화면 폭에 맞춰 1:1로 그립니다(글씨가 커지거나 작아지지 않게) */
+const fcW=()=>Math.round(Math.max(300,Math.min(640,(window.innerWidth||380)-56)));
+const fcMd=d=>String(d||"").slice(5).replace("-","/");
+const fcAvg=a=>{const r=a.filter(v=>v!=null&&isFinite(v));return r.length?r.reduce((s,v)=>s+v,0)/r.length:null};
+const fcMa=(a,k=7,need=4)=>a.map((_,i)=>{const w=a.slice(Math.max(0,i-k+1),i+1).filter(v=>v!=null);return w.length>=need?w.reduce((s,v)=>s+v,0)/w.length:null});
+function fcNice(mn,mx){if(mn===mx){mn-=1;mx+=1}const st0=(mx-mn)/4,p=Math.pow(10,Math.floor(Math.log10(st0))),st=[1,2,2.5,5,10].map(k=>k*p).find(k=>k>=st0-1e-12);return{lo:Math.floor(mn/st+1e-9)*st,hi:Math.ceil(mx/st-1e-9)*st,st}}
+/* o={x:[라벨], s:[{n,v,c,u,d,bar,faint,w}], stack:막대 쌓기, goal:[{v,lab}], bad:{lo,hi}, h, zero, nox:아래 날짜 숨김, mark:[{i,lab}], lg:범례 */
+function fcChart(o){const x=o.x||[],n=x.length;if(n<2)return"";
+  const W=o.w||fcW(),H=o.h||132,R=8,T=8,B=o.nox?6:20,ih=H-T-B;let L=34,iw=W-L-R;
+  const bars=o.s.filter(s=>s.bar),lines=o.s.filter(s=>!s.bar);
+  let vals=lines.flatMap(s=>s.v).filter(v=>v!=null&&isFinite(v));
+  if(bars.length)vals=vals.concat(o.stack?x.map((_,i)=>bars.reduce((t,s)=>t+(+s.v[i]||0),0)):bars.flatMap(s=>s.v).filter(v=>v!=null));
+  if(!vals.length)return"";
+  let mn=Math.min(...vals),mx=Math.max(...vals);(o.goal||[]).forEach(g=>{mn=Math.min(mn,g.v);mx=Math.max(mx,g.v)});if(o.zero||bars.length)mn=Math.min(0,mn);mx+=(mx-mn||1)*.06;if(!(o.zero||bars.length))mn-=(mx-mn)*.04;
+  const nc=fcNice(mn,mx),Y=v=>T+ih-(v-nc.lo)/(nc.hi-nc.lo)*ih,f1=v=>v.toFixed(1);
+  {let m=1;for(let v=nc.lo;v<=nc.hi+nc.st*1e-6;v+=nc.st)m=Math.max(m,String(+(+v.toFixed(2))).length);L=Math.max(24,8+m*6.2);iw=W-L-R}
+  const X=i=>bars.length?L+(i+.5)*iw/n:L+i/(n-1)*iw;
+  let g="";
+  for(let v=nc.lo;v<=nc.hi+nc.st*1e-6;v+=nc.st){const y=f1(Y(v));g+=`<line x1="${L}" x2="${W-R}" y1="${y}" y2="${y}" class="fcc-g"/><text x="${L-4}" y="${f1(+y+3.5)}" class="fcc-yl" text-anchor="end">${+(+v.toFixed(2))}</text>`}
+  if(o.bad){const y1=Y(Math.min(o.bad.hi,nc.hi)),y2=Y(Math.max(o.bad.lo,nc.lo));if(y2>y1)g+=`<rect x="${L}" y="${f1(y1)}" width="${iw}" height="${f1(y2-y1)}" class="fcc-bad"/>`}
+  (o.goal||[]).forEach(q=>{const y=f1(Y(q.v));g+=`<line x1="${L}" x2="${W-R}" y1="${y}" y2="${y}" class="fcc-goal"/><text x="${L+4}" y="${f1(+y-4)}" class="fcc-gl">${esc(q.lab||"")}</text>`});
+  (o.mark||[]).forEach(m=>{if(m.i==null||m.i<0||m.i>=n)return;const xx=f1(X(m.i));g+=`<line x1="${xx}" x2="${xx}" y1="${T}" y2="${T+ih}" class="${m.lab?"fcc-mk":"fcc-g"}"/>${m.lab?`<text x="${f1(+xx+3)}" y="${T+9}" class="fcc-mkl">${esc(m.lab)}</text>`:""}`});
+  if(bars.length){const gw=iw/n*.74,bw=o.stack?gw:gw/bars.length;
+    x.forEach((_,i)=>{let base=0;bars.forEach((s,k)=>{const v=+s.v[i]||0;if(!v)return;const x0=X(i)-gw/2+(o.stack?0:k*bw),y0=Y(base+v),y1=Y(base);g+=`<rect x="${f1(x0)}" y="${f1(y0)}" width="${f1(Math.max(1,bw-(o.stack?0:1)))}" height="${f1(Math.max(.8,y1-y0))}" rx="1.5" style="fill:${s.c}"/>`;if(o.stack)base+=v})})}
+  lines.forEach(s=>{let d="",pen=false,last=null;s.v.forEach((v,i)=>{if(v==null||!isFinite(v)){pen=false;return}d+=(pen?"L":"M")+f1(X(i))+" "+f1(Y(v));pen=true;last=[X(i),Y(v)]});
+    if(!d)return;g+=`<path d="${d}" fill="none" style="stroke:${s.c}" stroke-width="${s.faint?1.2:s.w||2.4}" stroke-linejoin="round" stroke-linecap="round"${s.faint?' opacity=".5"':""}/>`;
+    if(s.faint&&n<=40)s.v.forEach((v,i)=>{if(v!=null&&isFinite(v))g+=`<circle cx="${f1(X(i))}" cy="${f1(Y(v))}" r="1.9" style="fill:${s.c}" opacity=".55"/>`});
+    if(!s.faint&&last)g+=`<circle cx="${f1(last[0])}" cy="${f1(last[1])}" r="3.2" style="fill:${s.c}"/>`});
+  if(!o.nox){const step=Math.max(1,Math.ceil(n/5)),ix=[];for(let i=0;i<n;i+=step)ix.push(i);if(ix.length>1&&X(n-1)-X(ix[ix.length-1])<44)ix.pop();if(ix[ix.length-1]!==n-1)ix.push(n-1);
+    ix.forEach(i=>{g+=`<text x="${f1(X(i))}" y="${H-5}" class="fcc-xl" text-anchor="${i===0&&!bars.length?"start":i===n-1&&!bars.length?"end":"middle"}">${esc(x[i])}</text>`})}
+  g+=`<line x1="-9" x2="-9" y1="${T}" y2="${T+ih}" class="fcc-x"/><rect x="${L}" y="${T}" width="${iw}" height="${ih}" fill="transparent"/>`;
+  const data={x,L,iw,n,bar:bars.length>0,s:o.s.filter(s=>s.n&&!s.noTip).map(s=>({n:s.n,v:s.v.map(v=>v==null||!isFinite(v)?null:+(+v).toFixed(3)),u:s.u||"",d:s.d??1,c:s.c}))};
+  const lg=o.lg===false?"":`<div class="fcc-lg">${o.s.filter(s=>s.n&&!s.noLg).map(s=>`<span><i style="background:${s.c}${s.faint?";opacity:.55":""}"></i>${esc(s.n)}</span>`).join("")}${(o.goal||[]).length?`<span><i class="fcc-gi"></i>기준선</span>`:""}</div>`;
+  return`<div class="fcc" data-fc="${esc(JSON.stringify(data))}"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(o.aria||"추이 그래프")}">${g}</svg><div class="fcc-tip" hidden></div>${lg}</div>`}
+function fcTip(e){const box=e.target.closest(".fcc");if(!box||!box.dataset.fc)return;const svg=box.querySelector("svg");let D=box._d;if(!D){try{D=box._d=JSON.parse(box.dataset.fc)}catch(_){return}}
+  const r=svg.getBoundingClientRect();if(!r.width)return;const vb=svg.viewBox.baseVal.width||340,px=(e.clientX-r.left)/r.width*vb;
+  let i=D.bar?Math.floor((px-D.L)/D.iw*D.n):Math.round((px-D.L)/D.iw*(D.n-1));i=Math.max(0,Math.min(D.n-1,i));
+  const xx=D.bar?D.L+(i+.5)*D.iw/D.n:D.L+i/(D.n-1)*D.iw,ln=svg.querySelector(".fcc-x");ln.setAttribute("x1",xx);ln.setAttribute("x2",xx);
+  const tip=box.querySelector(".fcc-tip");tip.innerHTML=`<b>${esc(D.x[i])}</b>`+D.s.map(s=>`<span><i style="background:${s.c}"></i>${esc(s.n)} <b class="num">${s.v[i]==null?"–":fmt(s.v[i],s.d)}${esc(s.u)}</b></span>`).join("");tip.hidden=false;
+  const left=xx/vb*r.width,tw=tip.offsetWidth;tip.style.left=Math.max(0,Math.min(r.width-tw,left<r.width/2?left+10:left-tw-10))+"px"}
+function fcTipOff(b){const t=b.querySelector(".fcc-tip");if(t)t.hidden=true;const l=b.querySelector(".fcc-x");if(l){l.setAttribute("x1",-9);l.setAttribute("x2",-9)}}
+document.addEventListener("pointermove",e=>{const b=e.target.closest&&e.target.closest(".fcc");if(b)fcTip(e)});
+document.addEventListener("pointerdown",e=>{const b=e.target.closest&&e.target.closest(".fcc");document.querySelectorAll(".fcc").forEach(x=>{if(x!==b)fcTipOff(x)});if(b)fcTip(e)});
+document.addEventListener("pointerout",e=>{const b=e.target.closest&&e.target.closest(".fcc");if(b&&e.pointerType==="mouse"&&!b.contains(e.relatedTarget))fcTipOff(b)});
+
+/* 목장 smaXtec 분석: 최근 7일 요약 · 소 편안함 · 건강 알림 · 발정 · 번식 숫자 · 번식 지도 */
+function sxAnalysis(farm){const docs=sxList(farm).slice(0,30).reverse();if(docs.length<3)return"";
+  const C={lie:"var(--c-prod)",rum:"var(--good)",sync:"var(--c-sx)",preg:"var(--good)",open:"var(--warn)",fresh:"var(--c-breed)",hp:"var(--bad)",ins:"var(--c-sx)"};
+  const sg=(v,d=1)=>v==null?"":(v>0?"▲":v<0?"▼":"→")+fmt(Math.abs(v),d);
+  let h="";
+  /* 행동은 beh.date 하루에 하나만(같은 날 자료가 두 번 들어온 경우 뒤의 것) */
+  const bm=new Map();docs.forEach(d=>{if(behHas(d.beh))bm.set(behDay(d),d.beh)});const bk=[...bm.keys()].filter(Boolean).sort().slice(-30),bc=bk.map(k=>behCalc(bm.get(k)));
+  const lie=bc.map(c=>c.lie),rum=bc.map(c=>c.rum),syn=bc.map(c=>c.sync);
+  const dx=docs.map(d=>fcMd(d.date)),hpN=docs.map(d=>{const t=num(d.todo&&d.todo.health_plus);return t!=null?t:(d.hp||[]).length}),insN=docs.map(d=>(d.ins||[]).length);
+  /* ---- 1. 최근 7일 요약 (그 전 7일과 비교) ---- */
+  const w7=a=>fcAvg(a.slice(-7)),p7=a=>a.length>=10?fcAvg(a.slice(-14,-7)):null;
+  const tile=(lab,cur,prev,u,d,tone,goal,upGood,why)=>{const df=cur!=null&&prev!=null?cur-prev:null,dc=df==null||Math.abs(df)<Math.pow(10,-d)/2?"":(df>0)===upGood?"up-g":"up-b";
+    return`<div class="fx-t ${tone}"><span>${lab}</span><b class="num">${cur==null?"–":fmt(cur,d)}<small>${u}</small></b><em class="sb-d ${dc}">${df==null?"":sg(df,d)+u+" <i>전 7일 대비</i>"}</em><em class="muted">${goal}</em>${why?`<details class="fx-why"><summary>왜 그런지</summary><div>${why}</div></details>`:""}</div>`};
+  {const L7=w7(lie),R7=w7(rum),S7=w7(syn),H7=w7(hpN);
+    const tn=(v,g,w)=>v==null?"":v>=g?"g":v>=w?"w":"b";
+    const lastBeh=bk.length?bm.get(bk[bk.length-1]):null,lowDays=(a,g,u,d)=>{const r=bk.map((k,i)=>a[i]!=null&&a[i]<g?`${fcMd(k)} ${fmt(a[i],d)}${u}`:null).filter(Boolean).slice(-7);return r.length?`최근 기준 미달한 날: ${r.join(", ")}`:"최근 기준 미달한 날 없음"};
+    const P=lastBeh?behPoints(lastBeh):[],pt=re=>{const x=P.find(p=>re.test(p.p));return x?`${esc(x.p)}<br><b>→</b> ${esc(x.a)}`:""};
+    const hpLast=docs[docs.length-1],hpWhy=(hpLast.hp||[]).length?`${fcMd(hpLast.date)} 목록: `+(hpLast.hp||[]).slice(0,12).map(x=>`<b>${esc(x.no||"?")}</b> ${esc(x.cond||"")}`).join(" · ")+`<br>소별 체온·활동·반추 그래프는 아래 ‘건강 확인할 소’에서 번호를 누르면 보여요.`:"";
+    h+=`<h2>최근 7일 한눈에 <small class="muted" style="font-size:13px;font-weight:600">smaXtec 매일 기록 평균${bk.length?` · 행동 ${fcMd(bk[Math.max(0,bk.length-7)])}~${fcMd(bk[bk.length-1])}`:""}</small></h2><div class="fx-k">
+      ${bc.length?tile("누움 시간",L7,p7(lie),"h",1,tn(L7,12,10),"목표 12시간 이상",true,L7!=null&&L7<12?pt(/누움/)+"<br>"+lowDays(lie,12,"h",1):"")+tile("하루 반추",R7,p7(rum),"분",0,tn(R7,450,400),"목표 450분 이상",true,R7!=null&&R7<450?pt(/하루 반추/)+"<br>"+lowDays(rum,450,"분",0):"")+tile("동시 누움",S7,p7(syn),"%",0,tn(S7,80,70),"목표 80% 이상",true,S7!=null&&S7<80?pt(/동시 누움/)+"<br>"+lowDays(syn,80,"%",0):""):""}
+      ${tile("건강 알림",H7,p7(hpN),"두/일",1,H7==null?"":H7<=1?"g":H7<=3?"w":"b","하루 평균 알림 두수",false,H7!=null&&H7>1?hpWhy:"")}</div>`}
+  /* ---- 2. 소 편안함 추이 ---- */
+  if(bc.length>=5){const bx=bk.map(fcMd),say=[];
+    const lieOk=lie.filter(v=>v!=null&&v>=12).length,lieN=lie.filter(v=>v!=null).length,mnI=lie.reduce((m,v,i)=>v!=null&&(m<0||v<lie[m])?i:m,-1);
+    if(lieN)say.push(`누움 12시간을 넘긴 날은 ${lieN}일 중 <b>${lieOk}일</b>이에요.${mnI>=0?` 가장 짧은 날은 ${bx[mnI]} ${fmt(lie[mnI],1)}시간.`:""}`);
+    const R7=w7(rum);if(R7!=null)say.push(R7>=450?`하루 반추는 최근 7일 평균 ${fmt(R7,0)}분으로 목표(450분) 이상이에요.`:`하루 반추가 최근 7일 평균 <b>${fmt(R7,0)}분</b>으로 목표 450분보다 ${fmt(450-R7,0)}분 적어요. 조사료 길이·선별 채식·TMR 수분을 확인할 때예요.`);
+    /* 누움과 반추가 같은 날 함께 크게 떨어진 날: 둘 다 그 기간 평균보다 표준편차만큼 낮은 날 */
+    const sd=a=>{const r=a.filter(v=>v!=null),m=fcAvg(r);return r.length>4?Math.sqrt(r.reduce((s,v)=>s+(v-m)**2,0)/r.length):null},lm=fcAvg(lie),ls=sd(lie),rm=fcAvg(rum),rs=sd(rum);
+    if(ls&&rs){const both=bk.map((k,i)=>lie[i]!=null&&rum[i]!=null&&lie[i]<lm-ls&&rum[i]<rm-rs?bx[i]:null).filter(Boolean);if(both.length)say.push(`누움과 반추가 <b>같은 날 함께 떨어진 날: ${both.join(", ")}</b>. 그날 급여 시간 변화, 우군 이동, 추위·환기, 착유 지연이 있었는지 확인해 보세요.`)}
+    h+=`<h2>소 편안함 추이 <small class="muted" style="font-size:13px;font-weight:600">${bx[0]}~${bx[bx.length-1]} · ${bk.length}일 · 그래프를 누르면 그날 값</small></h2><div class="card fx-c">
+      <div class="fx-h">누움 시간 <small>하루 평균 · 시간</small></div>${fcChart({x:bx,s:[{n:"그날",v:lie,c:C.lie,u:"h",d:1,faint:true},{n:"7일 평균",v:fcMa(lie),c:C.lie,u:"h",d:1}],goal:[{v:12,lab:"목표 12h"}],bad:{lo:0,hi:10},aria:"누움 시간 추이"})}
+      <div class="fx-h">하루 반추 <small>누워서+서서 · 분</small></div>${fcChart({x:bx,s:[{n:"그날",v:rum,c:C.rum,u:"분",d:0,faint:true},{n:"7일 평균",v:fcMa(rum),c:C.rum,u:"분",d:0}],goal:[{v:450,lab:"목표 450분"}],aria:"하루 반추 추이"})}
+      <div class="fx-h">동시 누움 <small>하루 중 가장 많이 누운 때 · %</small></div>${fcChart({x:bx,s:[{n:"그날",v:syn,c:C.sync,u:"%",d:0,faint:true},{n:"7일 평균",v:fcMa(syn),c:C.sync,u:"%",d:0}],goal:[{v:80,lab:"목표 80%"}],h:116,aria:"동시 누움 추이"})}
+      ${say.length?`<ul class="fx-say">${say.map(s=>`<li>${s}</li>`).join("")}</ul>`:""}<div class="muted fx-src">smaXtec 행동 기록(무리 평균). 빨간 띠는 누움 10시간 미만 위험 구간이에요.</div></div>`}
+  /* ---- 3. 건강 알림 (종류별 쌓기) · 발정 감지 ---- */
+  {const HK=[["temp_hi","체온 상승","var(--bad)"],["temp_lo","체온 저하","var(--c-prod)"],["rum_lo","반추 감소","var(--warn)"],["rum_floor","반추 하한선","var(--c-breed)"],["act_lo","활동량 감소","var(--muted)"],["drink","음수","var(--c-sx)"]];
+    const hs=HK.map(([k,n,c])=>({n,c,u:"두",d:0,bar:true,v:docs.map(d=>d.health&&d.health[k]!==""&&d.health[k]!=null?num(d.health[k]):null)})).filter(s=>s.v.some(v=>v));
+    const say=[],tot=hs.map(s=>[s.n,s.v.reduce((t,v)=>t+(v||0),0)]).sort((a,b)=>b[1]-a[1]);
+    if(tot.length&&tot[0][1])say.push(`가장 많은 알림은 <b>${esc(tot[0][0])}</b>(${docs.length}일 동안 ${tot[0][1]}건)${tot[1]&&tot[1][1]?`, 다음은 ${esc(tot[1][0])}(${tot[1][1]}건)`:""}이에요.`);
+    const mx=hpN.reduce((m,v,i)=>v>hpN[m]?i:m,0);if(hpN[mx])say.push(`건강 플러스 알림이 가장 많았던 날: ${dx[mx]} ${hpN[mx]}두.`);
+    const seen=new Map();docs.forEach(d=>(d.ins||[]).forEach(x=>{if(x&&x.no)seen.set(String(x.no),fcMd(d.date))}));
+    if(seen.size)say.push(`${dx[0]}~${dx[dx.length-1]} 동안 발정이 감지된 소는 <b>${seen.size}두</b>(같은 소 중복 제외)예요.<details class="fx-why"><summary>번호 보기</summary><div class="fx-ids">${cowBtns(farm,[...seen],x=>"발정 "+x[1])}</div></details>`);
+    if(hs.length||hpN.some(v=>v)||insN.some(v=>v))h+=`<h2>건강 알림 · 발정 감지 <small class="muted" style="font-size:13px;font-weight:600">${dx[0]}~${dx[dx.length-1]} · 날마다</small></h2><div class="card fx-c">
+      ${hs.length?`<div class="fx-h">건강 알림 종류 <small>그날 해당하는 소 · 두</small></div>${fcChart({x:dx,s:hs,stack:true,h:124,aria:"건강 알림 종류별"})}`:""}
+      <div class="fx-h">건강 플러스 · 수정 대상 <small>그날 목록에 오른 두수</small></div>${fcChart({x:dx,s:[{n:"건강 플러스",v:hpN,c:C.hp,u:"두",d:0,bar:true},{n:"수정 대상(발정)",v:insN,c:C.ins,u:"두",d:0,bar:true}],h:116,aria:"건강 플러스와 수정 대상"})}
+      ${say.length?`<ul class="fx-say">${say.map(s=>`<li>${s}</li>`).join("")}</ul>`:""}<div class="muted fx-src">smaXtec 매일 기록. 한 소가 여러 날 연속 오를 수 있어 막대를 더한 값은 두수가 아니에요.</div></div>`}
+  /* ---- 4. 번식 숫자 추이 ---- */
+  {const pr=docs.map(d=>num(d.fert&&d.fert.preg)),op=docs.map(d=>num(d.fert&&d.fert.open)),fr=docs.map(d=>num(d.fert&&d.fert.fresh)),rt=pr.map((p,i)=>p!=null&&op[i]!=null&&p+op[i]?p/(p+op[i])*100:null);
+    if(pr.filter(v=>v!=null).length>=3){const fi=pr.findIndex(v=>v!=null),li=pr.length-1-[...pr].reverse().findIndex(v=>v!=null);
+      h+=`<h2>번식 숫자 추이 <small class="muted" style="font-size:13px;font-weight:600">smaXtec 센서 소 기준</small></h2><div class="card fx-c">
+        ${fcChart({x:dx,s:[{n:"임신",v:pr,c:C.preg,u:"두",d:0},{n:"공태",v:op,c:C.open,u:"두",d:0},{n:"분만 30일 이내",v:fr,c:C.fresh,u:"두",d:0,w:1.6}],zero:true,aria:"임신 공태 두수 추이"})}
+        <div class="fx-h">임신우 비율 <small>임신 ÷ (임신+공태) · %</small></div>${fcChart({x:dx,s:[{n:"임신우 비율",v:rt,c:C.preg,u:"%",d:1}],h:100,aria:"임신우 비율 추이"})}
+        <ul class="fx-say"><li>${dx[fi]} → ${dx[li]}: 임신 ${pr[fi]}→<b>${pr[li]}</b>두, 공태 ${op[fi]??"–"}→<b>${op[li]??"–"}</b>두${rt[li]!=null&&rt[fi]!=null?`, 임신우 비율 ${fmt(rt[fi],1)}→<b>${fmt(rt[li],1)}%</b>`:""}.</li></ul>
+        <div class="muted fx-src">센서를 단 소만 센 smaXtec 숫자예요. 목장 번식 판정은 아래 번식 지도(사진·검정·smaXtec 종합)를 보세요.</div></div>`}}
+  h+=sxReproMap(farm);
+  return h}
+
+/* 번식 지도: 앱 번식 판정(수의사 사진 > smaXtec > 검정)으로 소마다 분만 후 일수 × 상태를 점으로 */
+function sxReproMap(farm){const Y=breedSync(farm);if(!Y)return"";
+  const R=Y.rows.filter(r=>!r.heifer&&r.cur&&r.cur.st&&r.dim!=null&&r.dim>=0);if(R.length<5)return"";
+  const lane={"임신":0,"수정":1,"분만":2},LB=["임신","수정 (결과 대기)","미수정"],LC=["var(--good)","var(--c-prod)","var(--warn)"];
+  const W=fcW(),H=150,L=8,Rr=8,T=22,lh=36,MX=450,xs=d=>L+Math.min(d,MX)/MX*(W-L-Rr);
+  let g="";LB.forEach((n,i)=>{g+=`<rect x="${L}" y="${T+i*lh+2}" width="${W-L-Rr}" height="${lh-4}" rx="6" class="fx-lane"/>`});
+  [50,150,305].forEach(v=>{const x=xs(v).toFixed(1);g+=`<line x1="${x}" x2="${x}" y1="${T-6}" y2="${T+lh*3}" class="${v===150?"fcc-goal":"fcc-g"}"/><text x="${x}" y="${T-9}" class="fcc-gl" text-anchor="middle">${v}일</text>`});
+  const hsh=s=>{let x=0;for(const c of String(s))x=(x*31+c.charCodeAt(0))%997;return x/997};
+  const cnt=[0,0,0];R.forEach(r=>{const i=lane[r.cur.st];if(i==null)return;cnt[i]++;const cx=xs(r.dim),cy=T+i*lh+6+hsh(r.k)*(lh-12);
+    g+=`<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="4.2" style="fill:${LC[i]}" opacity=".85"${r.dim>MX?' stroke="var(--fg)" stroke-width="1"':""}><title>${esc(r.k)} · 분만 후 ${r.dim}일${r.since!=null&&r.cur.st!=="분만"?` · 수정 후 ${r.since}일`:""}</title></circle>`});
+  LB.forEach((n,i)=>{g+=`<text x="${L+6}" y="${T+i*lh+14}" class="fx-ll">${n} ${cnt[i]}</text>`});
+  g+=`<text x="${W-Rr}" y="${H-4}" class="fcc-xl" text-anchor="end">분만 후 일수 → (${MX}일 넘으면 끝에 테두리 점)</text>`;
+  const ids=a=>cowBtns(farm,a.slice().sort((x,y)=>y.dim-x.dim).map(r=>[r.k,r]),([,r])=>`분만 후 ${r.dim}일${r.since!=null&&r.cur.st==="수정"?` · 수정 후 ${r.since}일`:""}`);
+  const longOpen=R.filter(r=>r.cur.st!=="임신"&&r.dim>150&&r.dim<=600),noHeat=R.filter(r=>r.cur.st==="분만"&&r.dim>=70&&r.dim<=150),waitPC=R.filter(r=>r.cur.st==="수정"&&r.since!=null&&r.since>=35);
+  const past=R.filter(r=>r.dim>=50),pn=past.filter(r=>r.cur.st==="임신").length,pp=past.length?pn/past.length*100:null;
+  const grp=(t,a,note,open)=>a.length?`<details class="rost"${open?" open":""}><summary class="num" style="cursor:pointer;padding:6px 2px">${t} <b>${a.length}</b>두 <small class="muted">${note}</small></summary><div class="fx-ids">${ids(a)}</div></details>`:"";
+  const tl=(cls,lab,v,u,sub,list)=>`<div class="fx-t ${cls}"><span>${lab}</span><b class="num">${v}<small>${u}</small></b>${sub?`<em class="muted">${sub}</em>`:""}${list?`<details class="fx-why"><summary>번호 보기</summary><div class="fx-ids">${list}</div></details>`:""}</div>`;
+  return`<h2>번식 지도 <small class="muted" style="font-size:13px;font-weight:600">앱 번식 판정 ${esc(fcMd(Y.date))} · 수의사 사진 > smaXtec > 검정</small></h2><div class="card fx-c">
+    <div class="fx-k fx-k3">${tl("","분만 후 50일 지난 소 중 임신",pp==null?"–":fmt(pp,0),"%",`${past.length}두 중 ${pn}두`,"")}${tl(longOpen.length?"w":"g","장기공태 (150일 넘음·미임신)",longOpen.length,"두","",longOpen.length?ids(longOpen):"")}${tl(noHeat.length?"w":"g","70~150일·수정 기록 없음",noHeat.length,"두","",noHeat.length?ids(noHeat):"")}</div>
+    <div class="fcc"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="분만 후 일수별 번식 상태">${g}</svg></div>
+    ${grp("임신감정 필요",waitPC,"수정 후 35일 넘었는데 임신 확인 전")}
+    <div class="muted fx-src">점 하나가 소 한 마리예요(누르면 번호·일수). 육성우와 분만일을 모르는 소는 뺐어요(${Y.rows.length-R.length}두).</div></div>`}
+
+/* 개체별 센서 그래프: smaXtec 볼루스의 체온·활동·반추를 같은 시간축 3단으로. r.series=[{t,temp,act,rum}] */
 function sxCowGraph(r){const s=r&&r.series;if(!Array.isArray(s)||s.length<3)return"";
-  const W=280,H=66,pad=4,n=s.length;
-  const line=(key,col)=>{const vs=s.map(p=>p&&p[key]!=null&&p[key]!==""?+p[key]:null);const real=vs.filter(v=>v!=null&&!isNaN(v));if(real.length<2)return"";
-    const mx=Math.max(...real),mn=Math.min(...real),rng=mx-mn||1;
-    const pts=vs.map((v,i)=>(v==null||isNaN(v))?null:[pad+i/(n-1)*(W-2*pad),H-pad-((v-mn)/rng)*(H-2*pad)]).filter(Boolean);
-    if(pts.length<2)return"";
-    const d=pts.map((p,i)=>(i?"L":"M")+p[0].toFixed(1)+" "+p[1].toFixed(1)).join(" ");
-    return`<path d="${d}" fill="none" style="stroke:${col}" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" opacity=".95"/>`};
-  const C_T="var(--bad)",C_A="var(--c-prod)",C_R="var(--good)"; // 체온=빨강 · 활동=파랑 · 반추=초록 (앱 팔레트)
-  const paths=line("temp",C_T)+line("act",C_A)+line("rum",C_R);
-  if(!paths)return"";
-  const t0=(s[0]&&s[0].t)||"",t1=(s[n-1]&&s[n-1].t)||"";
-  return`<div class="cl-graph" style="padding:2px 4px 7px"><svg width="100%" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="height:${H}px;display:block;overflow:visible">${paths}</svg><div class="muted" style="font-size:11px;display:flex;gap:10px"><span style="color:${C_T}">● 체온</span><span style="color:${C_A}">● 활동</span><span style="color:${C_R}">● 반추</span><span style="margin-left:auto">${esc(t0)} ~ ${esc(t1)}</span></div></div>`}
+  const x=s.map(p=>String(p&&p.t||"")),col=k=>s.map(p=>p&&p[k]!=null&&p[k]!==""&&isFinite(+p[k])?+p[k]:null);
+  const T=col("temp"),A=col("act"),U=col("rum");if(![T,A,U].some(a=>a.filter(v=>v!=null).length>=2))return"";
+  const at=String(r.at||""),mi=at?x.reduce((b,t,i)=>t<=at?i:b,-1):-1,mk=mi>=0?[{i:mi,lab:"알림"}]:[];
+  const day=x.map((t,i)=>i&&t.slice(0,5)!==x[i-1].slice(0,5)?{i}:null).filter(Boolean);
+  const one=(lab,v,c,u,d,last)=>v.filter(q=>q!=null).length>=2?`<div class="fx-h fx-hs">${lab}</div>${fcChart({x,s:[{n:lab,v,c,u,d}],h:last?84:64,nox:!last,lg:false,mark:day.concat(mk),aria:lab})}`:"";
+  return`<div class="cl-graph fx-cow">${one("체온 °C",T,"var(--bad)","°C",2)}${one("활동",A,"var(--c-prod)","",2)}${one("반추 (센서값)",U,"var(--good)","",0,true)}<div class="muted fx-src">${esc(x[0])} ~ ${esc(x[x.length-1])} · 2시간 간격 · 체온이 갑자기 크게 떨어진 점은 대개 물을 마신 때예요.</div></div>`}
 /* 번식 현황: smaXtec · MILCO · 종합기술표(DCIC) 중 날짜가 가장 최근인 자료의 값을 항목마다 고릅니다 */
 function breedLatest(f){const ts=farmTests(f).filter(x=>(x.cows||[]).length),t=ts[0]||null,sx=sxLatest(f,"");if(!t&&!sx)return null;
   const F=t?factsOf(t):null,st=F?.status||{},M=v=>t&&v!=null?{v,d:t.testDate,src:"MILCO"}:null,S=v=>sx&&v!=null&&v!==""&&!isNaN(+v)?{v:+v,d:sx.date,src:"smaXtec"}:null;
@@ -1598,7 +1741,7 @@ function consultParts(farm){const D=consultData(farm);
   if(sx){const H=sx.herd||{},day=esc((sx.date||"").slice(5).replace("-","/"));
     sxp+=`<div class="ch"><div><b>smaXtec</b><span>현황 기준일 <b>${esc(sx.date)}</b>${sx.source==="api"?" · 자동 연동":" · 손입력"}</span></div></div>`;
     sxp+=`<div class="card"><div class="kv"><div><span>착유</span><b class="num">${esc(H.milking||"–")}</b></div><div><span>건유</span><b class="num">${esc(H.dry||"–")}</b></div><div><span>육성</span><b class="num">${esc(H.heifer||"–")}</b></div><div><span>임신 / 공태</span><b class="num">${esc(sx.fert?.preg||"–")} / ${esc(sx.fert?.open||"–")}</b></div></div><div class="muted" style="margin-top:8px">센서를 단 소만 센 숫자예요. 목장 두수는 검정 기준으로 보세요.</div></div>`;
-    sxp+=sxTrend(D.f);
+    sxp+=sxAnalysis(D.f);
     {const bd=behLatest(D.f,"");if(bd)sxp+=`<h2>소 편안함: 행동</h2><div class="card">${behHtml(bd,{head:false})}<div class="muted" style="margin-top:6px">${esc(behDay(bd))} 기준${bd.beh.src==="api"?" (자동 연동)":""}${bd.beh.group?" · "+esc(bd.beh.group):""} · 참고 기준: 누움 12h↑, 반추 450분↑·누워서 65%↑, 동시 누움 80%↑</div></div>`}
     if(D.hp.length)sxp+=`<h2>건강 확인할 소</h2><div class="cl"><div class="cl-h">건강 플러스 <span class="pill b">${D.hp.length}두</span><small>smaXtec ${day}</small></div>${D.hp.map(r=>cowRow(r,`<span class="pill ${condTone(r.cond)}">${esc(r.cond||"건강 알림")}</span>`)).join("")}</div>`;
     if(D.ins.length)sxp+=`<h2>수정 대상 (발정 감지)</h2><div class="cl"><div class="cl-h">수정 대상 <span class="pill g">${D.ins.length}두</span><small>smaXtec ${day}</small></div>${D.ins.map(r=>cowRow(r,`<span class="pill g">발정 ${esc(r.at||"")}</span>`,r.m&&(r.m.services||0)>=3?`<b style="color:var(--warn)">반복수정 주의</b>`:"")).join("")}</div>`;
@@ -2252,7 +2395,7 @@ bkArm();
 function moreOpen(v){$("#morePop").hidden=!v;$("#moreBtn").setAttribute("aria-expanded",v)}
 $("#moreBtn").addEventListener("click",()=>moreOpen($("#morePop").hidden));document.addEventListener("click",e=>{if(!e.target.closest("#morePop,#moreBtn"))moreOpen(false)});
 $("#v-home").addEventListener("click",homeClick);
-$("#v-report").addEventListener("click",e=>{if(e.target.closest("[data-hs]"))homeClick(e);const vf=e.target.closest("[data-vf]");if(vf)openVet(vf.dataset.vf);if(e.target.closest("#repMore")){repOpen=!repOpen;renderReport()}});
+$("#v-report").addEventListener("click",e=>{if(e.target.closest("[data-hs],[data-hc]"))homeClick(e);const vf=e.target.closest("[data-vf]");if(vf)openVet(vf.dataset.vf);if(e.target.closest("#repMore")){repOpen=!repOpen;renderReport()}});
 document.body.dataset.view="home";
 /* 현장점검 안에서 점검 항목 ↔ 개체관찰 전환 */
 let ckPane=(()=>{try{return localStorage.getItem("ckPane")||"insp"}catch(e){return"insp"}})();
@@ -3444,10 +3587,20 @@ let repOpen=false;
 function d7Strip(f){const D=dailyOf(f).slice(-8);if(D.length<2)return"";const W="일월화수목금토";
  return`<div style="margin-top:14px"><div class="dgrid">${D.slice(1).map((x,i)=>{const p=D[i][0]===ymdAdd(x[0],-1)?D[i][1]:null,g=p!=null?x[1]-p:null,r=g!=null&&p?g/p*100:null;return`<div class="dc${r!=null&&r<=-3?" dn":r!=null&&r>=3?" up":""}"><i>${+x[0].slice(8)} ${W[new Date(x[0]+"T00:00:00").getDay()]}</i><b>${fmt(x[1],0)}</b><small>${g!=null?(g>=0?"+":"")+fmt(g,0):"&nbsp;"}</small></div>`}).join("")}</div>
  <button type="button" class="btn" style="min-height:42px;margin-top:8px" onclick="tab('prod')">날짜별 납유량 보기 (ℓ · 서울우유)</button></div>`}
+/* 확인이 필요한 숫자를 누르면 그 숫자를 만든 소와 근거가 펼쳐집니다. 소 번호를 누르면 그 소의 검정 성적이 열립니다 */
+const cowBtns=(f,a,lab)=>a.map(x=>`<button type="button" class="h-c num" data-hc="${esc(x[0])}" data-hf="${esc(f)}">${esc(x[0])}${lab&&lab(x)!=null&&lab(x)!==""?` <small>${esc(lab(x))}</small>`:""}</button>`).join("");
+const whyBox=(sum,body)=>`<details class="fx-why"><summary>${sum}</summary><div>${body}</div></details>`;
+function sccCows(o){const t=farmTests(o.f).find(x=>(x.cows||[]).length);return t?{d:t.testDate,a:t.cows.filter(c=>num(c.scc)>=HR.scc).map(c=>[c.id,num(c.scc)]).sort((a,b)=>b[1]-a[1])}:{d:"",a:[]}}
+function sccWhy(o){if(!o.scc)return"";const ms=Object.values(milkDocs).filter(d=>d.farm===o.f&&d.weeks.some(w=>num(w.scc)!=null)).sort((a,b)=>b.month.localeCompare(a.month))[0];
+  const wk=ms?ms.weeks.map((w,j)=>num(w.scc)!=null?`${j+1}주 <b class="num">${fmt(num(w.scc)/10,1)}만</b>`:null).filter(Boolean).join(" · "):"",S=sccCows(o);
+  return whyBox("근거 보기",`${ms?`${+ms.month.slice(5)}월 납유 체세포(서울우유): ${wk}<br>`:""}기준 20만 ${o.scc.v>HR.scc?`<b style="color:var(--bad)">초과</b>`:"이하"}.${S.d?`<br>${hMd(S.d)} 검정에서 20만 넘은 소 ${S.a.length}두${S.a.length?":":""}<div class="fx-ids">${cowBtns(o.f,S.a,x=>fmt(x[1]/10,1)+"만")}</div>`:""}`)}
+function coreItemWhy(f,o,k){const hs=new Set(o.heat.map(x=>x[0])),nh=a=>a.filter(x=>!hs.has(x[0]));
+  const M={heat:[o.heat,null],fresh:[o.fresh,x=>x[1]],temp:[o.temp,x=>x[1]],calv:[o.calv,x=>x[1]<0?`예정일 ${-x[1]}일 지남`:x[1]===0?"오늘 예정":`${x[1]}일 남음`],preg:[o.preg,x=>`수정 후 ${x[1]}일`],dry:[o.dry,x=>x[1]<0?`건유일 ${-x[1]}일 지남`:x[1]===0?"오늘":`${x[1]}일 남음`],long:[nh(o.long),x=>`분만 후 ${x[1]}일`],open:[nh(o.open),x=>`분만 후 ${x[1]}일`],scc:[sccCows(o).a,x=>fmt(x[1]/10,1)+"만"]}[k];
+  return M&&M[0].length?whyBox(`소 ${M[0].length}두 보기`,`<div class="fx-ids">${cowBtns(f,M[0],M[1])}</div>`):""}
 function coreCard(f){if(!f)return"";if(!HX.ready)return`<div class="card muted">최신 자료를 확인하고 있어요…</div>`;const o=farmTodo(f),C=farmCore(o),g=farmGood(o),w=C.slice(0,3),u=s=>`<small style="font-size:14px">${s}</small>`;
-  return`<div class="h-core"><div class="kv h-kv"><div><span>7일 평균 납유</span><b class="num">${o.milk?fmt(o.milk.w,0)+u("ℓ"):"–"}</b>${o.trend!=null?`<em class="muted">앞 주보다 ${o.trend>=0?"+":""}${fmt(o.trend,1)}%</em>`:""}</div><div><span>체세포</span><b class="num">${o.scc?fmt(o.scc.v/10,1)+u("만"):"–"}</b>${o.scc?`<em class="muted">${o.scc.m}월 ${o.scc.w}주</em>`:""}</div><div><span>150일↑ 공태</span><b class="num">${o.stale?"–":o.long.length+u("두")}</b></div></div>${d7Strip(f)}
-   ${g?`<p class="h-good">${esc(g)}</p>`:""}<h3>지금 할 일</h3>${w.length?`<ol>${w.map(x=>`<li><b>${esc(x.t)}</b><span>${esc(x.say)}</span>${x.w?`<em>지키는 돈 ${x.per}${won(x.w)} <small>추정 (${esc(x.cn)})</small></em>`:""}</li>`).join("")}</ol>${C.length>3?`<p class="muted">그다음: ${C.slice(3).map(x=>esc(x.t)).join(" · ")}</p>`:""}`:`<p>지금 급한 일은 없어요.</p>`}
-   ${o.chk.length?`<p class="muted">기록을 확인해야 하는 소 ${o.chk.length}두는 뺐어요.</p>`:""}<button type="button" class="btn primary" data-hs="${esc(f)}">카톡으로 보내기</button><button type="button" class="btn" data-vf="${esc(f)}">검진 목록 보기</button>${dqHtml(f)}</div>`}
+  return`<div class="h-core"><div class="kv h-kv"><div><span>7일 평균 납유</span><b class="num">${o.milk?fmt(o.milk.w,0)+u("ℓ"):"–"}</b>${o.trend!=null?`<em class="muted">앞 주보다 ${o.trend>=0?"+":""}${fmt(o.trend,1)}%</em>`:""}</div><div><span>체세포</span><b class="num">${o.scc?fmt(o.scc.v/10,1)+u("만"):"–"}</b>${o.scc?`<em class="muted">${o.scc.m}월 ${o.scc.w}주</em>`:""}${sccWhy(o)}</div><div><span>150일↑ 공태</span><b class="num">${o.stale?"–":o.long.length+u("두")}</b>${!o.stale&&o.long.length?whyBox("번호 보기",`<div class="fx-ids">${cowBtns(f,o.long,x=>`분만 후 ${x[1]}일`)}</div>`):""}</div></div>${d7Strip(f)}
+   ${g?`<p class="h-good">${esc(g)}</p>`:""}<h3>지금 할 일</h3>${w.length?`<ol>${w.map(x=>`<li><b>${esc(x.t)}</b><span>${esc(x.say)}</span>${x.w?`<em>지키는 돈 ${x.per}${won(x.w)} <small>추정 (${esc(x.cn)})</small></em>`:""}${coreItemWhy(f,o,x.k)}</li>`).join("")}</ol>${C.length>3?`<p class="muted">그다음: ${C.slice(3).map(x=>esc(x.t)).join(" · ")}</p>`:""}`:`<p>지금 급한 일은 없어요.</p>`}
+   ${o.chk.length?whyBox(`기록을 확인해야 하는 소 ${o.chk.length}두는 할 일에서 뺐어요`,`<div class="fx-ids">${cowBtns(f,o.chk,x=>x[1])}</div>`):""}<button type="button" class="btn primary" data-hs="${esc(f)}">카톡으로 보내기</button><button type="button" class="btn" data-vf="${esc(f)}">검진 목록 보기</button>${dqHtml(f)}</div>`}
 /* ================= 검진 목록: 수의사 검진 때 볼 소 =================
    상태는 번식기록 확인(breedSync)의 것을 그대로 씁니다. 현장 사진·직접 기록 > smaXtec > 검정 순서입니다.
    검진 결과는 같은 확인 기록(dec)과 이력(log)에 저장되어 앱 전체에 바로 쓰입니다. */
