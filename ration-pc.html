@@ -13,6 +13,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
 <script src="config.js"></script>
+<script src="pricevault.js"></script>
 <style>
 :root{
   --bg:#eef1f5; --panel:#fff; --ink:#1f2630; --muted:#556070; --line:#dfe4ea;
@@ -240,6 +241,9 @@ body.emb>:not(#ovHost):not(#toast){display:none!important}.emb .ov{background:va
 @media print{@page land{size:A4 landscape;margin:9mm}#v-order .paper{border:0;padding:0;margin:0}.fx{font-size:20px}.fx thead th{font-size:20px}.fx .mvc{display:none}.fx tr{break-inside:avoid}.fx tfoot{display:table-row-group}.paper.land{break-inside:avoid}.fx.t1{font-size:17px}.fx.t1 th,.fx.t1 td{padding:4px 5px}.fx.t1 thead th{font-size:18px}.fx.t2{font-size:14.5px}.fx.t2 th,.fx.t2 td{padding:2px 4px}.fx.t2 thead th{font-size:15.5px}.fx.t3{font-size:13px}.fx.t3 th,.fx.t3 td{padding:1px 4px}.fx.t3 thead th{font-size:14px}.fx.t2 tr.gap td,.fx.t3 tr.gap td{height:5px}.lh{margin-bottom:8px;min-height:40px}.land .pm{margin-top:9px;padding:6px 10px;font-size:15px}.land .pn{margin-top:5px}}
 @media screen and (min-width:701px) and (max-width:1180px){.fx{font-size:14px}.fx thead th{font-size:14px}.fx th,.fx td{padding:7px 2px;letter-spacing:-.2px}}
 @media(max-width:700px){.tabs{overflow-x:auto}.tabs .tab{flex:0 0 auto;padding:11px 13px}.fx{table-layout:auto;font-size:16px}.lh .sd{display:none}.paper{padding:14px 12px}.paper h2.tt{font-size:21px}}
+/* 직원 화면: 단가·사료비·유사비 자리를 비웁니다(자료 자체도 권한에서 막혀 있음) */
+.np .won,.np .pv-no,.np .tab[data-v="cost"],.np .stab[data-s="mix"],.np #dgGo,.np .sibi,.np #rSibiCap,.np #fxDiff,.np .shs label:has(#shP3),.np .bhead span:nth-child(3),.np .brow [data-k="price"]{display:none!important}
+.np .brow{grid-template-columns:1fr 110px 40px}
 </style>
 </head>
 <body>
@@ -309,7 +313,7 @@ body.emb>:not(#ovHost):not(#toast){display:none!important}.emb .ov{background:va
           <tbody id="libBody"></tbody>
         </table>
       </div>
-      <div class="hint">원료를 선택하면 배합에 담깁니다. 목장은 나중에 골라도 됩니다. 가격은 칸에서 바로 수정됩니다(원/kg). 성분 전체 수정은 행의 ‘수정’을 누르세요. 원료는 공유 클라우드에 저장됩니다.</div>
+      <div class="hint">원료를 선택하면 배합에 담깁니다. 목장은 나중에 골라도 됩니다. <span class="won">가격은 칸에서 바로 수정됩니다(원/kg). </span>성분 전체 수정은 행의 ‘수정’을 누르세요. 원료는 공유 클라우드에 저장됩니다.</div>
     </section>
 
     <!-- ===== 배합 설계 ===== -->
@@ -606,13 +610,16 @@ async function enter(u){const email=(u.email||"").toLowerCase();me={email,name:u
   $("#who").textContent=(me.name||me.email)+" · "+({owner:"관리자",editor:"편집",viewer:"보기"})[myRole];
   showApp();startApp()}
 
-const col=n=>fb.db.collection(n);
+const col=n=>PriceVault.col(fb.db,n,()=>myRole==="owner");
+/* 단가·사료비·유사비는 관리자만 봅니다. 직원에게 풀 때는 pricevault.js의 OPEN */
+const noPrice=()=>myRole!=="owner"&&!PriceVault.OPEN;
 
 /* 휴대폰 앱이 이 화면을 안에 띄워 사진 등록만 쓸 때. 배합·목장 자료는 건드리지 않습니다 */
 const EMB=window.parent!==window&&new URLSearchParams(location.search).has("photo"),tell=o=>parent.postMessage({farmPhoto:1,...o},location.origin);
 function startEmbed(){document.body.classList.add("emb");let on=false;const go=()=>{if(on)return;on=true;const H=$("#ovHost");openLabel(p=>openFeedForm(null,o=>tell({feed:o}),p));new MutationObserver(()=>{if(!H.children.length)tell({close:1})}).observe(H,{childList:true});if(!H.children.length)tell({close:1})};
   col("feedlib").onSnapshot(s=>{const m={};s.docs.forEach(d=>m[d.id]=d.data());feeds=m;go()},()=>go())}
 function startApp(){
+  if(noPrice()){document.body.classList.add("np");PriceVault.clean();PriceVault.guard(document.body)}
   if(EMB){startEmbed();return}
   openLast();
   col("farms").onSnapshot(s=>{const m={};s.docs.forEach(d=>{const x=d.data();if(x&&typeof x.name==="string"&&x.name.trim())m[d.id]={name:x.name.trim()}});farms=m;renderFarms();deepLink()},()=>{});
