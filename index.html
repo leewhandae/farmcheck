@@ -453,6 +453,7 @@ details.fx-why>div{line-height:1.5;color:var(--fg)}.fx-ids{display:flex;flex-wra
 .fx-ids .h-c{padding:4px 9px;min-height:36px;border:1px solid var(--line);border-radius:8px;text-decoration:none;background:var(--surface);font-size:15px}.fx-ids .h-c small{font-weight:500;color:var(--muted);margin-left:4px;font-size:12px}
 .h-core details.fx-why{font-size:13.5px}.kv .fx-why div,.kv .fx-why span{display:block;font-size:13.5px;color:var(--fg)}.kv .fx-why .fx-ids{display:flex;flex-direction:row;flex-wrap:wrap}.kv .fx-why b,.kv .fx-why button{font-size:inherit;font-family:inherit;letter-spacing:0}.kv .fx-ids .h-c{font-size:15px;width:auto}.kv .fx-ids .h-c small{display:inline;font-size:12px}.h-core li details.fx-why{margin-top:6px}.fx-lane{fill:var(--sunk);opacity:.7}.fx-ll{fill:var(--muted);font-size:10.5px;font-weight:700}.fx-cow{padding:2px 4px 8px}
 @media (max-width:420px){.fx-k3{grid-template-columns:repeat(2,minmax(0,1fr))}.fx-t>b{font-size:23px}}
+.sxa-top{display:flex;align-items:center;gap:8px;font-size:16px;padding:2px 0 6px}.sxa-top.l3 b{color:var(--bad)}.sxa-top.l2 b{color:var(--warn)}ul.sxa-h{margin:0 0 10px;padding:10px 12px 10px 28px;background:var(--warn-soft);border-radius:var(--r);border:1px solid var(--warn)}details.sxa-s{border:1px solid var(--line);border-left:4px solid var(--sc);border-radius:var(--r);padding:8px 10px;margin-top:8px;background:var(--surface)}details.sxa-s>summary{cursor:pointer;display:flex;align-items:center;gap:8px;font-size:15px;list-style:none;min-height:32px}details.sxa-s>summary::after{content:'▾';margin-left:auto;color:var(--muted)}details.sxa-s[open]>summary::after{content:'▴'}.sxa-p{display:grid;gap:10px;margin-top:6px}@media (min-width:700px){.sxa-p{grid-template-columns:repeat(3,minmax(0,1fr))}}.sxa-p h4{margin:0 0 4px;font-size:13.5px}.sxa-p ul{margin:0;padding-left:18px;font-size:14px;line-height:1.55;display:flex;flex-direction:column;gap:3px}.sxa-p .v h4{color:var(--bad)}.sxa-c.l3{border-color:var(--bad);background:var(--bad-soft)}.sxa-c.l2{border-color:var(--warn);background:var(--warn-soft)}
 /* smaXtec 개체 목록 */
 .cl{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:var(--r);overflow:hidden;background:var(--surface)}
 .cl-h{display:flex;align-items:center;gap:8px;padding:10px 12px;background:var(--sunk);font-weight:800;font-size:16px}
@@ -1313,7 +1314,7 @@ function reportText(data,id){
   return L.join("\n");
 }
 /* ---------- 새 버전 알림: 고칠 때마다 APP_VER를 올리면, 열려 있는 앱에 '새로고침' 안내가 뜹니다 ---------- */
-const APP_VER="2026-12-24.2";
+const APP_VER="2026-12-24.3";
 async function checkVersion(){try{const t=await fetch(location.pathname+"?vc="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=t.match(/const APP_VER="([^"]+)"/);if(m&&m[1]!==APP_VER)$("#verBanner").hidden=false}catch(e){}}
 /* 휴대폰에서 앱을 오래 뒤에 두면 서버 연결이 끊긴 채 화면이 예전 자료에 머무를 수 있어, 돌아올 때 다시 연결합니다 */
 let hidAt=0;
@@ -1501,10 +1502,83 @@ document.addEventListener("pointerdown",e=>{const b=e.target.closest&&e.target.c
 document.addEventListener("pointerout",e=>{const b=e.target.closest&&e.target.closest(".fcc");if(b&&e.pointerType==="mouse"&&!b.contains(e.relatedTarget))fcTipOff(b)});
 
 /* 목장 smaXtec 분석: 최근 7일 요약 · 소 편안함 · 건강 알림 · 발정 · 번식 숫자 · 번식 지도 */
+/* smaXtec 경고와 대응: 신호마다 경고 단계 · 먼저 확인 · 바로 할 조치 · 수의사 연락 기준 · 근거 */
+const SX_PROTO={
+  fever:{t:"체온 상승",c:"var(--bad)",
+    chk:["직장 체온을 잽니다. 39.5℃ 이상이면 발열이에요.","분만 21일 이내면 자궁 분비물 냄새(자궁염), 그 밖에는 유방·우유 상태(유방염), 기침·콧물·숨 쉬는 횟수(폐렴), 발굽을 봅니다.","사료를 먹는지, 유량이 줄었는지 확인합니다."],
+    act:["신선한 물을 충분히 주고 그늘·환기를 확보합니다.","다음 착유 때 그 소 우유를 CMT로 검사합니다.","여러 마리가 함께 오르면 더위(환기·송풍)와 물 공급부터 점검합니다."],
+    vet:["직장 체온 40℃ 이상이거나 사료를 거의 안 먹을 때","분만 후 냄새 나는 분비물이 있을 때","유방이 붓고 단단하거나 숨쉬기 힘들어할 때"],
+    src:"Sheldon IM 외 2006. Defining postpartum uterine disease in cattle. Theriogenology 65:1516–1530 (자궁염: 분만 21일 이내, 39.5℃ 초과 발열과 악취 분비물)"},
+  cold:{t:"체온 저하",c:"var(--c-prod)",
+    chk:["분만 3일 이내면 저칼슘(유열)을 먼저 의심합니다: 잘 서는지, 귀·다리가 차가운지, 비틀거리는지.","분만과 상관없으면 물을 많이 마신 직후의 일시적 저하인지(그래프에서 바로 회복), 추위·찬바람을 봅니다."],
+    act:["서 있고 삼킬 수 있으면 제품 용법대로 먹이는 칼슘제를 줍니다.","미끄럽지 않고 깔짚이 충분한 곳에 둡니다.","찬바람이 직접 닿지 않게 합니다."],
+    vet:["일어서지 못하거나 누워서 머리를 옆구리로 돌리고 있을 때는 바로 연락(응급)","칼슘을 준 뒤에도 회복되지 않을 때"],
+    src:"Reinhardt TA 외 2011. Prevalence of subclinical hypocalcemia in dairy herds. Vet J 188:122–124 (혈중 칼슘 2.0 mmol/L 미만)"},
+  rum:{t:"반추 감소",c:"var(--warn)",
+    chk:["사료조가 비었는지, 급여 시간·배합이 바뀌었는지 봅니다.","분 상태(묽음·굳음)와 사료를 먹는지 확인합니다.","분만 30일 이내면 케톤 검사를 합니다(BHB 1.2 mmol/L 이상이면 준임상 케토시스).","왼쪽 옆구리를 두드려 금속성 소리(제4위 전위)가 나는지 봅니다."],
+    act:["사료 밀어주기를 자주 하고 선별 채식이 없는지 봅니다.","여러 마리가 함께 줄면 조사료·배합 변화, 사료 변질(곰팡이)을 점검합니다.","케톤 양성이면 수의사 지시대로 프로필렌글리콜을 먹입니다."],
+    vet:["이틀 넘게 계속되거나 사료를 거의 안 먹을 때","옆구리에서 금속성 소리가 나거나 열이 같이 날 때"],
+    src:"Stangaferro ML 외 2016. J Dairy Sci 99:7395–7410 (반추·활동 감시로 대사·소화기 질병 조기 발견) · McArt JAA 외 2012. J Dairy Sci 95:5056–5066 (준임상 케토시스 BHB 1.2~2.9 mmol/L)"},
+  water:{t:"음수 섭취 부족",c:"var(--c-sx)",
+    chk:["물통에 물이 잘 나오는지, 깨끗한지, 얼지 않았는지 봅니다(겨울철 동파).","물통 주변에서 서열 다툼이 있는지, 누전(물 마실 때 움찔)이 없는지 봅니다."],
+    act:["물통을 청소하고 동파를 막습니다.","물통 자리를 넉넉히 둡니다. 착유우는 하루 물을 아주 많이 마셔서 물이 줄면 사료와 유량도 바로 줄어요."],
+    vet:["물을 못 마시면서 사료도 줄고 기운이 없을 때"],
+    src:"NASEM 2021. Nutrient Requirements of Dairy Cattle, 8th rev. ed. (물 섭취)"},
+  gen:{t:"건강 알림",c:"var(--muted)",
+    chk:["아래 ‘건강 확인할 소’에서 번호를 눌러 체온·활동·반추 그래프 중 무엇이 변했는지 봅니다.","사료를 먹는지, 유량과 분만 후 일수를 확인합니다."],
+    act:["그 소를 먼저 관찰하고 착유 때 우유·유방을 확인합니다."],
+    vet:["열·식욕 저하·기립 곤란 같은 증상이 함께 있을 때"],src:""},
+  calv:{t:"분만 임박",c:"var(--c-breed)",
+    chk:["분만방 깔짚과 청결을 봅니다.","1~2시간 간격으로 관찰합니다."],
+    act:["양막이 보인 뒤 70분이 지나도 진행이 없으면 점검·도움을 줍니다.","초유는 분만 후 2시간 안에 4L, 굴절당도계 Brix 22% 이상인 초유를 먹입니다."],
+    vet:["양막이 보이고 70분이 지나도 진전이 없을 때","거꾸로·옆으로 나오거나 출혈이 많을 때"],
+    src:"Schuenemann GM 외 2011. J Dairy Sci 94:5494–5501 (분만 개입 기준 시간) · Bielmann V 외 2010. J Dairy Sci 93:3713–3721 (Brix 초유 평가) · Godden S 2008. Vet Clin North Am Food Anim Pract 24:19–39 (초유 관리)"}};
+const sxSig=c=>/상승/.test(c)?"fever":/저하/.test(c)?"cold":/반추/.test(c)?"rum":/음수/.test(c)?"water":"gen";
+function sxAtH(at,date){const m=String(at||"").match(/(\d{1,2})\/(\d{1,2})\s+(\d{1,2}):(\d{2})/);if(!m)return null;let y=+String(date||"").slice(0,4)||new Date().getFullYear();if(+m[1]>+String(date).slice(5,7))y--;return new Date(y,m[1]-1,+m[2],+m[3],+m[4]).getTime()/36e5}
+function sxAlert(farm){const all=sxList(farm);const sx=all[0];if(!sx)return"";
+  const hp=(sx.hp||[]).filter(r=>r&&r.no),T=sx.todo||{},n=k=>num(T[k])||0;
+  const hs=hp.map(r=>sxAtH(r.at,sx.date)).filter(v=>v!=null),now=hs.length?Math.max(...hs):null;
+  const prev=all.slice(1,4).map(d=>new Set((d.hp||[]).map(x=>normId(x.no))));
+  const milk=num(sx.herd&&sx.herd.milking)||0,fresh=num(sx.fert&&sx.fert.fresh);
+  const rows=hp.map(r=>{const k=normId(r.no),lact=num(r.lact)||0,dim=r.dim===""?null:num(r.dim),sig=sxSig(r.cond||""),h=sxAtH(r.at,sx.date),rep=prev.filter(s=>s.has(k)).length,dry=/건유/.test(r.group||""),heifer=!lact;
+    let lv=1,why=[];
+    if(sig==="cold"&&lact&&dim!=null&&dim<=3){lv=3;why.push("분만 "+dim+"일 · 유열 의심")}
+    if(sig==="fever"&&lact&&dim!=null&&dim<=21){lv=Math.max(lv,dim<=10?3:2);why.push("분만 "+dim+"일 · 자궁염 확인")}
+    if(sig==="rum"&&lact&&dim!=null&&dim<=30){lv=Math.max(lv,2);why.push("분만 "+dim+"일 · 케톤·제4위 확인")}
+    if(dry&&sig!=="gen"){lv=Math.max(lv,2);why.push("건유우 · 분만 전")}
+    if(rep>=2){lv=Math.max(lv,lv>=2?3:2);why.push("최근 "+(rep+1)+"일 연속 알림")}
+    if(h!=null&&now!=null&&now-h>48&&lv<3)why.push("알림 "+Math.round((now-h)/24)+"일 전");
+    return{k,r,sig,lv,why,dim,lact,heifer,h,rep}});
+  const recent=rows.filter(x=>x.h!=null&&now!=null&&now-x.h<=24);
+  const avg7=fcAvg(all.slice(1,8).map(d=>{const t=num(d.todo&&d.todo.health_plus);return t!=null?t:(d.hp||[]).length}));
+  const fr=rows.filter(x=>x.lact&&x.dim!=null&&x.dim<=30);
+  /* 무리 경고: 같은 신호 3두 이상 또는 착유우 10% 이상, 혹은 알림이 7일 평균의 2배 */
+  const herd=[];Object.keys(SX_PROTO).forEach(s=>{const c=rows.filter(x=>x.sig===s&&!x.heifer).length;if(s!=="gen"&&(c>=3||(milk&&c/milk>=.1)))herd.push(`${SX_PROTO[s].t} ${c}두가 한꺼번에 — 한 마리 문제가 아니라 사료·물·환경을 먼저 점검하세요.`)});
+  if(avg7!=null&&avg7>=1&&hp.length>=avg7*2&&hp.length>=4)herd.push(`건강 알림이 ${hp.length}두로 지난 7일 평균(${fmt(avg7,1)}두)의 2배 이상이에요.`);
+  if(fresh&&fr.length&&fr.length/fresh>=.3)herd.push(`분만 30일 이내 ${fresh}두 중 ${fr.length}두(${fmt(fr.length/fresh*100,0)}%)가 알림 — 전환기(건유 후기·분만 직후) 사양을 점검하세요.`);
+  if(n("calv_abn"))herd.push(`분만 이상 알림 ${n("calv_abn")}두 — 바로 확인하세요.`);
+  const top=Math.max(0,...rows.map(x=>x.lv),n("calv_abn")?3:0,herd.length?2:0);
+  const LV=["양호","관찰","주의","긴급"],LT=["g","","w","b"];
+  const sigs=["fever","cold","rum","water","gen"].map(s=>({s,a:rows.filter(x=>x.sig===s).sort((a,b)=>b.lv-a.lv||(b.h||0)-(a.h||0))})).filter(x=>x.a.length);
+  if(n("calv_soon")||n("calv_abn"))sigs.push({s:"calv",a:[],cnt:n("calv_soon")+n("calv_abn")});
+  const ul=a=>`<ul>${a.map(x=>`<li>${x}</li>`).join("")}</ul>`;
+  const card=({s,a,cnt})=>{const P=SX_PROTO[s],lv=a.length?Math.max(...a.map(x=>x.lv)):s==="calv"&&n("calv_abn")?3:1;
+    const ids=a.map(x=>`<button type="button" class="h-c num sxa-c l${x.lv}" data-hc="${esc(x.k)}" data-hf="${esc(farm)}">${esc(x.k)}<small>${x.heifer?"육성우":x.dim!=null?"분만 "+x.dim+"일":esc(x.r.group||"")}${x.why.length?" · "+esc(x.why.join(" · ")):""}</small></button>`).join("");
+    return`<details class="sxa-s"${lv>=2?" open":""} style="--sc:${P.c}"><summary><span class="pill ${LT[lv]}">${LV[lv]}</span><b>${P.t}</b><span class="muted">${a.length?a.length+"두":cnt+"두"}</span></summary>
+      ${ids?`<div class="fx-ids">${ids}</div>`:""}
+      <div class="sxa-p"><div><h4>① 먼저 확인</h4>${ul(P.chk)}</div><div><h4>② 바로 할 조치</h4>${ul(P.act)}</div><div class="v"><h4>③ 수의사 연락 기준</h4>${ul(P.vet)}</div></div>
+      ${P.src?`<div class="muted fx-src">근거: ${esc(P.src)}</div>`:""}</details>`};
+  const tile=(lab,v,u,sub,tone)=>`<div class="fx-t ${tone||""}"><span>${lab}</span><b class="num">${v}<small>${u}</small></b>${sub?`<em class="muted">${sub}</em>`:""}</div>`;
+  return`<h2>경고와 대응 <small class="muted" style="font-size:13px;font-weight:600">smaXtec ${esc(fcMd(sx.date))} · 신호별 할 일</small></h2><div class="card fx-c sxa">
+    <div class="sxa-top l${top}"><span class="pill ${LT[top]}">${LV[top]}</span><b>${top>=3?"오늘 바로 볼 소가 있어요":top===2?"주의해서 볼 소가 있어요":hp.length?"관찰만 하면 돼요":"지금 건강 알림이 없어요"}</b></div>
+    ${herd.length?`<ul class="fx-say sxa-h">${herd.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`:""}
+    <div class="fx-k">${tile("24시간 새 알림",recent.length,"두",`지금 목록 ${hp.length}두`,recent.length>=3?"w":"")}${tile("7일 평균",avg7==null?"–":fmt(avg7,1),"두/일","건강 플러스 목록","")}${tile("전환기 알림",fr.length,"두",fresh?`분만 30일 이내 ${fresh}두 중`:"분만 30일 이내",fresh&&fr.length/fresh>=.3?"b":fr.length?"w":"g")}${tile("분만 임박",n("calv_soon"),"두",n("calv_abn")?`<b style="color:var(--bad)">분만 이상 ${n("calv_abn")}두</b>`:`건유 대상 ${n("dry_off")}두`,n("calv_abn")?"b":"")}</div>
+    ${sigs.map(card).join("")}
+    <div class="muted fx-src">경고 단계: 긴급 = 분만 직후 체온 이상·분만 이상·주의 신호가 며칠째 계속 / 주의 = 분만 30일 이내·건유우의 이상, 이틀 연속 알림 / 관찰 = 그 밖. 진단과 처방은 수의사가 합니다.</div></div>`}
 function sxAnalysis(farm){const docs=sxList(farm).slice(0,30).reverse();if(docs.length<3)return"";
   const C={lie:"var(--c-prod)",rum:"var(--good)",sync:"var(--c-sx)",preg:"var(--good)",open:"var(--warn)",fresh:"var(--c-breed)",hp:"var(--bad)",ins:"var(--c-sx)"};
   const sg=(v,d=1)=>v==null?"":(v>0?"▲":v<0?"▼":"→")+fmt(Math.abs(v),d);
-  let h="";
+  let h="";try{h=sxAlert(farm)}catch(e){console.error("sxAlert",e)}
   /* 행동은 beh.date 하루에 하나만(같은 날 자료가 두 번 들어온 경우 뒤의 것) */
   const bm=new Map();docs.forEach(d=>{if(behHas(d.beh))bm.set(behDay(d),d.beh)});const bk=[...bm.keys()].filter(Boolean).sort().slice(-30),bc=bk.map(k=>behCalc(bm.get(k)));
   const lie=bc.map(c=>c.lie),rum=bc.map(c=>c.rum),syn=bc.map(c=>c.sync);
