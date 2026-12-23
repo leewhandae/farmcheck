@@ -1289,7 +1289,7 @@ function reportText(data,id){
   return L.join("\n");
 }
 /* ---------- 새 버전 알림: 고칠 때마다 APP_VER를 올리면, 열려 있는 앱에 '새로고침' 안내가 뜹니다 ---------- */
-const APP_VER="2026-12-22.2";
+const APP_VER="2026-12-23.1";
 async function checkVersion(){try{const t=await fetch(location.pathname+"?vc="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=t.match(/const APP_VER="([^"]+)"/);if(m&&m[1]!==APP_VER)$("#verBanner").hidden=false}catch(e){}}
 /* 휴대폰에서 앱을 오래 뒤에 두면 서버 연결이 끊긴 채 화면이 예전 자료에 머무를 수 있어, 돌아올 때 다시 연결합니다 */
 let hidAt=0;
@@ -1795,6 +1795,7 @@ function renderRation(){const V=$("#v-ration");if(!V)return;if(rvMode==="a"){ren
     +fold("calc","유량·유대 바꿔 계산","",`<div class="rx-in"><label class="econf"><span>두당 유량 (kg)</span><input type="number" inputmode="decimal" id="rMilk" min="0" step="any" value="${SB.milk?(+SB.milk).toFixed(1):""}" placeholder="유량"></label><label class="econf"><span>유대 (원/kg)</span><input type="number" inputmode="numeric" id="rMilkP" min="0" step="any" value="${SB.milkP||""}" placeholder="원/kg"></label></div><div class="muted">고치면 위 유사비가 바로 바뀌어요. 유량은 ${SB.fromSave?"저장할 때 쓴 값":"최근 검정 평균"}, 유대는 ${SB.savedP?"저장할 때 쓴 값":"기본 단가"}이에요.<br>${SB.s?esc(SB.s.lab)+(SB.s.at?", "+new Date(SB.s.at).toLocaleDateString("ko"):""):"저장된 배합이 없어요. PC 배합설계에서 저장하거나 배합비에 원료를 넣으세요."}</div>`)
     +fold("nut","영양 점검",it+`"rNutN"></i>`,`<div id="rChk"></div>`)
     +fold("cost","사료비 자세히","",`${sh&&sh.r2!=null?`<h3>목장 전체</h3><div class="ln"><div><b>유사비</b><span>PC 계산표 ${esc(sh.date||"")}</span></div><b class="num">${fmt(sh.r2,1)}%</b></div><div class="ln"><div><b>하루 사료비</b></div><b class="num">${Math.round(sh.all).toLocaleString()}원</b></div><div class="ln"><div><b>육성·건유 사료비</b></div><b class="num">${sh.young?Math.round(sh.young).toLocaleString()+"원":"미입력"}</b></div>`:""}<h3>직전 배합과 비교</h3><div id="rDiff"></div><h3>업체별 사료비</h3><div id="rCo"></div>`)
+    +(myRole==="owner"?fold("own","실제 단가 사료비",`<i style="font-style:normal" id="opN"></i>`,`<div id="opBox"></div>`):"")
     +fold("bench","다른 목장과 비교",it+`"rRank"></i>`,`<div id="rBench"></div>`)
     +fold("hist","배합 변경 이력",hist.length+"건",`<div id="rHist"></div>`)
     +(readOnly?"":fold("farms","목장별 유사비",sibiFarms().length+"곳",sibiListHtml(f).replace(/^<h2>.*?<\/h2>/,"").replace('class="card" id="rFarms"','id="rFarms"')))
@@ -1920,7 +1921,32 @@ function renderRationRows(){const box=$("#rRows");if(!box)return;
     if(e.target.classList.contains("r-kg"))r.kg=e.target.value;else if(e.target.classList.contains("r-price"))r.price=e.target.value;else if(e.target.classList.contains("r-co"))r.co=e.target.value;rationDirty=true;recalcRation()};
   box.onchange=e=>{if(e.target.classList.contains("r-name")){const r=curRation[+e.target.closest(".rrow").dataset.i],p=feedByName(e.target.value);r.name=e.target.value;delete r.code;if(p&&p.price!=null)r.price=p.price;rationDirty=true;renderRationRows();recalcRation()}};
   box.onclick=e=>{const u=e.target.closest(".sm-ap");if(u){const r=curRation[+u.dataset.i];r.price=feedOf(r).sm.p;rationDirty=true;renderRationRows();recalcRation();return}if(e.target.classList.contains("r-del")){curRation.splice(+e.target.closest(".rrow").dataset.i,1);rationDirty=true;renderRationRows();recalcRation()}};}
-function recalcRation(){const c=rationCalc(curRation);
+/* ---------- 실제 단가 사료비 (관리자 전용) ----------
+   목장별 실제 판매단가는 ownerprice에만 저장합니다. 배합(ration)·원료 목록(feedlib)은 편집·보기 계정도 읽으므로
+   여기 값은 curRation이나 저장하는 배합에 절대 넣지 않습니다. */
+let opDocs={},opErr="",opEdit=null,opSig="";
+const opName=r=>(feedOf(r)||r).name||"";
+const opSaved=f=>{const d=opDocs[sanId(f)],m={};if(d&&d.farm===f&&Array.isArray(d.items))d.items.forEach(x=>{if(x&&x.name&&+x.price>0)m[x.name]=+x.price});return m};
+const opNow=f=>opEdit&&opEdit.f===f?opEdit.m:opSaved(f);
+function opCalc(items,m){let cost=0,app=0,own=0,miss=0;(items||[]).forEach(r=>{const n=opName(r),kg=+r.kg||0;if(!n||!(kg>0))return;const f=feedOf(r)||{},p=+m[n]||0,q=+r.price||0;app+=kg*q;
+  if(p>0){own++;cost+=kg*p}else{cost+=kg*q;if(!(q>0)&&f.dm!==0)miss++}});return{cost,app,own,miss}}
+function opPaint(force){const B=$("#opBox");if(!B||myRole!=="owner")return;const f=(cur.farm||"").trim(),m=opNow(f);
+  const L=[...new Map((curRation||[]).filter(r=>opName(r)&&+r.kg>0&&(feedOf(r)||{}).dm!==0).map(r=>[opName(r),r])).values()],sig=f+"|"+opErr+"|"+L.map(r=>opName(r)+":"+(+r.price||0)).join(";");
+  if(force||sig!==opSig||!B.firstChild){opSig=sig;
+    B.innerHTML=`<p class="muted" style="margin:0 0 10px">관리자 로그인에서만 보여요. 직원 계정은 이 단가를 읽을 수 없어요. 비워 둔 원료는 배합비에 적힌 단가로 계산해요.</p>${opErr?`<div class="r-np">${opErr==="permission-denied"?"보안 규칙을 새로 게시해야 쓸 수 있어요.":"단가를 불러오지 못했어요 ("+esc(opErr)+")"}</div>`:""}<div id="opOut"></div>`
+      +(L.length?L.map(r=>{const n=opName(r);return`<div class="ln"><div><b>${esc(n)}</b><span>배합비 단가 ${+r.price>0?wonT(+r.price)+"원/kg":"없음"}</span></div><label class="econf" style="flex:0 0 118px"><span>실제 원/kg</span><input type="number" inputmode="decimal" min="0" step="any" data-op="${esc(n)}" value="${m[n]>0?m[n]:""}" placeholder="–"></label></div>`}).join("")+`<button class="btn primary" type="button" id="opSave" style="width:100%;min-height:48px;margin-top:12px">실제 단가 저장</button>`:`<div class="muted">배합비를 먼저 넣으세요.</div>`);
+    B.oninput=e=>{const i=e.target.closest("[data-op]");if(!i)return;if(!opEdit||opEdit.f!==f)opEdit={f,m:{...opSaved(f)}};const v=+i.value;if(v>0)opEdit.m[i.dataset.op]=v;else delete opEdit.m[i.dataset.op];opOut(f)};
+    const s=$("#opSave");if(s)s.onclick=()=>opSave(f)}
+  opOut(f)}
+function opOut(f){const O=$("#opOut"),c=opCalc(curRation,opNow(f)),mk=$("#rMilk"),milk=mk&&+mk.value||0,inc=milk*milkPNow(),h=$("#opN");if(h)h.textContent=c.own?`${wonT(c.cost)}원`:"단가 없음";if(!O)return;
+  if(!c.own){O.innerHTML=`<div class="muted" style="margin-bottom:8px">실제 단가를 넣으면 사료비와 남는 돈이 나와요.</div>`;return}
+  const d=c.cost-c.app;O.innerHTML=`<div class="kv h-kv"><div><span>실제 사료비</span><b class="num">${wonT(c.cost)}<small>원</small></b></div><div><span>유사비</span><b class="num">${inc?fmt(c.cost/inc*100,1)+"<small>%</small>":"–"}</b></div><div><span>남는 돈</span><b class="num">${inc?wonT(inc-c.cost)+"<small>원</small>":"–"}</b></div></div><p class="muted" style="margin:8px 0">소 한 마리의 하루 기준이에요. 배합비 단가로 계산한 값보다 ${Math.round(d)===0?"차이가 없어요":wonT(Math.abs(d))+"원 "+(d>0?"많아요":"적어요")}.</p>`+(c.miss?`<div class="r-np">단가가 없는 원료가 ${c.miss}종 있어요. 실제 사료비는 이보다 높아요.</div>`:"")}
+async function opSave(f){if(myRole!=="owner"||!db||!f)return;const m=opNow(f),b=$("#opSave");if(b)b.disabled=true;
+  try{const r=await db.colf("ownerprice").doc(sanId(f)).set({farm:f,items:Object.entries(m).map(([name,price])=>({name,price})),at:Date.now()});opDocs[sanId(f)]={farm:f,items:Object.entries(m).map(([name,price])=>({name,price}))};opEdit=null;
+    toast(r==="queued"?"인터넷이 느려요. 연결되면 저장돼요":"실제 단가를 저장했습니다")}
+  catch(e){toast(e.code==="permission-denied"?"보안 규칙을 새로 게시해야 저장할 수 있습니다":"저장하지 못했습니다 ("+(e.code||"오류")+")")}
+  if(b)b.disabled=false;opOut(f)}
+function recalcRation(){opPaint();const c=rationCalc(curRation);
   const moist=c.asfed?(1-c.dmi/c.asfed)*100:0;
   const tot=$("#rTot");if(tot)tot.innerHTML=`<div class="rtot"><span>급여 <b class="num">${fmt(c.asfed,1)}</b>kg</span><span>건물섭취 <b class="num">${fmt(c.dmi,1)}</b>kg</span><span>수분 <b class="num">${fmt(moist,0)}</b>%</span><span>총 사료비 <b class="num">${Math.round(c.cost||0).toLocaleString()}</b>원/일</span></div>`;
   const mkEl=$("#rMilk"),milk=mkEl&&mkEl.value!==""?+mkEl.value:null;const milkP=milkPNow();
@@ -3009,6 +3035,7 @@ function startApp(colf){
   colf("capimeta").doc("herd").get().then(d=>{if(!d.exists)return;HERD_DC=d.data().farms||{};/* 아직 손대지 않은 점검이면 두수를 다시 채웁니다 */if(cur.farm.trim()&&!curId&&!timer&&!cur.prod.milk&&!Object.keys(cur.checks).length&&!cur.herd.dry&&!cur.herd.heifer){cur.herd={...herdOf(cur.farm.trim()),milking:cur.herd.milking||herdOf(cur.farm.trim()).milking};fillForm()}else paintCkTop()}).catch(()=>{});
   colf("feedlib").onSnapshot(s=>{const m={};s.docs.forEach(d=>{m[d.id]=d.data()});LIB=m;if(!$("#v-ration").hidden&&!rationDirty){curRationFarm=null;renderRation()}},e=>{});
   watchMeta(colf("ration"),s=>{const m={};s.docs.forEach(d=>{m[d.id]=d.data()});rationDocs=m;if(!$("#v-report").hidden&&!bsEdit)renderReport();if(!$("#v-ration").hidden&&!rationDirty){curRationFarm=null;renderRation()}},null,gate("ratP"));
+  if(myRole==="owner")colf("ownerprice").onSnapshot(s=>{const m={};s.docs.forEach(d=>{m[d.id]=d.data()});opDocs=m;opErr="";opPaint(true)},e=>{opErr=e&&e.code||"오류";opPaint(true)});
   if(myRole==="owner"&&!demo)colf("members").onSnapshot(s=>{const m={};s.docs.forEach(d=>{m[d.id]=d.data()});members=m;if($("#memList"))renderMembers()},e=>{});
   watchMeta(colf("updreq"),s=>{const m={};s.docs.forEach(d=>{const x=d.data();if(x&&(x.kind==="act"||x.kind==="login"))m[d.id]=x});activityDocs=m;if(recMode==="log"&&!$("#v-records").hidden)renderActivity()},null,gate("actP"));
   loadLite();logLogin();
@@ -3101,6 +3128,10 @@ service cloud.firestore {
     match /sxcred/{id} {
       allow read: if false;
       allow write: if isOwner();
+    }
+    // 목장별 실제 판매단가: 관리자만 읽고 씁니다. 편집·보기 계정은 읽을 수 없습니다
+    match /ownerprice/{id} {
+      allow read, write: if isOwner();
     }
     // 사진 파일 (한 장 1MB 미만)
     match /blobs/{id} {
