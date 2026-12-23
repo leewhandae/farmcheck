@@ -37,14 +37,21 @@
   const heal = fs => { if (healing) { again = true; return; } healing = true; setTimeout(() => move(fs, false).catch(() => {}).then(() => setTimeout(() => { healing = false; if (again) { again = false; heal(fs); } }, 20000)), 3000); };
   let map = null, waiters = [], started = false, subs = new Set();
   const feedPrice = r => { if (map) for (const k in map) { const f = k.startsWith("v_feedlib_") && map[k]; if (f && +f.price > 0 && ((r.code && f.code === r.code) || f.name === r.name)) return { ...r, price: f.price }; } return r; };
+  const mem = n => { try { if (n == null) return localStorage.getItem("pv-count"); localStorage.setItem("pv-count", n); } catch (e) {} return 0; };
+  /* 단가를 못 읽으면 조용히 비워 두지 않고 알립니다. 5초마다 다시 시도합니다 */
+  const note = () => { if (typeof document === "undefined" || !document.body) return; let e = document.getElementById("pvNote"); if (!g.PriceVault.failed) { if (e) e.remove(); return; } if (e) return; e = document.createElement("div"); e.id = "pvNote"; e.setAttribute("role", "status"); e.style.cssText = "position:fixed;left:12px;right:12px;top:64px;z-index:9999;padding:12px 14px;border-radius:10px;background:#fff3d6;border:1px solid #d9a441;color:#5a3d00;font-weight:600"; e.textContent = "단가를 아직 불러오지 못했어요. 지워진 것이 아니니 잠시 기다려 주세요."; document.body.appendChild(e); };
   /* 관리자 칸을 서버에서 다 읽기 전에는 화면을 그리지 않습니다. 덜 읽은 채 저장하면 단가가 빠지기 때문입니다 */
   function start(fs) {
     if (started) return; started = true; let sig = "";
     const take = m => { const first = !map, n = JSON.stringify(m); map = m; if (first) { const w = waiters; waiters = []; w.forEach(f => f()); } else if (n !== sig) subs.forEach(f => f()); sig = n; };
     fs.collection(BOX).where("col", "in", COLS).onSnapshot({ includeMetadataChanges: true }, s => {
       const m = {}; s.docs.forEach(d => { m[d.id] = d.data().doc; });
-      if (map || !s.metadata.fromCache) take(m); else if (s.docs.length) setTimeout(() => { if (!map) take(m); }, 4000);
-    }, () => { g.PriceVault.failed = true; if (!map) take({}); });
+      const all = +(mem() || 0);
+      if (!s.metadata.fromCache) { mem(s.docs.length); g.PriceVault.failed = false; }
+      /* 기기에 보관된 단가가 지난번에 다 받은 만큼 있으면 바로 보여 줍니다(약한 인터넷에서 단가가 비어 보이지 않게) */
+      if (map || !s.metadata.fromCache || (all && s.docs.length >= all)) take(m); else if (s.docs.length) setTimeout(() => { if (!map) take(m); }, 4000);
+      note();
+    }, () => { g.PriceVault.failed = true; if (!map) take({}); note(); started = false; setTimeout(() => start(fs), 5000); });
   }
   const ready = fs => { start(fs); return map ? Promise.resolve() : new Promise(r => waiters.push(r)); };
   function col(fs, name, isOwner) {

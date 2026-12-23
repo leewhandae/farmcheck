@@ -1292,7 +1292,7 @@ function reportText(data,id){
   return L.join("\n");
 }
 /* ---------- 새 버전 알림: 고칠 때마다 APP_VER를 올리면, 열려 있는 앱에 '새로고침' 안내가 뜹니다 ---------- */
-const APP_VER="2026-12-23.4";
+const APP_VER="2026-12-24.1";
 async function checkVersion(){try{const t=await fetch(location.pathname+"?vc="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=t.match(/const APP_VER="([^"]+)"/);if(m&&m[1]!==APP_VER)$("#verBanner").hidden=false}catch(e){}}
 /* 휴대폰에서 앱을 오래 뒤에 두면 서버 연결이 끊긴 채 화면이 예전 자료에 머무를 수 있어, 돌아올 때 다시 연결합니다 */
 let hidAt=0;
@@ -1964,7 +1964,7 @@ function recalcRation(){opPaint();const opF=(cur.farm||"").trim(),RI=opItems(cur
         <p class="rx-c">유대 ${Math.round(income).toLocaleString()}원 가운데 사료비가 ${Math.round(c.cost).toLocaleString()}원이에요. 권장은 45% 이하예요.</p>
         <div class="kv h-kv"><div><span>남는 돈</span><b class="num">${Math.round(iofc).toLocaleString()}<small>원</small></b></div><div><span>사료비</span><b class="num">${Math.round(c.cost).toLocaleString()}<small>원</small></b></div><div><span>사료효율</span><b class="num">${fmt(eff,2)}</b></div></div><p class="muted" style="margin:8px 0 0">소 한 마리의 하루 기준이에요.</p>`+(c.noPrice?`<div class="r-np">단가가 없는 원료가 ${c.noPrice}종 있어요. 실제 유사비는 이보다 높아요.</div>`:"")+(RI.some(r=>r.own)?`<p class="muted" style="margin:8px 0 0">원료 ${RI.filter(r=>r.own).length}종은 실제 판매단가로 계산했어요. 관리자에게만 보여요.</p>`:"")}}
   const mn=$("#rMixN"),ls=$("#rList"),L0=RI.filter(r=>r.name);if(mn)mn.textContent=L0.length?`${L0.length}종 ${fmt(c.asfed,1)}kg`:"없음";
-  if(ls)ls.innerHTML=L0.slice().sort((a,b)=>(+b.kg||0)-(+a.kg||0)).map(r=>`<div class="ln"><div><b>${esc(r.name)}</b></div><b class="num">${+(+r.kg||0).toFixed(3)}kg</b><em class="num won">${+r.price>0?Math.round((+r.kg||0)*+r.price).toLocaleString()+"원":"단가 없음"}</em></div>`).join("")||`<div class="muted">저장된 배합이 없어요.</div>`;
+  if(ls)ls.innerHTML=L0.slice().sort((a,b)=>(+b.kg||0)-(+a.kg||0)).map(r=>`<div class="ln"><div><b>${esc(r.name)}</b>${+r.price>0?`<span class="won">단가 ${Math.round(+r.price).toLocaleString()}원/kg</span>`:""}</div><b class="num">${+(+r.kg||0).toFixed(3)}kg</b><em class="num won">${+r.price>0?Math.round((+r.kg||0)*+r.price).toLocaleString()+"원":"단가 없음"}</em></div>`).join("")||`<div class="muted">저장된 배합이 없어요.</div>`;
   const income=(milk&&milkP)?milk*milkP:0;const ratioN=(income&&c.cost)?c.cost/income:null;const f=(cur.farm||"").trim();
   const bn=$("#rBench");if(bn){const others=benchData(f);
     if(ratioN==null||!others.length){bn.innerHTML=`<div class="muted" style="font-size:13px">다른 목장의 배합·검정 성적이 쌓이면 비교가 나옵니다.</div>`;}
