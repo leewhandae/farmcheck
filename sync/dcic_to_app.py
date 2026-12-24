@@ -77,6 +77,8 @@ def convert(content, prev_cows):
         if not milk:
             continue  # 건유·도태 등은 MILCO 개체분석처럼 뺌
         cid = str(g(row, "단축명호") or "").split(".")[0].strip()
+        cid = re.sub(r"\([^)]*[\x00-\x1f\x80-\xff][^)]*\)", "", cid)  # DCIC가 단축명호 뒤에 깨진 표시 "(\x00À)"를 붙여 보낼 때가 있음 → 번호만
+        cid = re.sub(r"[\x00-\x1f]", "", cid).strip()
         td = ymd(g(row, "검정일"))
         calv = ymd(g(row, "최근분만일"))
         if not cid or not td:

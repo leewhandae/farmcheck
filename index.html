@@ -1314,7 +1314,7 @@ function reportText(data,id){
   return L.join("\n");
 }
 /* ---------- 새 버전 알림: 고칠 때마다 APP_VER를 올리면, 열려 있는 앱에 '새로고침' 안내가 뜹니다 ---------- */
-const APP_VER="2026-12-24.7";
+const APP_VER="2026-12-24.8";
 async function checkVersion(){try{const t=await fetch(location.pathname+"?vc="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=t.match(/const APP_VER="([^"]+)"/);if(m&&m[1]!==APP_VER)$("#verBanner").hidden=false}catch(e){}}
 /* 휴대폰에서 앱을 오래 뒤에 두면 서버 연결이 끊긴 채 화면이 예전 자료에 머무를 수 있어, 돌아올 때 다시 연결합니다 */
 let hidAt=0;
@@ -1896,7 +1896,7 @@ function renderReport(){
   <div class="card stack"><pre class="out" id="repText"></pre><button class="btn primary" id="copyRep" type="button">점검 결과 글 복사</button></div>`;
   const TABS=[["prod","생산성"],["breed","번식"],...(C.hasSx?[["sx","smaXtec"]]:[]),["insp","현장 점검"]];if(!TABS.some(x=>x[0]===repTab))repTab="prod";
   V.innerHTML=`${cf?`<h2 class="rep-t">${esc(cf)}</h2>${coreCard(cf)}${more}`:""}<div class="sec-h">리포트 <small>최신 검정·smaXtec 기준 · 자동 갱신</small></div>${C.head}
-  <div class="rec-act" style="margin:0 0 4px"><button class="btn" type="button" id="mrOpen"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/></svg> 월별 성적 리포트 (인쇄)</button></div>
+  <div class="rec-act" style="margin:0 0 4px"><button class="btn" type="button" id="mrOpen"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/></svg> 월별 성적 리포트 (인쇄)</button><button class="btn" type="button" id="mrCard">카톡용 성적 그림</button></div>
   <div class="muted" style="margin:8px 0 3px;font-size:13px">카톡 보고서 복사 — 기간 선택</div>
   <div class="rec-act" style="margin:0 0 4px"><button class="btn" type="button" id="cDay">당일</button><button class="btn" type="button" id="cWeek">그주</button><button class="btn" type="button" id="cCopy">그달(전체)</button></div>
   <div class="seg2 rep-seg" id="repSeg">${TABS.map(([k,l])=>`<button type="button" data-rt="${k}" class="${k===repTab?"on":""}">${l}</button>`).join("")}</div>
@@ -1910,7 +1910,7 @@ function renderReport(){
   {const es=$("#econSave"),er=$("#econReset");
    if(es)es.onclick=()=>{const o={...ECON};V.querySelectorAll("[data-econ]").forEach(inp=>{const v=parseFloat(inp.value);if(!isNaN(v)&&v>=0)o[inp.dataset.econ]=v});ECON={...ECON_DEF,...o};try{localStorage.setItem("econ",JSON.stringify(ECON))}catch(_){}toast("손실 단가를 저장했습니다");renderReport()};
    if(er)er.onclick=()=>{ECON={...ECON_DEF};try{localStorage.removeItem("econ")}catch(_){}toast("기본 단가로 되돌렸습니다");renderReport()};}
-  $("#mrOpen").onclick=()=>openMonthlyReport(cur.farm,selTest[(cur.farm||"").trim()]);
+  $("#mrOpen").onclick=()=>openMonthlyReport(cur.farm,selTest[(cur.farm||"").trim()]);$("#mrCard").onclick=()=>mrCardOpen(cur.farm,curTest().t?.id);
   $("#cCopy").onclick=()=>{const txt=consultText(cur.farm);if(!txt){toast("보낼 검정·smaXtec 자료가 없습니다");return}copyText(txt,"그달(전체) 보고서를 복사했습니다. 카톡에 붙여넣으세요")};
   $("#cDay").onclick=()=>{if(!cur.farm.trim()){toast("맨 위에서 목장을 먼저 고르세요");return}copyText(consultShort(cur.farm,"day"),"당일 보고서를 복사했습니다. 카톡에 붙여넣으세요")};
   $("#cWeek").onclick=()=>{if(!cur.farm.trim()){toast("맨 위에서 목장을 먼저 고르세요");return}copyText(consultShort(cur.farm,"week"),"이번 주 보고서를 복사했습니다. 카톡에 붙여넣으세요")};
@@ -2313,13 +2313,109 @@ async function openMonthlyReport(farm,testId){if((farm||"").trim())await capWait
   if(!note)note=dg.map((d,j)=>`${j+1}. ${d.p}: ${d.a}`).join("\n");
   h3+=`<h3>이달 합의 사항 · 다음 방문까지 할 일 <small class="mr-noprint">(눌러서 고칠 수 있습니다 · 이 PC에 저장)</small></h3><textarea class="mr-note-in" id="mrNote" rows="6">${esc(note)}</textarea><div class="mr-sign"><span>목장주 확인 ____________</span><span>컨설턴트 ____________</span><span>다음 방문 ____ 월 ____ 일</span></div>`;
   const opt=(arr,sel,lab)=>arr.map(([v,l])=>`<option value="${esc(v)}"${v===sel?" selected":""}>${esc(l)}</option>`).join("");
-  el.innerHTML=`<div class="mr-bar"><b>월별 성적 리포트</b><select id="mrFarm">${opt(farms.map(x=>[x,x]),f)}</select><select id="mrTest">${opt(ts.map(x=>[x.id,ym(x.testDate)+" ("+md(x.testDate)+")"]),t.id)}</select><span class="mr-sp"></span><button class="btn primary" type="button" data-mr="p">인쇄 · PDF 저장</button><button class="btn" type="button" data-mr="x">닫기</button></div>
+  el.innerHTML=`<div class="mr-bar"><b>월별 성적 리포트</b><select id="mrFarm">${opt(farms.map(x=>[x,x]),f)}</select><select id="mrTest">${opt(ts.map(x=>[x.id,ym(x.testDate)+" ("+md(x.testDate)+")"]),t.id)}</select><span class="mr-sp"></span><button class="btn primary" type="button" data-mr="p">인쇄 · PDF 저장</button><button class="btn" type="button" data-mr="k">카톡용 그림</button><button class="btn" type="button" data-mr="x">닫기</button></div>
     <section class="mr-page">${h1}${foot}</section><section class="mr-page">${h2}${foot}</section><section class="mr-page">${h3}${foot}</section>`;
   el.hidden=false;document.body.classList.add("mr-on");el.scrollTop=0;
   $("#mrFarm").onchange=e=>openMonthlyReport(e.target.value);$("#mrTest").onchange=e=>openMonthlyReport(f,e.target.value);
   const ta=$("#mrNote"),fit=()=>{ta.style.height="auto";ta.style.height=ta.scrollHeight+"px"};fit();ta.oninput=()=>{fit();try{localStorage.setItem(nk,ta.value)}catch(e){}};
-  el.onclick=e=>{const b=e.target.closest("[data-mr]");if(!b)return;if(b.dataset.mr==="x")closeMonthlyReport();else window.print()}}
+  el.onclick=e=>{const b=e.target.closest("[data-mr]");if(!b)return;if(b.dataset.mr==="x")closeMonthlyReport();else if(b.dataset.mr==="k")mrCardOpen(f,t.id);else window.print()}}
 function closeMonthlyReport(){const el=$("#mrep");if(el)el.hidden=true;document.body.classList.remove("mr-on")}
+/* ===== 카톡 공유용 월별 성적 그림: 세로 한 장 PNG. 핵심 숫자 → 잘한 점 → 꼭 볼 것 → 지금 할 일 → 번식 조치 → 건유·분만.
+   목장주께 보내는 그림이라 단가·사료비·추정 손실액(돈)은 넣지 않습니다. 근거(자료·날짜)는 맨 아래에 적습니다 ===== */
+async function mrCardBlob(f,testId){
+  const ts=farmTests(f).filter(t=>(t.cows||[]).length);if(!ts.length)return null;
+  const t=ts.find(x=>x.id===testId)||ts[0],k=ts.indexOf(t),p=ts[k+1]||null,S=mrStats(t),P=p?mrStats(p):null,i=S.i,pi=P?.i,F=S.F,latest=k===0;
+  try{await document.fonts.ready}catch(e){}
+  const FB='"Noto Sans KR","Malgun Gothic","Apple SD Gothic Neo",sans-serif',FN='"Space Grotesk","Noto Sans KR","Malgun Gothic",sans-serif';
+  const C={bg:"#f5f2e9",card:"#ffffff",fg:"#1b2417",mu:"#5b6553",line:"#ddd6c4",ac:"#2f6b2a",acs:"#e2eed6",good:"#2a7a3a",gs:"#dcefdc",warn:"#8a5206",ws:"#f8e8c8",bad:"#b3362b",bs:"#f8ddd8"};
+  const W=1080,PAD=52,IW=W-PAD*2,cv=document.createElement("canvas");cv.width=W;cv.height=7000;const g=cv.getContext("2d");g.textBaseline="top";
+  g.fillStyle=C.bg;g.fillRect(0,0,W,cv.height);
+  const font=(s,w,num)=>`${w||400} ${s}px ${num?FN:FB}`;
+  const wrap=(txt,s,w,max)=>{g.font=font(s,w);const out=[];for(const pr of String(txt??"").split("\n")){let line="";
+    for(const tok of pr.split(/( +)/)){if(!tok)continue;if(g.measureText(line+tok).width<=max){line+=tok;continue}
+      if(line.trim())out.push(line.trimEnd());line=tok.trimStart();
+      while(line&&g.measureText(line).width>max){let c="";for(const ch of line){if(g.measureText(c+ch).width>max)break;c+=ch}if(!c)c=line[0];out.push(c);line=line.slice(c.length)}}
+    if(line.trim())out.push(line.trimEnd())}return out};
+  const text=(s,x,y,sz,w,col,num,al)=>{g.font=font(sz,w,num);g.fillStyle=col;g.textAlign=al||"left";g.fillText(s,x,y);g.textAlign="left";return g.measureText(s).width};
+  const para=(s,x,y,sz,w,col,max,lh)=>{lh=lh||sz*1.45;const L=wrap(s,sz,w,max);g.font=font(sz,w);g.fillStyle=col;L.forEach((l,j)=>g.fillText(l,x,y+j*lh));return y+L.length*lh};
+  const box=(x,y,w,h,r,col,stroke)=>{g.beginPath();if(g.roundRect)g.roundRect(x,y,w,h,r);else g.rect(x,y,w,h);g.fillStyle=col;g.fill();if(stroke){g.strokeStyle=stroke;g.lineWidth=2;g.stroke()}};
+  const pill=(s,x,y,bg,fg,sz)=>{sz=sz||24;g.font=font(sz,700);const w=g.measureText(s).width+sz*1.1;box(x,y,w,sz*1.6,sz*.8,bg);text(s,x+sz*.55,y+sz*.28,sz,700,fg);return w};
+  const ym=s=>`${s.slice(0,4)}년 ${+s.slice(5,7)}월`,P1=x=>x==null?"–":fmt(x*100,0)+"%";
+  const src=t.dcic?"DCIC 검정자료(속보)":"MILCO 개체분석";
+  /* 머리 */
+  let y=0;g.fillStyle=C.ac;g.fillRect(0,0,W,262);
+  text("월별 검정 성적",PAD,46,30,700,"rgba(255,255,255,.82)");
+  const owner=ownerOf(f);text(f,PAD,88,66,800,"#fff");
+  text(`${ym(t.testDate)} 검정 · 검정일 ${hMd(t.testDate)} · ${S.n}두${owner?" · 대표 "+owner:""}`,PAD,184,30,500,"rgba(255,255,255,.92)");
+  {g.font=font(24,700);const sw=g.measureText(src).width+28;box(W-PAD-sw,44,sw,40,20,"rgba(255,255,255,.18)");text(src,W-PAD-sw+14,51,24,700,"#fff")}
+  y=262+36;
+  /* 핵심 숫자 6칸: 기준 밖이면 빨강, 전월 대비는 좋아지면 초록 */
+  const pc=x=>x==null?null:x*100;
+  const dl=(v,pv,dg,hi,u)=>{if(v==null||pv==null)return null;const d=v-pv;if(Math.abs(d)<Math.pow(10,-dg)/2)return["전월과 같음",C.mu];const gd=hi==null?null:(d>0)===hi;return[`${d>0?"▲":"▼"} ${fmt(Math.abs(d),dg)}${u} 전월 대비`,gd==null?C.mu:gd?C.good:C.bad]};
+  const T6=[
+    ["평균 유량",fmt(i.milk_avg,1),"kg",P?dl(i.milk_avg,pi.milk_avg,1,true,"kg"):null,"",null],
+    ["체세포 20만↑",P1(i.scc_ratio),"",P?dl(pc(i.scc_ratio),pc(pi.scc_ratio),0,false,"%p"):null,"기준 15%↓",i.scc_ratio==null?null:i.scc_ratio<=.15],
+    ["평균 공태",fmt(i.days_open_avg,0),"일",P?dl(i.days_open_avg,pi.days_open_avg,0,false,"일"):null,"기준 130일↓",i.days_open_avg==null?null:i.days_open_avg<=130],
+    ["유지방 / 유단백",`${fmt(S.fat,2)}/${fmt(S.prot,2)}`,"",P?dl(S.prot,P.prot,2,true,"%p 단백"):null,"기준 3.5/3.2↑",S.fat==null||S.prot==null?null:S.fat>=3.5&&S.prot>=3.2],
+    ["평균 비유일",fmt(i.dim_avg,0),"일",P?dl(i.dim_avg,pi.dim_avg,0,false,"일"):null,"기준 170일↓",i.dim_avg==null?null:i.dim_avg<=170],
+    ["임신우 비율",P1(i.preg_ratio),"",P?dl(pc(i.preg_ratio),pc(pi.preg_ratio),0,true,"%p"):null,"",null]];
+  const GW=(IW-2*18)/3,GH=212;
+  T6.forEach(([lab,v,u,d,goal,ok],j)=>{const x=PAD+(j%3)*(GW+18),yy=y+Math.floor(j/3)*(GH+18),big=v.length>7?46:58;box(x,yy,GW,GH,22,C.card,C.line);
+    text(lab,x+24,yy+22,27,600,C.mu);const vw=text(v,x+24,yy+62,big,700,ok===false?C.bad:C.fg,true);if(u)text(u,x+30+vw,yy+62+big-34,26,600,C.mu);
+    if(d)text(d[0],x+24,yy+136,23,600,d[1]);
+    if(goal){const gs=goal+(ok==null?"":ok?" · 양호":" · 개선");text(gs,x+24,yy+172,22,ok===false?700:500,ok===false?C.bad:ok?C.good:C.mu)}});
+  y+=GH*2+18+44;
+  const head=(s,sub)=>{const w=text(s,PAD,y,40,800,C.fg);if(sub)text(sub,PAD+w+16,y+12,24,500,C.mu);y+=66};
+  /* 잘한 점: 기준 안이면서 전월보다 좋아진 지표 + 최근 납유·체세포 */
+  const gl=goal=>goal.replace("기준 ","기준(")+")";
+  let good=T6.filter(([,,,d,goal,ok])=>ok&&d&&d[1]===C.good).map(([lab,v,u,d,goal])=>`${lab} ${v}${u}, ${gl(goal)} 안이고 전월보다 좋아졌어요 (${d[0].replace(" 전월 대비","").replace(" ","")})`);
+  if(!good.length)good=T6.filter(([,,,,,ok])=>ok).map(([lab,v,u,,goal])=>`${lab} ${v}${u}, ${gl(goal)} 안이에요`);
+  let o=null;if(latest&&typeof HX!=="undefined"&&HX.ready){try{o=farmTodo(f)}catch(e){o=null}}
+  const fg0=o?farmGood(o):"";if(fg0)good.unshift(fg0);
+  if(good.length){head("잘하고 있어요");const L=good.slice(0,3),hh=L.reduce((s,l)=>s+wrap(l,30,500,IW-104).length*44,0)+40+(L.length-1)*12;box(PAD,y,IW,hh,22,C.gs);
+    let yy=y+20;L.forEach(l=>{text("✓",PAD+30,yy,30,800,C.good);yy=para(l,PAD+76,yy,30,500,C.fg,IW-104,44)+12});y+=hh+44}
+  /* 이번 달 꼭 볼 것: 종합진단의 검정 진단 위에서 3개 */
+  const dg=diagnoses(F).slice(0,3);head("이번 달 꼭 볼 것",`${hMd(t.testDate)} 검정 기준`);
+  if(!dg.length)y=para("기준을 벗어난 지표가 없어요. 지금 관리를 그대로 이어가세요.",PAD,y,30,500,C.mu,IW)+40;
+  dg.forEach((d,j)=>{const hi=d.w>=8,cx=PAD+30,tx=PAD+100,mw=IW-128;
+    const h=24+wrap(d.p,34,800,mw).length*48+wrap(d.e,27,400,mw).length*40+10+wrap("→ "+d.a,29,600,mw).length*43+24;
+    box(PAD,y,IW,h,22,C.card,C.line);g.fillStyle=hi?C.bad:C.warn;g.fillRect(PAD,y+18,7,h-36);
+    box(cx,y+22,50,50,25,hi?C.bs:C.ws);text(String(j+1),cx+25,y+31,28,800,hi?C.bad:C.warn,true,"center");
+    let yy=para(d.p,tx,y+24,34,800,C.fg,mw,48);yy=para(d.e,tx,yy,27,400,C.mu,mw,40)+10;para("→ "+d.a,tx,yy,29,600,C.ac,mw,43);y+=h+16});
+  y+=28;
+  /* 지금 할 일: 최신 검정일 때만, 오늘 기준(smaXtec·검진 기록 반영). 돈 계산은 뺍니다 */
+  if(o&&!o.stale){const CR=farmCore(o).filter(x=>x.k!=="test").slice(0,3);if(CR.length){head("지금 할 일",`${hMd(today())} 기준 · smaXtec·검진 기록 반영`);
+    CR.forEach(x=>{const mw=IW-64,h=22+wrap(x.t,31,800,mw).length*44+wrap(x.say,28,400,mw).length*41+22;box(PAD,y,IW,h,22,C.acs);
+      const yy=para(x.t,PAD+32,y+22,31,800,C.ac,mw,44);para(x.say,PAD+32,yy,28,400,C.fg,mw,41);y+=h+14});y+=30}}
+  /* 번식 조치 대상 (우선순위 상·중) */
+  const acts=ACTION_CATS.filter(([kk,pr])=>pr!=="하"&&F.actions[kk].length);
+  if(acts.length){head("번식 조치 대상",`${hMd(t.testDate)} 검정 기준`);const rows=acts.map(([kk,pr,lab])=>{const ids=F.actions[kk];return{pr,lab:lab.replace(/^[①-⑧]/,""),n:ids.length,ids:ids.slice(0,14).join(", ")+(ids.length>14?` 외 ${ids.length-14}두`:"")}});
+    const hh=rows.reduce((s,r)=>s+50+wrap(r.ids,25,400,IW-64).length*36+18,0)+20;box(PAD,y,IW,hh,22,C.card,C.line);let yy=y+22;
+    rows.forEach((r,j)=>{const pw=pill(r.pr,PAD+28,yy,r.pr==="상"?C.bs:C.ws,r.pr==="상"?C.bad:C.warn,22);
+      text(r.n+"두",W-PAD-28,yy,32,800,C.fg,true,"right");text(r.lab,PAD+40+pw,yy+2,29,700,C.fg);
+      yy=para(r.ids,PAD+32,yy+48,25,400,C.mu,IW-64,36)+18;if(j<rows.length-1){g.fillStyle=C.line;g.fillRect(PAD+28,yy-10,IW-56,2)}});y+=hh+44}
+  /* 30일 안 건유·분만 */
+  const cs=t.cows||[],base=dnum(t.baseDate||t.testDate),in30=d=>!!d&&dnum(d)<=base+30,soon=cs.filter(c=>c.status==="임신"&&(in30(c.dry_date)||in30(c.due_date))).sort((a,b)=>(a.dry_date||a.due_date||"").localeCompare(b.dry_date||b.due_date||""));
+  if(soon.length){head("30일 안 건유 · 분만",`${soon.length}두 · 검정 기준일부터`);const s=soon.slice(0,16).map(c=>`${c.id} ${in30(c.dry_date)?"건유 "+hMd(c.dry_date):""}${in30(c.due_date)?(in30(c.dry_date)?", ":"")+"분만 "+hMd(c.due_date):""}`.replace(/ /g,"\u00a0")).join("  ·  ")+(soon.length>16?`  외 ${soon.length-16}두`:"");
+    const hh=wrap(s,27,500,IW-64).length*40+40;box(PAD,y,IW,hh,22,C.card,C.line);para(s,PAD+32,y+20,27,500,C.fg,IW-64,40);y+=hh+44}
+  /* 근거 */
+  g.fillStyle=C.line;g.fillRect(PAD,y,IW,2);y+=22;
+  const sx=o&&!o.stale?sxLatest(f,""):null;
+  y=para(`자료: ${src} 검정일 ${t.testDate}${p?` · 비교: 전월 검정 ${p.testDate}`:""}${sx?` · smaXtec ${sx.date}`:""} · 만든 날 ${today()}${t.dcic?" · 속보라 MILCO 분석이 들어오면 일부 숫자가 바뀔 수 있어요":""}`,PAD,y,23,400,C.mu,IW,34)+12;
+  text("데이터는 거짓을 논하지 않는다",PAD,y,24,700,C.ac);text("Best Farm Build-Up",W-PAD,y,24,700,C.ac,false,"right");y+=24+PAD;
+  const out=document.createElement("canvas");out.width=W;out.height=Math.ceil(y);out.getContext("2d").drawImage(cv,0,0);
+  const blob=await new Promise(r=>out.toBlob(r,"image/png"));return blob?{blob,name:`${f}_${t.testDate.slice(0,7)}_검정성적.png`}:null}
+async function mrCardOpen(f,testId){f=(f||"").trim();if(!f){toast("맨 위에서 목장을 먼저 고르세요");return}
+  if(!farmTests(f).some(t=>(t.cows||[]).length)){toast("이 목장의 검정자료가 없습니다");return}
+  toast("카톡용 그림을 만들고 있어요…");let r;try{r=await mrCardBlob(f,testId)}catch(e){console.error(e);toast("그림을 만들지 못했습니다");return}if(!r){toast("그림을 만들지 못했습니다");return}
+  const url=URL.createObjectURL(r.blob),file=new File([r.blob],r.name,{type:"image/png"}),canFile=!!(navigator.canShare&&navigator.canShare({files:[file]}));
+  const save=()=>{const a=document.createElement("a");a.href=url;a.download=r.name;document.body.appendChild(a);a.click();a.remove();toast("그림을 저장했어요")};
+  openOv(`<h3>카톡용 검정 성적 그림</h3><div class="muted" style="margin-bottom:10px">${canFile?"「카톡으로 보내기」를 누르고 카카오톡을 고르세요.":"「그림 복사」를 누르고 카톡 대화창에 붙여넣으세요(Ctrl+V)."} 단가·손실액은 들어가지 않아요.</div>
+    <div class="rec-act" style="margin-bottom:10px">${canFile?`<button class="btn primary" type="button" id="mcShare">카톡으로 보내기</button>`:""}<button class="btn${canFile?"":" primary"}" type="button" id="mcCopy">그림 복사</button><button class="btn" type="button" id="mcSave">그림 저장</button></div>
+    <img src="${url}" alt="${esc(f)} 검정 성적 그림" style="width:100%;border:1px solid var(--line);border-radius:10px;display:block">`);
+  const sh=$("#mcShare");if(sh)sh.onclick=async()=>{try{await navigator.share({files:[file],title:r.name})}catch(e){if(!e||e.name!=="AbortError")save()}};
+  $("#mcSave").onclick=save;
+  $("#mcCopy").onclick=async()=>{try{await navigator.clipboard.write([new ClipboardItem({"image/png":r.blob})]);toast("그림을 복사했어요. 카톡 대화창에 붙여넣으세요")}catch(e){save()}}}
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&document.body.classList.contains("mr-on"))closeMonthlyReport()});
 
 /* ---------- records (grouped by farm) ---------- */
@@ -2838,7 +2934,7 @@ function renderMilcoBody(){
     <select id="testSel" class="m-sel" aria-label="검정 회차">${ts.map(x=>`<option value="${esc(x.id)}"${x.id===t.id?" selected":""}>${esc(x.testDate.replace(/-/g,"."))} 검정 ${(x.cows||[]).length}두</option>`).join("")}</select>
     ${kv([["milk_avg","평균 유량"],["scc_ratio","체세포 20만↑"],["days_open_avg","평균 공태"]])}${kv([["herd","착유우"],["dim_avg","비유일"],["ci_pred_avg","분만간격"]])}${pi?`<p class="muted" style="margin:10px 0 0">작은 숫자는 전 검정과의 차이예요.</p>`:""}
     <h3>먼저 볼 것</h3>${dg.length?`<ol>${dg.slice(0,3).map(d=>`<li><b>${esc(d.p)}</b><span>${esc(d.e)}</span><em class="do">${esc(d.a)}</em></li>`).join("")}</ol>`:`<p>기준을 벗어난 지표가 없어요.</p>`}
-    <div class="m-q"><input class="search" id="cowQ" list="cowIds" placeholder="소 번호" aria-label="소 번호" inputmode="numeric" autocomplete="off"><button class="btn primary" type="button" id="cowGo">소 찾기</button></div></div>
+    <div class="m-q"><input class="search" id="cowQ" list="cowIds" placeholder="소 번호" aria-label="소 번호" inputmode="numeric" autocomplete="off"><button class="btn primary" type="button" id="cowGo">소 찾기</button></div><button class="btn" type="button" id="mCard" style="margin-top:10px;width:100%">이 검정 카톡용 그림</button></div>
   <div class="fx-l">${dg.length>3?fold("dg","그다음 볼 것",dg.length-3+"가지",()=>diag(dg.slice(3))+`<p class="muted" style="margin:12px 0 0">목표값은 일반 권장 수준이에요. 치료와 호르몬은 수의사와 상의하세요.</p>`):""}
   ${fold("act","번식 조치할 소",an?an+"두":"없음",()=>`<div class="acts">${AC.map(([k,pr,lab,act])=>`<div class="act"><div class="act-h"><span class="pill ${pr==="상"?"b":pr==="중"?"w":"n"}">${pr}</span><b>${lab}</b><span class="muted">${F.actions[k].length}두</span></div><div class="muted">${act}</div><div class="chips">${cowChips(F.actions[k])}</div></div>`).join("")||`<span class="muted">조치할 소가 없어요.</span>`}</div>`,an?"b":"")}
   ${fold("dry","건유·분만 예정",late?`건유 늦음 ${late}두`:soon?`2주 안 ${soon}두`:preg.length+"두",()=>preg.map(c=>{const l=dl(c),[cl,ct]=l<0?["b",`${-l}일 늦음`]:l<=14?["w",`${l}일 남음`]:["n",`${l}일 남음`];return`<div class="ln"><button type="button" class="chip cowchip" data-cow="${esc(c.id)}">${esc(c.id)}</button><div><b>건유 ${hMd(c.dry_date)}</b><span>분만 ${hMd(c.due_date)||"–"}, 유량 ${fmt(c.milk)}kg</span><span>체세포 ${fmt(c.scc,0)}천${c.bcs!=null?", BCS "+c.bcs:""}${c.parity!=null?`, ${c.parity}산`:""}</span></div><span class="pill ${cl}">${ct}</span></div>`}).join("")+(preg.length?`<p class="muted" style="margin:10px 0 0">검정 기준일 ${hMd(t.baseDate)}로 센 날짜예요.</p>`:`<span class="muted">건유예정일이 있는 임신우가 없어요.</span>`),late?"b":soon?"w":"")}
@@ -2961,6 +3057,7 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("#ov").hidden)cl
 $("#milcoBody").addEventListener("click",async e=>{const cb=e.target.closest("[data-cow]");if(cb){openCow(cb.dataset.cow);return}
   if(e.target.id==="cowGo"){const q=$("#cowQ").value.trim();if(q)openCow(q);return}
   if(e.target.id==="cowOnlyFlag"){document.querySelector(".cowtbl")?.classList.toggle("only-flag",e.target.checked);return}
+  if(e.target.id==="mCard"){const{t}=curTest();mrCardOpen(cur.farm,t?.id);return}
   if(e.target.id==="xTest"){const{t}=curTest();if(t)exportTest(t);return}
   if(e.target.id==="xFarm"){const f=cur.farm.trim();if(f)exportFarm(f);return}
   if(e.target.id==="aiBtn"){runAI();return}if(e.target.id==="aiPaste"){pasteAI();return}
