@@ -574,7 +574,11 @@ body.emb>:not(#ovHost):not(#toast){display:none!important}.emb .ov{background:va
 "use strict";
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const CFG=window.FARM_CONFIG||{};
-const configured=!!(CFG.firebase&&CFG.firebase.apiKey&&CFG.firebase.projectId&&CFG.ownerEmail);
+/* 관리자 판별: 공개 저장소라 이메일 대신 이메일의 SHA-256 지문(ownerHash)만 둡니다. 실제 권한은 Firebase 보안 규칙이 지킵니다 */
+async function isOwnerEmail(e){e=String(e||"").trim().toLowerCase();if(!e)return false;
+  if(CFG.ownerEmail)return e===String(CFG.ownerEmail).trim().toLowerCase();if(!CFG.ownerHash)return false;
+  try{const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(e));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("")===CFG.ownerHash}catch(_){return false}}
+const configured=!!(CFG.firebase&&CFG.firebase.apiKey&&CFG.firebase.projectId&&(CFG.ownerEmail||CFG.ownerHash));
 const sanId=x=>String(x||"").replace(/[^A-Za-z0-9가-힣]/g,"_").slice(0,48);
 const num=v=>{const n=parseFloat(v);return isNaN(n)?null:n};
 const f1=(v,d=2)=>v==null||isNaN(v)?"–":(+v).toFixed(d);
@@ -605,7 +609,7 @@ async function login(){const p=new firebase.auth.GoogleAuthProvider();p.setCusto
     else if(e.code!=="auth/popup-closed-by-user")gateLogin(authErr(e))}}
 function authErr(e){return({"auth/unauthorized-domain":"이 주소가 Firebase 승인된 도메인에 없습니다.","auth/network-request-failed":"인터넷 연결을 확인하세요.","auth/operation-not-allowed":"Firebase에서 Google 로그인이 꺼져 있습니다."})[e&&e.code]||("로그인하지 못했습니다 ("+((e&&e.code)||"오류")+")")}
 async function enter(u){const email=(u.email||"").toLowerCase();me={email,name:u.displayName||""};
-  if(email===String(CFG.ownerEmail).trim().toLowerCase())myRole="owner";
+  if(await isOwnerEmail(email))myRole="owner";
   else{try{const s=await fb.db.collection("members").doc(email).get();myRole=s.exists?(s.data().role==="editor"?"editor":"viewer"):null}catch(e){myRole=null}}
   if(!myRole){showGate(`<div class="gatebox"><h1>아직 권한이 없습니다</h1><p><b>${esc(email)}</b> 계정은 등록되어 있지 않습니다. 관리자에게 알려 주세요.</p><button class="btn" id="gOut" type="button">다른 계정</button></div>`);$("#gOut").onclick=()=>fb.auth.signOut();return}
   $("#who").textContent=(me.name||me.email)+" · "+({owner:"관리자",editor:"편집",viewer:"보기"})[myRole];

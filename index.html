@@ -1314,7 +1314,7 @@ function reportText(data,id){
   return L.join("\n");
 }
 /* ---------- 새 버전 알림: 고칠 때마다 APP_VER를 올리면, 열려 있는 앱에 '새로고침' 안내가 뜹니다 ---------- */
-const APP_VER="2026-12-24.10";
+const APP_VER="2026-12-24.11";
 async function checkVersion(){try{const t=await fetch(location.pathname+"?vc="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=t.match(/const APP_VER="([^"]+)"/);if(m&&m[1]!==APP_VER)$("#verBanner").hidden=false}catch(e){}}
 /* 휴대폰에서 앱을 오래 뒤에 두면 서버 연결이 끊긴 채 화면이 예전 자료에 머무를 수 있어, 돌아올 때 다시 연결합니다 */
 let hidAt=0;
@@ -3320,7 +3320,11 @@ $("#sxCard").addEventListener("click",async e=>{
   const r=e.target.closest("[data-sxd]");if(r){await flushSx();sxDate=r.dataset.sxd;loadSx()}});
 
 const CFG=window.FARM_CONFIG||{};
-const configured=!!(CFG.firebase&&CFG.firebase.apiKey&&CFG.firebase.projectId&&CFG.ownerEmail);
+/* 관리자 판별: 공개 저장소라 이메일 대신 이메일의 SHA-256 지문(ownerHash)만 둡니다. 실제 권한은 Firebase 보안 규칙이 지킵니다 */
+async function isOwnerEmail(e){e=String(e||"").trim().toLowerCase();if(!e)return false;
+  if(CFG.ownerEmail)return e===String(CFG.ownerEmail).trim().toLowerCase();if(!CFG.ownerHash)return false;
+  try{const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(e));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("")===CFG.ownerHash}catch(_){return false}}
+const configured=!!(CFG.firebase&&CFG.firebase.apiKey&&CFG.firebase.projectId&&(CFG.ownerEmail||CFG.ownerHash));
 const DATA_COLS=["farms","inspections","milk","milco","photos","sx","blobs"];
 let fb=null,me=null,myRole=null,demo=false,members={};
 /* 입력·접속 기록: 누가·어떤 목장·언제 입력했는지와 접속 기록. 이미 허용된 updreq 컬렉션에 사람·유형·목장별 최근 시각만 upsert */
@@ -3452,7 +3456,7 @@ function showDenied(email,offline){showGate(`${LOGO}<h1>${offline?"연결을 확
   if(!offline)$("#dCopy").onclick=()=>copyText(email,"이메일을 복사했습니다");
   $("#dRetry").onclick=()=>location.reload();$("#dOut").onclick=()=>fb.auth.signOut()}
 async function enter(u){const email=(u.email||"").toLowerCase();me={email,name:u.displayName||""};
-  if(email===String(CFG.ownerEmail).trim().toLowerCase())myRole="owner";
+  if(await isOwnerEmail(email))myRole="owner";
   else{showGate(`${LOGO}<div class="muted">권한 확인 중…</div>`);
     const RK="farmcheck-role-"+email;
     try{const s=await fb.db.collection("members").doc(email).get();myRole=s.exists?(s.data().role==="editor"?"editor":"viewer"):null;try{myRole?localStorage.setItem(RK,myRole):localStorage.removeItem(RK)}catch(_){}}
@@ -3976,7 +3980,7 @@ function renderMembers(){const L=$("#memList");if(!L)return;const list=Object.en
     try{await fsCol("members").doc(id).delete();toast(id+" 접근을 막았습니다")}catch(err){toast("삭제하지 못했습니다")}}}
 async function addMember(){const e=$("#mEmail").value.trim().toLowerCase(),name=$("#mName").value.trim(),role=$("#mRole").value;
   if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)){toast("이메일 주소를 확인하세요");return}
-  if(e===String(CFG.ownerEmail).toLowerCase()){toast("관리자 본인은 등록하지 않아도 됩니다");return}
+  if(await isOwnerEmail(e)){toast("관리자 본인은 등록하지 않아도 됩니다");return}
   try{await fsCol("members").doc(e).set({role,name,addedAt:Date.now(),by:me.email});$("#mEmail").value="";$("#mName").value="";toast(e+" 등록했습니다")}catch(err){toast("등록하지 못했습니다: "+errText(err))}}
 async function exportBackup(){const M=$("#bMsg"),withPh=$("#bPh").checked;await flushAll();M.textContent="지난 기록까지 모으는 중…";if(!(await needAllOr())){M.textContent="전체 자료를 다 받지 못해 백업을 멈췄습니다.";return}
   const c={farms:clone(farmDocs),inspections:Object.fromEntries(records.map(r=>[r.id,r.data])),milk:clone(milkDocs),milco:clone(milcoDocs),photos:clone(photoDocs),sx:clone(sxDocs)};
