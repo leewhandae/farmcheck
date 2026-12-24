@@ -1314,7 +1314,7 @@ function reportText(data,id){
   return L.join("\n");
 }
 /* ---------- 새 버전 알림: 고칠 때마다 APP_VER를 올리면, 열려 있는 앱에 '새로고침' 안내가 뜹니다 ---------- */
-const APP_VER="2026-12-24.11";
+const APP_VER="2026-12-25.1";
 async function checkVersion(){try{const t=await fetch(location.pathname+"?vc="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=t.match(/const APP_VER="([^"]+)"/);if(m&&m[1]!==APP_VER)$("#verBanner").hidden=false}catch(e){}}
 /* 휴대폰에서 앱을 오래 뒤에 두면 서버 연결이 끊긴 채 화면이 예전 자료에 머무를 수 있어, 돌아올 때 다시 연결합니다 */
 let hidAt=0;
@@ -1824,12 +1824,15 @@ function consultParts(farm){const D=consultData(farm);
   /* 상태는 앱 번식 판정(사진·검정·smaXtec 종합)을 따르고, smaXtec 원본과 다르면 작게 적습니다 */
   return`<tr><td><b>${esc(b.no||"")}</b></td><td class="num">${esc(b.lact||"")}</td><td class="num">${esc(b.dim||"")}</td><td class="num"${old?' style="color:var(--muted)"':""}>${esc(b.ai_date||"")}</td><td class="num">${b.ai_days&&!old?esc(b.ai_days)+"일":old?"–":""}</td><td>${st?`<span class="pill ${st==="임신"?"g":st==="분만"?"w":"n"}">${esc(st)}</span>${raw&&raw!==st?`<small class="muted" style="display:block;font-size:11px">smaXtec ${esc(raw)}</small>`:""}`:""}</td><td class="num">${esc(b.heat||"")}</td><td>${b.preg_check?`<span class="pill ${b.preg_check==="예정"?"w":"g"}">${esc(b.preg_check)}</span>`:""}</td></tr>`}).join("")})()}</tbody></table><div class="muted" style="margin-top:6px;font-size:13px">상태는 사진·검정·smaXtec을 합친 앱 판정이에요. smaXtec의 개체별 최근 수정일·수정 후 일수·임신상태·임신감정을 자동으로 모읍니다.</div></div>`;
                                   
-    if(F){const st=F?.status||{},mPreg=st["임신"]??null,mOpen=(st["분만"]||0)+(st["수정"]||0),sPreg=num(sx.fert?.preg),sOpen=num(sx.fert?.open);
+    if(F){/* 2026-12-25: MILCO(검정일 착유우)와 smaXtec(센서 단 소, 건유우 포함)은 소 집단이 달라 늘 '차이'가 났음 → 같은 소(센서 소)만 앱 번식 판정(사진·검정·smaXtec 종합)으로 세어 비교 */
+      const st=F?.status||{},Y=breedSync(D.f),SK=new Set((sx.breed||[]).map(b=>cowKey(b.no))),AR=Y&&SK.size?Y.rows.filter(r=>SK.has(r.k)):[],
+      mPreg=AR.length?AR.filter(r=>r.cur.st==="임신").length:null,mOpen=AR.length?AR.length-mPreg:null,sPreg=num(sx.fert?.preg),sOpen=num(sx.fert?.open),
+      mNote=`검정 ${esc(ckMd(F.t?.testDate||D.t?.testDate||""))} 착유우 기준: 임신 ${st["임신"]||0} · 공태 ${(st["분만"]||0)+(st["수정"]||0)}`;
       const row=(lab,a,b2,note)=>`<tr><td>${lab}${note?`<br>${note}`:""}</td><td class="num">${a??"–"}</td><td class="num">${b2??"–"}</td></tr>`;
       const gap=(a,b2)=>a!=null&&b2!=null&&Math.abs(a-b2)>=3?`<span class="pill w">차이 ${Math.abs(a-b2)}두</span>`:a!=null&&b2!=null?`<span class="pill g">일치</span>`:"";
-      sxp+=`<h2>MILCO · smaXtec 나란히 보기</h2><div class="card"><table class="t cmp"><thead><tr><th>항목</th><th>MILCO</th><th>smaXtec</th></tr></thead><tbody>
+      sxp+=`<h2>앱 판정 · smaXtec 나란히 보기</h2><div class="card"><table class="t cmp"><thead><tr><th>항목</th><th>앱 판정</th><th>smaXtec</th></tr></thead><tbody>
       ${row("임신우",mPreg,sPreg,gap(mPreg,sPreg))}${row("공태우 (미임신)",mOpen,sOpen,gap(mOpen,sOpen))}${row("임신감정 대상",F.actions["2"].length,num(sx.todo?.preg_check),"")}${row("수정 대상 (발정)",null,D.ins.length||num(sx.todo?.insem),"")}
-      </tbody></table><div class="muted" style="margin-top:6px;font-size:13px">같은 항목을 두 자료로 나란히 비교합니다. 차이가 크면 현장에서 확인하세요.</div></div>`}
+      </tbody></table><div class="muted" style="margin-top:6px;font-size:13px">센서를 단 같은 소 ${AR.length}두를 앱 판정(사진·검정·smaXtec 종합)과 smaXtec 원본으로 비교합니다. 차이가 크면 수의사 기록이 smaXtec에 아직 안 들어간 소예요. ${mNote}</div></div>`}
     if(!behLatest(D.f,"")&&!D.hp.length&&!D.ins.length&&!F)sxp+=`<div class="card"><div class="muted">${esc(D.f)}의 smaXtec 세부 자료(행동·건강·발정)가 아직 없습니다.</div></div>`}
   return{head,prod:prod||`<div class="card"><div class="muted">생산성 자료(검정·smaXtec)가 아직 없습니다.</div></div>`,breed:breed||`<div class="card"><div class="muted">번식 자료가 아직 없습니다.</div></div>`,sx:sxp,hasSx:!!sx}}
 function consultText(farm){const D=consultData(farm);if(!D)return"";const {t,F,PF,sx}=D,i=F?.ind,pi=PF?.ind,L=[];
@@ -2894,7 +2897,12 @@ $("#ph_tag").value=PH_TAGS[0];
 function phRenderTagChips(){const c=$("#ph_tag").value||PH_TAGS[0];$("#ph_tagchips").innerHTML=PH_TAGS.map(t=>`<button type="button" class="chip${t===c?" on":""}" data-pht="${t}">${t}</button>`).join("")}
 phRenderTagChips();
 $("#ph_tagchips").addEventListener("click",e=>{const b=e.target.closest("[data-pht]");if(b){$("#ph_tag").value=b.dataset.pht;phRenderTagChips()}});
-function farmTests(f){f=(f||"").trim();return Object.entries(milcoDocs).filter(([,d])=>d.farm===f).map(([id,d])=>({id,...d})).sort((a,b)=>(b.testDate||"").localeCompare(a.testDate||""))}
+function farmTests(f){f=(f||"").trim();const L=Object.entries(milcoDocs).filter(([,d])=>d.farm===f).map(([id,d])=>({id,...d})).sort((a,b)=>(b.testDate||"").localeCompare(a.testDate||""));
+  /* 2026-12-25: 검정일이 며칠 늦은 몇 마리만 따로 온 자료가 '최신 검정'이 되어 임신·공태가 틀리게 보이던 문제 → 7일 안의 큰 검정에 합쳐 한 회차로 봄 */
+  for(let i=0;i<L.length-1;i++){const s=L[i],big=L[i+1],n=(s.cows||[]).length,N=(big.cows||[]).length;
+    if(n&&N&&n<N*0.5&&ymdGap(s.testDate,big.testDate)<=7){const have=new Set((big.cows||[]).map(c=>normId(c.id))),add=(s.cows||[]).filter(c=>!have.has(normId(c.id)));
+      L[i+1]={...big,cows:[...(big.cows||[]),...add],mergedFrom:[...(big.mergedFrom||[]),{id:s.id,testDate:s.testDate,n:add.length}]};L.splice(i,1);i--}}
+  return L}
 function curTest(farm){const f=(farm??cur.farm).trim(),ts=farmTests(f);if(!ts.length)return{ts};const t=ts.find(x=>x.id===selTest[f])||ts[0];return{ts,t,prev:ts[ts.indexOf(t)+1]||null}}
 const factsCache=new Map();
 function factsOf(t){const k=t.id+"|"+(t.uploadedAt||0)+"|"+t.baseDate;if(!factsCache.has(k))factsCache.set(k,milcoFacts(t.cows||[],t.baseDate));return factsCache.get(k)}
@@ -3079,7 +3087,7 @@ async function saveMilco(){const p=pendingMilco,f=$("#mp_farm").value.trim();if(
   const body={farm:f,testDate,baseDate,printDate:p.printDate,source:p.source,hasTech:p.hasTech,meta:p.meta,cows:p.cows,uploadedAt:Date.now()};
   if(JSON.stringify(body).length>250000){toast("개체 수가 너무 많아 한 번에 저장할 수 없습니다");return}
   const btn=$("#mp_save");btn.disabled=true;if(!(await capWait(needFarm(f),15000))){btn.disabled=false;toast("지난 검정을 확인하지 못했습니다. 인터넷 연결 후 다시 눌러 주세요");return}
-  const ex=farmTests(f).find(t=>t.testDate===testDate);
+  const ex=Object.entries(milcoDocs).map(([id,d])=>({id,...d})).find(t=>t.farm===f&&t.testDate===testDate); // 합쳐 보이는 회차와 상관없이 실제 문서로 찾음
   try{const id=ex?ex.id:mcolM.doc().id;await mcolM.doc(id).set(body);milcoDocs={...milcoDocs,[id]:body};selTest[f]=id;logAct("milco",f);pendingMilco=null;renderPreview();
     if(!cur.farm.trim()){cur.farm=f;$("#farm").value=f;paintHeader()}
     else if(cur.farm.trim()!==f){await flushAll();const n=blank();n.farm=f;cur=n;curId=null;fillForm()}
