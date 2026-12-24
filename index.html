@@ -1314,7 +1314,7 @@ function reportText(data,id){
   return L.join("\n");
 }
 /* ---------- 새 버전 알림: 고칠 때마다 APP_VER를 올리면, 열려 있는 앱에 '새로고침' 안내가 뜹니다 ---------- */
-const APP_VER="2026-12-24.9";
+const APP_VER="2026-12-24.10";
 async function checkVersion(){try{const t=await fetch(location.pathname+"?vc="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=t.match(/const APP_VER="([^"]+)"/);if(m&&m[1]!==APP_VER)$("#verBanner").hidden=false}catch(e){}}
 /* 휴대폰에서 앱을 오래 뒤에 두면 서버 연결이 끊긴 채 화면이 예전 자료에 머무를 수 있어, 돌아올 때 다시 연결합니다 */
 let hidAt=0;
@@ -2791,7 +2791,7 @@ function milcoFacts(cows,baseDate){
     m305_avg:avg(cows.map(c=>c.m305||null)),preg_ratio:ratio(by(c=>c.status==="임신").length,n),bred_unconfirmed:by(c=>c.status==="수정").length,
     open60:by(c=>c.status==="분만"&&(c.dim||0)>=60).length,days_open_avg:avg(openV),open_n:openV.length,days_open_150_ratio:ratio(openV.filter(x=>x>TH.open).length,openV.length),
     services_avg:avg(serv),repeat_ratio:ratio(rep.length,serv.length),first_service_avg:avg(cows.map(c=>c.first_service||null)),ci_pred_avg:avg(cows.map(c=>c.ci_pred)),
-    ci_prev_avg:avg(cows.map(c=>c.prev_ci||null)),md_fcs_fls:by(c=>c.md&&(c.md.includes("FCS")||c.md==="FLS")).length};
+    ci_prev_avg:avg(cows.map(c=>c.prev_ci||null)),svc_preg:avg(by(c=>c.status==="임신"&&(c.services||0)>0).map(c=>c.services)),fs_late:by(c=>(c.first_service||0)>90).length,md_fcs_fls:by(c=>c.md&&(c.md.includes("FCS")||c.md==="FLS")).length};
   const status={};["분만","수정","임신"].forEach(s=>status[s]=by(c=>c.status===s).length);
   const lists={"3":ids(early),"4":ids(by(c=>(c.parity||0)>=2&&(c.dim||999)<=60&&(c.milk||0)<35)),"5":ids(by(c=>(fp(c)||0)>TH.fp_hi)),"6":ids(by(c=>c.bcs!=null&&c.bcs<=2.5)),
     "7":ids(munOut),"8":ids(by(c=>c.cp==="부족"||c.cp==="절대부족")),"9":ids(protLo),"10":ids(fatLo),"11":ids(by(c=>(c.fat||0)>=5)),"12":ids(by(c=>!!c.md)),"13":ids(sccHi),
@@ -2823,11 +2823,11 @@ const IND=[
  ["days_open_avg","번식","평균 공태일수","d","130일 이하",v=>v<=130],["days_open_150_ratio","번식","공태 150일 초과 비율","pct","25% 이하",v=>v<=.25],
  ["services_avg","번식","평균 수정횟수","x","2.5회 이하",v=>v<=2.5],["repeat_ratio","번식","반복수정우(4회↑) 비율","pct","15% 이하",v=>v<=.15],
  ["first_service_avg","번식","평균 초종부일수","d","70일 이하",v=>v<=70],["ci_pred_avg","번식","예측 분만간격","mon","13.5개월 이하",v=>v<=13.5],
- ["ci_prev_avg","번식","직전 분만간격 평균","d","400일 이하",v=>v<=400],["md_fcs_fls","대사","MILCO FCS/FLS 판정","n","-",null]];
+ ["ci_prev_avg","번식","직전 분만간격 평균","d","400일 이하",v=>v<=400],["svc_preg","번식","임신우 수태당 수정횟수","x","2.5회 이하",v=>v<=2.5],["fs_late","번식","첫 수정 90일 넘은 소(초종부)","n","-",null],["md_fcs_fls","대사","MILCO FCS/FLS 판정","n","-",null]];
 const IND_MAP=Object.fromEntries(IND.map(r=>[r[0],r]));
 function fv(k,v){if(v==null)return"–";const t=IND_MAP[k][3];return t==="n"?v+"두":t==="d"?fmt(v,1)+"일":t==="kg"?fmt(v,1)+"kg":t==="kg0"?fmt(v,0)+"kg":t==="pct"?fmt(v*100,1)+"%":t==="x"?fmt(v,2)+"회":t==="mon"?fmt(v,1)+"개월":String(v)}
 function fdl(k,v,p){if(v==null||p==null)return"";const t=IND_MAP[k][3],d=v-p;if(Math.abs(d)<1e-9)return"±0";const a=Math.abs(d);return(d>0?"+":"−")+(t==="pct"?fmt(a*100,1)+"%p":t==="n"?a+"두":t==="x"?fmt(a,2):t==="kg0"?fmt(a,0):fmt(a,1))}
-const LOWER=new Set(["dim_avg","late_ratio","scc_ratio","mun_out_ratio","prot_low_ratio","fat_low_ratio","open60","days_open_avg","days_open_150_ratio","services_avg","repeat_ratio","first_service_avg","ci_pred_avg","ci_prev_avg","md_fcs_fls","bred_unconfirmed"]);
+const LOWER=new Set(["dim_avg","late_ratio","scc_ratio","mun_out_ratio","prot_low_ratio","fat_low_ratio","open60","days_open_avg","days_open_150_ratio","services_avg","repeat_ratio","first_service_avg","ci_pred_avg","ci_prev_avg","md_fcs_fls","bred_unconfirmed","svc_preg","fs_late"]);
 const HIGHER=new Set(["milk_avg","milk_early","milk_late","m305_avg","preg_ratio"]);
 function dTone(k,v,p){if(v==null||p==null||Math.abs(v-p)<1e-9)return"muted";const up=v>p;return LOWER.has(k)?(up?"bad":"good"):HIGHER.has(k)?(up?"good":"bad"):"muted"}
 
@@ -3949,6 +3949,9 @@ function showUpdates(){renderAlerts();renderFeed();const B=$("#updBanner");if(!B
   B.innerHTML=`<details class="upd"${B.querySelector("details")?.open?" open":""}><summary><b>새 자료</b> ${[newM.length?`검정 ${newM.length}건`:"",ud,!newM.length&&!ud&&sxNew?"smaXtec 갱신":""].filter(Boolean).join(", ")}</summary><div>${items.join("<br>")}</div></details><div class="upd-b"><button class="btn sm primary" type="button" id="updShare">카톡 공유</button><button class="btn sm" type="button" id="updOk">확인</button></div>`;B.hidden=false;
   $("#updShare").onclick=()=>shareText(updText(lf,mk));
   $("#updOk").onclick=()=>{try{localStorage.setItem("farmcheck-seen",String(Date.now()))}catch(e){}B.hidden=true}}
+const TECH_F=["services","first_service","prev_ci","semen","m305","peak"];
+function techKeep(old,cows){const om={};(old?.cows||[]).forEach(c=>om[normId(c.id)]=c);let k=0; // MILCO에 빈 칸만 채움(MILCO 값이 있으면 MILCO 우선)
+  (cows||[]).forEach(c=>{const o=om[normId(c.id)];if(!o)return;TECH_F.forEach(f=>{if((c[f]==null||c[f]==="")&&o[f]!=null&&o[f]!==""){c[f]=o[f];k++}})});return k}
 async function processMilcoRaw(docs){if(rawBusy||readOnly||demo)return;if(!docs.some(d=>d.data?.b64))return;if(!(await loadXLSX()))return;rawBusy=true;let n=0;const added=[];
   try{for(const {id,data:x} of docs){if(!rawRetry(x))continue;
       try{const bin=atob(x.b64),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
@@ -3956,8 +3959,9 @@ async function processMilcoRaw(docs){if(rawBusy||readOnly||demo)return;if(!docs.
         const farm=x.farm,testDate=x.testDate||p.meta.testDate||p.printDate;if(!(await capWait(needFarm(farm),30000)))continue;
         // 지난 검정은 내려받은 날이 아니라 검정일을 기준일로 써야 공태일·수정 후 일수가 맞습니다
         const body={farm,testDate,baseDate:testDate,printDate:p.printDate,source:"인트라넷 자동 · "+(x.fname||""),hasTech:p.hasTech,meta:p.meta,cows:p.cows,uploadedAt:Date.now(),auto:true};
-        if(JSON.stringify(body).length>250000)throw new Error("자료가 너무 큼");
         const ex=Object.entries(milcoDocs).find(([,d])=>d.farm===farm&&d.testDate===testDate);
+        if(ex){const kept=techKeep(ex[1],body.cows);if(kept){body.hasTech=true;body.techSource=ex[1].techSource||"DCIC";body.techKept=kept}} // MILCO로 덮어써도 DCIC 기술분석표 값(수정횟수·초종부·분만간격·305일·최고유량·정액)은 남김
+        if(JSON.stringify(body).length>250000)throw new Error("자료가 너무 큼");
         await mcolM.doc(ex?ex[0]:mcolM.doc().id).set(body);
         await db.colf("milcoraw").doc(id).set({...x,b64:"",done:true,doneAt:Date.now(),cows:p.cows.length});n++;added.push(farm+" "+testDate.slice(5).replace("-","/"))}
       catch(e){try{await db.colf("milcoraw").doc(id).set({...x,done:true,error:String(e.message||e).slice(0,120),ver:APP_VER,tried:[...new Set([...(x.tried||[]),APP_VER])]})}catch(_){}}}}  // 실패해도 원본(b64)은 남겨 두고, 새 버전에서 다시 읽습니다
