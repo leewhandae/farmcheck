@@ -1314,7 +1314,7 @@ function reportText(data,id){
   return L.join("\n");
 }
 /* ---------- 새 버전 알림: 고칠 때마다 APP_VER를 올리면, 열려 있는 앱에 '새로고침' 안내가 뜹니다 ---------- */
-const APP_VER="2026-12-24.8";
+const APP_VER="2026-12-24.9";
 async function checkVersion(){try{const t=await fetch(location.pathname+"?vc="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=t.match(/const APP_VER="([^"]+)"/);if(m&&m[1]!==APP_VER)$("#verBanner").hidden=false}catch(e){}}
 /* 휴대폰에서 앱을 오래 뒤에 두면 서버 연결이 끊긴 채 화면이 예전 자료에 머무를 수 있어, 돌아올 때 다시 연결합니다 */
 let hidAt=0;
@@ -1756,6 +1756,7 @@ function consultParts(farm){const D=consultData(farm);
     ${kpiTile("MUN 이탈",i.mun_out_ratio==null?"–":fmt(i.mun_out_ratio*100,0),"%",dl("mun_out_ratio"),tn("mun_out_ratio"),"30%↓",jt("mun_out_ratio",i.mun_out_ratio))}</div>`;
     const nt=F.notable;if(nt.primiparous_305_avg||nt.multiparous_305_avg)prod+=`<div class="muted" style="margin:-4px 0 6px">305일 유량(종합기술표) 초산 ${fmt(nt.primiparous_305_avg,0)}kg · 경산 ${fmt(nt.multiparous_305_avg,0)}kg${nt.primiparous_305_avg&&nt.multiparous_305_avg?` (초산/경산 ${fmt(nt.primiparous_305_avg/nt.multiparous_305_avg*100,0)}%, 목표 80%↑)`:""}</div>`;
     prod+=dxCard(dgAll.filter(d=>!BREED_DX.test(d.p)).slice(0,4),"생산성 핵심","생산성 지표가 기준 안에 있습니다. 지금 관리를 유지하세요.");
+    {const ts=farmTests(D.f),k=ts.findIndex(x=>x.id===t.id);prod+=prodPlanHtml(prodPlan(D.f,t,ts[k+1]||null,k===0),t)}
     prod+=transitionCard(F,t)}
   /* ----- 번식 ----- */
   let breed="";
@@ -2286,13 +2287,15 @@ async function openMonthlyReport(farm,testId){if((farm||"").trim())await capWait
       <tr><td>지방/단백비 1.5 초과</td><td>${F.lists["5"].length}두</td><td>${cs.length?P1(F.lists["5"].length/cs.length):"–"}</td></tr>
       <tr><td>MUN 11~15 이탈</td><td>${F.lists["7"].length}두</td><td>${P1(i.mun_out_ratio)}</td></tr>
       <tr><td>BCS 2.5 이하</td><td>${F.lists["6"].length}두</td><td></td></tr></tbody></table></div></div>`;
+  const PP=prodPlan(f,t,p,k===0),wn=PP.items.length?6:11;
+  h2+=`<h3>유생산 할 일 <small>${PP.items.length?PP.items.length+"가지 · 기준을 벗어난 것만":""}</small></h3>${PP.items.length?`<ol class="mr-key">${PP.items.map(d=>`<li><b>${esc(d.p)}</b> ${esc(d.e)}<br><span>→ ${esc(d.a)}</span>${d.ids.length?`<br><small>해당 소: ${esc(ppIds(d.ids,12))}</small>`:""}</li>`).join("")}</ol>`:`<p class="mr-z">${esc(ppEmpty(PP))}</p>`}`;
   const prevMap={};(p?.cows||[]).forEach(c=>prevMap[normId(c.id)]=c);
   const why=c=>{const r=[],pc=prevMap[normId(c.id)];if((c.scc||0)>200&&pc&&(pc.scc||0)>200)r.push("체세포 2회 연속 200천↑");else if((c.scc||0)>300)r.push("체세포 300천↑");
     if((c.milk_diff||0)<=-5)r.push(`유량 ${fmt(c.milk_diff,1)}kg`);else if(pc&&c.milk!=null&&pc.milk!=null&&c.milk-pc.milk<=-5)r.push(`유량 −${fmt(pc.milk-c.milk,1)}kg`);
     if((c.dim||999)<=100&&c.fat&&c.prot&&c.fat/c.prot>1.5)r.push("초기 지방/단백 1.5↑");if(c.mun!=null&&(c.mun<9||c.mun>17))r.push("MUN "+fmt(c.mun,1));return r};
   const watch=cs.map(c=>({c,r:why(c)})).filter(x=>x.r.length).sort((a,b)=>b.r.length-a.r.length||(b.c.scc||0)-(a.c.scc||0));
-  h2+=`<h3>주의 개체 <small>${watch.length}두${watch.length>11?" 중 11두":""}</small></h3>${watch.length?`<table class="mr-tb mr-sm"><thead><tr><th>이표</th><th>산차</th><th>비유일</th><th>유량</th><th>체세포</th><th>지방/단백</th><th>확인할 내용</th></tr></thead><tbody>
-    ${watch.slice(0,11).map(({c,r})=>`<tr><td><b>${esc(c.id)}</b></td><td>${c.parity??"–"}</td><td>${c.dim??"–"}</td><td>${fmt(c.milk,1)}</td><td>${c.scc??"–"}</td><td>${fmt(c.fat,2)} / ${fmt(c.prot,2)}</td><td class="mr-l">${esc(r.join(" · "))}</td></tr>`).join("")}</tbody></table>`:`<p class="mr-z">특별히 볼 개체가 없습니다.</p>`}`;
+  h2+=`<h3>주의 개체 <small>${watch.length}두${watch.length>wn?" 중 "+wn+"두":""}</small></h3>${watch.length?`<table class="mr-tb mr-sm"><thead><tr><th>이표</th><th>산차</th><th>비유일</th><th>유량</th><th>체세포</th><th>지방/단백</th><th>확인할 내용</th></tr></thead><tbody>
+    ${watch.slice(0,wn).map(({c,r})=>`<tr><td><b>${esc(c.id)}</b></td><td>${c.parity??"–"}</td><td>${c.dim??"–"}</td><td>${fmt(c.milk,1)}</td><td>${c.scc??"–"}</td><td>${fmt(c.fat,2)} / ${fmt(c.prot,2)}</td><td class="mr-l">${esc(r.join(" · "))}</td></tr>`).join("")}</tbody></table>`:`<p class="mr-z">특별히 볼 개체가 없습니다.</p>`}`;
   /* ---------- 3장: 번식 · 조치 계획 ---------- */
   const st=F.status||{};
   let h3=head(3,"번식 · 이달의 조치 계획")+`<div class="mr-kg">
@@ -2320,6 +2323,50 @@ async function openMonthlyReport(farm,testId){if((farm||"").trim())await capWait
   const ta=$("#mrNote"),fit=()=>{ta.style.height="auto";ta.style.height=ta.scrollHeight+"px"};fit();ta.oninput=()=>{fit();try{localStorage.setItem(nk,ta.value)}catch(e){}};
   el.onclick=e=>{const b=e.target.closest("[data-mr]");if(!b)return;if(b.dataset.mr==="x")closeMonthlyReport();else if(b.dataset.mr==="k")mrCardOpen(f,t.id);else window.print()}}
 function closeMonthlyReport(){const el=$("#mrep");if(el)el.hidden=true;document.body.classList.remove("mr-on")}
+/* ===== 유생산 할 일: 검정·배합비·smaXtec 자료로 유량을 올릴 곳을 찾습니다. 기준을 벗어난 것만, 근거와 날짜를 붙여서.
+   기준(일반 지도 기준, 바꿀 수 있음): 초산 피크 = 경산의 75%↑ · 경산 비유초기(30~100일) 평균 = 목장 평균의 110%↑ ·
+   비유 중기 한 달 감소 초산 6%·경산 8% 이내 · 지방/단백비 1.0 미만 10%↓ · 사료효율(유량÷배합 건물) 1.3~1.8 ·
+   체세포 선형점수 2 초과 1점당 하루 초산 0.3kg·경산 0.6kg 감소(305일 기준 약 90·180kg) · 하루 반추 450분↑ ===== */
+function prodPlan(f,t,p,live){
+  const cs=((t&&t.cows)||[]).filter(c=>num(c.milk)>0),out=[],chk=[];if(!cs.length)return{items:[],chk:[]};
+  if(p&&!(p.testDate<t.testDate))p=farmTests(f).find(x=>x.testDate<t.testDate&&(x.cows||[]).length)||null; // 같은 날 검정이 두 번 들어간 목장은 그 전 날짜와 비교
+  const r0=x=>Math.round(x),r1=x=>Math.round(x*10)/10; // 화면에 보이는 숫자로 판정
+  const avg=a=>a.length?a.reduce((s,x)=>s+x,0)/a.length:null,M=c=>num(c.milk),md=hMd(t.testDate),herd=avg(cs.map(M)),sum=cs.reduce((s,c)=>s+M(c),0);
+  /* 1 피크 */
+  const early=cs.filter(c=>c.dim!=null&&c.dim>=30&&c.dim<=100),e1=early.filter(c=>c.parity===1),e2=early.filter(c=>(c.parity||0)>=2),a1=avg(e1.map(M)),a2=avg(e2.map(M));
+  if(e2.length>=3){chk.push("피크");
+    if(e1.length>=3&&r0(a1/a2*100)<75)out.push({k:"peak1",w:7,p:"초산우 피크가 낮아요",e:`${md} 검정, 분만 30~100일 초산 ${e1.length}두 평균 ${fmt(a1,1)}kg은 경산 ${e2.length}두 평균 ${fmt(a2,1)}kg의 ${fmt(a1/a2*100,0)}%예요 (기준 75% 이상).`,a:"육성우 분만 체중·체고(성우의 85% 이상)와 분만 월령, 초산우가 사료조에서 밀리지 않는지 확인합니다.",ids:e1.filter(c=>M(c)<a2*.75).map(c=>`${c.id}(${fmt(M(c),1)}kg)`)});
+    if(herd&&r0(a2/herd*100)<110)out.push({k:"peak2",w:7,p:"경산우가 피크에 못 올라요",e:`${md} 검정, 분만 30~100일 경산 ${e2.length}두 평균 ${fmt(a2,1)}kg으로 목장 평균 ${fmt(herd,1)}kg의 ${fmt(a2/herd*100,0)}%예요 (비유 초기는 평균의 110% 이상이 보통).`,a:"전환기(분만 전후 3주) 사료와 건물섭취, 분만 뒤 케토시스·자궁염·제4위 이상이 있었는지 확인합니다.",ids:e2.filter(c=>M(c)<herd).map(c=>`${c.id}(${fmt(M(c),1)}kg)`)})}
+  /* 2 비유 지속성: 같은 소의 전 검정과 비교, 30일로 환산 */
+  if(p){const gap=dnum(t.testDate)-dnum(p.testDate),pm={};(p.cows||[]).forEach(c=>pm[normId(c.id)]=c);
+    if(gap>=20&&gap<=45){const mid=cs.filter(c=>c.dim!=null&&c.dim>=100&&c.dim<=220&&c.dim-gap>=70).map(c=>{const q=pm[normId(c.id)],pv=q?num(q.milk):null;return pv>0?{c,d:(pv-M(c))/pv*30/gap*100}:null}).filter(Boolean);
+      const m1=mid.filter(x=>x.c.parity===1),m2=mid.filter(x=>(x.c.parity||0)>=2),d1=avg(m1.map(x=>x.d)),d2=avg(m2.map(x=>x.d));
+      if(mid.length>=4){chk.push("지속성");const b1=m1.length>=3&&r1(d1)>6,b2=m2.length>=4&&r1(d2)>8;
+        if(b1||b2)out.push({k:"pers",w:6,p:"비유 중기 유량이 빨리 떨어져요",e:`${hMd(p.testDate)}→${md} 같은 소 비교, 비유 100~220일 한 달 감소 ${[m1.length>=3?`초산 ${fmt(d1,1)}%(${m1.length}두)`:"",m2.length>=4?`경산 ${fmt(d2,1)}%(${m2.length}두)`:""].filter(Boolean).join(", ")} (기준 초산 6%·경산 8% 이내).`,a:"비유 중기 우군의 에너지·단백 공급, 사료 밀어주기와 잔량, 발굽·유방 건강을 확인합니다.",ids:mid.filter(x=>x.d>=10).sort((a,b)=>b.d-a.d).map(x=>`${x.c.id}(−${fmt(x.d,0)}%)`)})}}}
+  /* 3 지방·단백 역전 */
+  const fp=cs.filter(c=>num(c.fat)>0&&num(c.prot)>0),R=c=>num(c.fat)/num(c.prot),inv=fp.filter(c=>R(c)<1);
+  if(fp.length>=10){chk.push("지방·단백 역전");const r=inv.length/fp.length;
+    if(r0(r*100)>10&&inv.length>=2)out.push({k:"fpinv",w:6,p:"지방이 단백보다 낮은 소가 많아요 (반추위 산증 신호)",e:`${md} 검정, 지방/단백비 1.0 미만 ${inv.length}두로 ${fmt(r*100,0)}%예요 (기준 10% 이하). 목장 평균 지방 ${fmt(avg(fp.map(c=>num(c.fat))),2)}%, 단백 ${fmt(avg(fp.map(c=>num(c.prot))),2)}%.`,a:"TMR 입자도와 유효섬유, 골라 먹기, 농후사료를 한 번에 많이 주는지, 완충제를 확인합니다.",ids:inv.slice().sort((a,b)=>R(a)-R(b)).map(c=>`${c.id}(${fmt(R(c),2)})`)})}
+  /* 4 사료효율: 배합비(설계) 건물섭취로 나눔. 원료의 건물(DM) 값이 하나라도 없으면 계산하지 않음 */
+  const rs=rationSrc(f),it=rs&&Array.isArray(rs.items)?rs.items.filter(x=>num(x.kg)>0):[];
+  if(it.length&&herd&&!it.some(x=>{const fd=feedOf(x);return!fd||fd.dm==null})){const c=rationCalc(it);
+    if(c.dmi>=12&&c.dmi<=32){chk.push("사료효율");const fe=herd/c.dmi,rd=rs.at?new Date(rs.at+9*36e5).toISOString().slice(0,10):"";
+      if(r1(fe*10)/10<1.3||r1(fe*10)/10>1.8)out.push({k:"fe",w:5,p:fe<1.3?"사료효율이 낮아요":"사료효율이 너무 높게 나와요",e:`${md} 검정 평균 유량 ${fmt(herd,1)}kg ÷ 배합비 건물 ${fmt(c.dmi,1)}kg = ${fmt(fe,2)}예요 (기준 1.3~1.8${rd?`, 배합비 ${hMd(rd)} 저장`:""}). 배합비는 설계값이라 실제 먹는 양과 다를 수 있어요.`,a:fe<1.3?"실제 급여량과 잔량을 재서 설계와 맞는지 보고, 조사료 품질(소화율)과 비유 후기 소 비중을 확인합니다.":"설계보다 덜 먹고 있거나(살이 빠지는 중) 배합비가 오래됐을 수 있어요. 실제 급여량과 BCS를 확인합니다.",ids:[]})}}
+  /* 5 체세포 때문에 덜 나오는 우유 (선형점수 추정) */
+  const LS=c=>{const s=num(c.scc);return s>0?Math.log2(s/100)+3:null},loss=cs.map(c=>{const l=LS(c);return l!=null&&l>2?{c,kg:(l-2)*(c.parity===1?.3:.6)}:null}).filter(Boolean),tot=loss.reduce((s,x)=>s+x.kg,0);
+  if(cs.some(c=>num(c.scc)>0)){chk.push("체세포 손실");const hi=loss.filter(x=>num(x.c.scc)>200);
+    if(hi.length&&tot>=Math.max(10,sum*.02))out.push({k:"scc",w:6,kg:tot,p:`체세포 때문에 하루 약 ${fmt(tot,0)}kg 덜 나와요`,e:`${md} 검정, 체세포 선형점수로 계산한 추정치로 검정일 총 유량의 ${fmt(tot/sum*100,1)}%예요. 20만 넘는 소 ${hi.length}두가 이 중 ${fmt(hi.reduce((s,x)=>s+x.kg,0)/tot*100,0)}%를 차지해요.`,a:"많이 잃는 소부터 CMT·배양검사, 감염우는 마지막에 착유, 유두 소독과 착유기를 점검합니다. 만성우는 건유 치료나 도태를 상의합니다.",ids:hi.slice().sort((a,b)=>b.kg-a.kg).map(x=>`${x.c.id}(${fmt(x.kg,1)}kg)`)})}
+  /* 6 반추 (smaXtec, 최신 검정을 볼 때만, 3일 안 자료) */
+  const sx=live?sxLatest(f,""):null;
+  if(sx&&sx.date&&ymdGap(today(),sx.date)<=3){const b=sx.beh,rum=behHas(b)?behCalc(b).rum:null,mt={};cs.forEach(c=>mt[normId(c.id)]=c);
+    const hr=(sx.hp||[]).filter(r=>/반추/.test(r.cond||""));chk.push("반추");
+    if((rum!=null&&rum<450)||hr.length)out.push({k:"rum",w:rum!=null&&rum<450?7:hr.length>=3?6:4,p:hr.length?`반추가 줄어든 소 ${hr.length}두`:"우군 반추 시간이 짧아요",e:`smaXtec ${hMd(sx.date)}${rum!=null?`, 우군 하루 반추 ${rum}분 (기준 450분 이상)`:""}${hr.length?`, 반추 감소 알림 ${hr.length}두`:""}.`,a:"반추가 줄면 며칠 뒤 유량이 떨어집니다. 그 소의 체온·사료 섭취·분변을 오늘 보고, 우군 전체가 짧으면 TMR 섬유 길이와 조사료 품질을 확인합니다.",ids:hr.map(r=>{const m=mt[normId(r.no)];return`${r.no}${m?`(검정 ${fmt(M(m),1)}kg)`:""}`})})}
+  return{items:out.sort((a,b)=>b.w-a.w),chk}}
+const ppIds=(a,n)=>{n=n||10;return a.slice(0,n).join(", ")+(a.length>n?` 외 ${a.length-n}두`:"")};
+const ppEmpty=P=>P.chk.length?`점검한 ${P.chk.length}가지(${P.chk.join(", ")})가 모두 기준 안이에요.`:"자료가 모자라 유생산 할 일을 판정하지 않았어요.";
+/* 종합진단 생산성 칸 */
+function prodPlanHtml(P,t){return`<h2>유생산 할 일 <small class="muted" style="font-size:13px;font-weight:600">${esc(hMd(t.testDate))} 검정 기준 · 기준을 벗어난 것만</small></h2><div class="card">${P.items.length?`<ol class="key3">${P.items.map(d=>`<li><b>${esc(d.p)}</b><span>${esc(d.e)}</span><em>→ ${esc(d.a)}</em>${d.ids.length?`<small class="econ-cn">해당 소: ${esc(ppIds(d.ids,14))}</small>`:""}</li>`).join("")}</ol>`:`<span class="muted">${esc(ppEmpty(P))}</span>`}
+  <div class="econ-note">기준: 초산 피크 경산의 75%↑ · 경산 비유초기 목장 평균의 110%↑ · 비유 중기 월 감소 초산 6%·경산 8% 이내 · 지방/단백 1.0 미만 10%↓ · 사료효율 1.3~1.8 · 체세포 손실은 선형점수 추정 · 반추 450분↑ (일반 지도 기준)</div></div>`}
 /* ===== 카톡 공유용 월별 성적 그림: 세로 한 장 PNG. 핵심 숫자 → 잘한 점 → 꼭 볼 것 → 지금 할 일 → 번식 조치 → 건유·분만.
    목장주께 보내는 그림이라 단가·사료비·추정 손실액(돈)은 넣지 않습니다. 근거(자료·날짜)는 맨 아래에 적습니다 ===== */
 async function mrCardBlob(f,testId){
@@ -2327,7 +2374,7 @@ async function mrCardBlob(f,testId){
   const t=ts.find(x=>x.id===testId)||ts[0],k=ts.indexOf(t),p=ts[k+1]||null,S=mrStats(t),P=p?mrStats(p):null,i=S.i,pi=P?.i,F=S.F,latest=k===0;
   try{await document.fonts.ready}catch(e){}
   const FB='"Noto Sans KR","Malgun Gothic","Apple SD Gothic Neo",sans-serif',FN='"Space Grotesk","Noto Sans KR","Malgun Gothic",sans-serif';
-  const C={bg:"#f5f2e9",card:"#ffffff",fg:"#1b2417",mu:"#5b6553",line:"#ddd6c4",ac:"#2f6b2a",acs:"#e2eed6",good:"#2a7a3a",gs:"#dcefdc",warn:"#8a5206",ws:"#f8e8c8",bad:"#b3362b",bs:"#f8ddd8"};
+  const C={bg:"#f5f2e9",card:"#ffffff",fg:"#1b2417",mu:"#5b6553",line:"#ddd6c4",ac:"#2f6b2a",acs:"#e2eed6",good:"#2a7a3a",gs:"#dcefdc",warn:"#8a5206",ws:"#f8e8c8",bad:"#b3362b",bs:"#f8ddd8",blue:"#2e5f8f"};
   const W=1080,PAD=52,IW=W-PAD*2,cv=document.createElement("canvas");cv.width=W;cv.height=7000;const g=cv.getContext("2d");g.textBaseline="top";
   g.fillStyle=C.bg;g.fillRect(0,0,W,cv.height);
   const font=(s,w,num)=>`${w||400} ${s}px ${num?FN:FB}`;
@@ -2383,6 +2430,15 @@ async function mrCardBlob(f,testId){
     box(cx,y+22,50,50,25,hi?C.bs:C.ws);text(String(j+1),cx+25,y+31,28,800,hi?C.bad:C.warn,true,"center");
     let yy=para(d.p,tx,y+24,34,800,C.fg,mw,48);yy=para(d.e,tx,yy,27,400,C.mu,mw,40)+10;para("→ "+d.a,tx,yy,29,600,C.ac,mw,43);y+=h+16});
   y+=28;
+  /* 유생산 할 일 (최대 3개) */
+  {const PP=prodPlan(f,t,p,latest);if(PP.chk.length){head("유생산 할 일",`${hMd(t.testDate)} 검정 기준`);
+    if(!PP.items.length)y=para(ppEmpty(PP),PAD,y,28,500,C.mu,IW,40)+40;
+    PP.items.slice(0,3).forEach(d=>{const tx=PAD+40,mw=IW-72,idt=d.ids.length?"해당 소: "+ppIds(d.ids,8):"";
+      const h=24+wrap(d.p,33,800,mw).length*47+wrap(d.e,26,400,mw).length*38+10+wrap("→ "+d.a,28,600,mw).length*41+(idt?8+wrap(idt,24,500,mw).length*35:0)+24;
+      box(PAD,y,IW,h,22,C.card,C.line);g.fillStyle=C.blue;g.fillRect(PAD,y+18,7,h-36);
+      let yy=para(d.p,tx,y+24,33,800,C.fg,mw,47);yy=para(d.e,tx,yy,26,400,C.mu,mw,38)+10;yy=para("→ "+d.a,tx,yy,28,600,C.blue,mw,41);if(idt)para(idt,tx,yy+8,24,500,C.fg,mw,35);y+=h+16});
+    if(PP.items.length>3)y=para(`그다음: ${PP.items.slice(3).map(d=>d.p).join(" · ")}`,PAD,y,25,500,C.mu,IW,36)+8;
+    y+=28}}
   /* 지금 할 일: 최신 검정일 때만, 오늘 기준(smaXtec·검진 기록 반영). 돈 계산은 뺍니다 */
   if(o&&!o.stale){const CR=farmCore(o).filter(x=>x.k!=="test").slice(0,3);if(CR.length){head("지금 할 일",`${hMd(today())} 기준 · smaXtec·검진 기록 반영`);
     CR.forEach(x=>{const mw=IW-64,h=22+wrap(x.t,31,800,mw).length*44+wrap(x.say,28,400,mw).length*41+22;box(PAD,y,IW,h,22,C.acs);
