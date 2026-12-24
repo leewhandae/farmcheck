@@ -1314,7 +1314,7 @@ function reportText(data,id){
   return L.join("\n");
 }
 /* ---------- 새 버전 알림: 고칠 때마다 APP_VER를 올리면, 열려 있는 앱에 '새로고침' 안내가 뜹니다 ---------- */
-const APP_VER="2026-12-25.1";
+const APP_VER="2026-12-25.2";
 async function checkVersion(){try{const t=await fetch(location.pathname+"?vc="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=t.match(/const APP_VER="([^"]+)"/);if(m&&m[1]!==APP_VER)$("#verBanner").hidden=false}catch(e){}}
 /* 휴대폰에서 앱을 오래 뒤에 두면 서버 연결이 끊긴 채 화면이 예전 자료에 머무를 수 있어, 돌아올 때 다시 연결합니다 */
 let hidAt=0;
@@ -1826,12 +1826,12 @@ function consultParts(farm){const D=consultData(farm);
                                   
     if(F){/* 2026-12-25: MILCO(검정일 착유우)와 smaXtec(센서 단 소, 건유우 포함)은 소 집단이 달라 늘 '차이'가 났음 → 같은 소(센서 소)만 앱 번식 판정(사진·검정·smaXtec 종합)으로 세어 비교 */
       const st=F?.status||{},Y=breedSync(D.f),SK=new Set((sx.breed||[]).map(b=>cowKey(b.no))),AR=Y&&SK.size?Y.rows.filter(r=>SK.has(r.k)):[],
-      mPreg=AR.length?AR.filter(r=>r.cur.st==="임신").length:null,mOpen=AR.length?AR.length-mPreg:null,sPreg=num(sx.fert?.preg),sOpen=num(sx.fert?.open),
+      mPreg=AR.length?AR.filter(r=>r.cur.st==="임신").length:null,mOpen=AR.length?AR.length-mPreg:null,sB=sx.breed||[],sPreg=sB.length?sB.filter(b=>b.state==="임신").length:num(sx.fert?.preg),sOpen=sB.length?sB.length-sPreg:num(sx.fert?.open), /* smaXtec 요약(fert)은 육성우까지 세므로 같은 소 목록(breed)으로 셈 */
       mNote=`검정 ${esc(ckMd(F.t?.testDate||D.t?.testDate||""))} 착유우 기준: 임신 ${st["임신"]||0} · 공태 ${(st["분만"]||0)+(st["수정"]||0)}`;
       const row=(lab,a,b2,note)=>`<tr><td>${lab}${note?`<br>${note}`:""}</td><td class="num">${a??"–"}</td><td class="num">${b2??"–"}</td></tr>`;
       const gap=(a,b2)=>a!=null&&b2!=null&&Math.abs(a-b2)>=3?`<span class="pill w">차이 ${Math.abs(a-b2)}두</span>`:a!=null&&b2!=null?`<span class="pill g">일치</span>`:"";
       sxp+=`<h2>앱 판정 · smaXtec 나란히 보기</h2><div class="card"><table class="t cmp"><thead><tr><th>항목</th><th>앱 판정</th><th>smaXtec</th></tr></thead><tbody>
-      ${row("임신우",mPreg,sPreg,gap(mPreg,sPreg))}${row("공태우 (미임신)",mOpen,sOpen,gap(mOpen,sOpen))}${row("임신감정 대상",F.actions["2"].length,num(sx.todo?.preg_check),"")}${row("수정 대상 (발정)",null,D.ins.length||num(sx.todo?.insem),"")}
+      ${row("임신우",mPreg,sPreg,gap(mPreg,sPreg))}${row("공태우 (미임신)",mOpen,sOpen,gap(mOpen,sOpen))}${row("임신감정 대상",F.actions["2"].length,num(sx.todo?.preg_check),`<small class="muted">앱 쪽은 검정 기준</small>`)}${row("수정 대상 (발정)",null,D.ins.length||num(sx.todo?.insem),"")}
       </tbody></table><div class="muted" style="margin-top:6px;font-size:13px">센서를 단 같은 소 ${AR.length}두를 앱 판정(사진·검정·smaXtec 종합)과 smaXtec 원본으로 비교합니다. 차이가 크면 수의사 기록이 smaXtec에 아직 안 들어간 소예요. ${mNote}</div></div>`}
     if(!behLatest(D.f,"")&&!D.hp.length&&!D.ins.length&&!F)sxp+=`<div class="card"><div class="muted">${esc(D.f)}의 smaXtec 세부 자료(행동·건강·발정)가 아직 없습니다.</div></div>`}
   return{head,prod:prod||`<div class="card"><div class="muted">생산성 자료(검정·smaXtec)가 아직 없습니다.</div></div>`,breed:breed||`<div class="card"><div class="muted">번식 자료가 아직 없습니다.</div></div>`,sx:sxp,hasSx:!!sx}}
