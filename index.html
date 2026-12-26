@@ -1315,7 +1315,7 @@ function reportText(data,id){
   return L.join("\n");
 }
 /* ---------- 새 버전 알림: 고칠 때마다 APP_VER를 올리면, 열려 있는 앱에 '새로고침' 안내가 뜹니다 ---------- */
-const APP_VER="2026-12-27.2";
+const APP_VER="2026-12-27.3";
 async function checkVersion(){try{const t=await fetch(location.pathname+"?vc="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=t.match(/const APP_VER="([^"]+)"/);if(m&&m[1]!==APP_VER)$("#verBanner").hidden=false}catch(e){}}
 /* 휴대폰에서 앱을 오래 뒤에 두면 서버 연결이 끊긴 채 화면이 예전 자료에 머무를 수 있어, 돌아올 때 다시 연결합니다 */
 let hidAt=0;
@@ -1346,6 +1346,7 @@ function breedSync(farm,force){const f=(farm||"").trim(),sx0=sxLatest(f,"");let 
   let wantHist=false;const rows=[],near=(a,b)=>!!a&&!!b&&Math.abs(ymdGap(a,b))<=3;
   /* src "p": smaXtec·최근 검정에 없지만 번식기록표로 넣은 소(건유우, 센서 없는 소) */
   for(const k of new Set([...M.keys(),...S.keys(),...Object.keys(dec).filter(k=>dec[k]&&dec[k].src==="p")])){const c=M.get(k)||null,b=S.get(k)||null,d=dec[k]||null;
+    /* src "o": 검정·데어리클라우드·번식기록표 어디에도 없는 소(도태·판매, smaXtec에만 남은 기록)는 빼고, 그 뒤 새 검정에 다시 나오면 되살립니다 */if(d&&d.src==="o"&&!(c&&td>(d.vd||"")))continue;
     const cm=c&&c.dim!=null&&td?ymdAdd(td,-c.dim):"",cs=b&&b.dim!==""&&!isNaN(+b.dim)?ymdAdd(D,-b.dim):b?b.calv:"";let ps=!!b&&b.state==="임신"&&!(bulk&&!c&&!d&&+b.ai_days>=20&&+b.ai_days<=45);
     let ps0=false,as=b&&b.ai_days!==""&&!isNaN(+b.ai_days)?ymdAdd(D,-b.ai_days):"";if(as&&cs&&as<=cs){/* 수정 뒤 250일 넘어 분만이 있으면 그 수정의 임신은 끝남(300일 넘으면 오래된 수정 기록): smaXtec에 남은 임신 표시는 쓰지 않음 */const gd=ymdGap(cs,as);if(gd>300)ps0=ps;if(gd>=250)ps=false;as=""}
     const ms=c?(c.status||"")+"|"+(c.last_ai||""):"";
