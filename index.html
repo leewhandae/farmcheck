@@ -1315,7 +1315,7 @@ function reportText(data,id){
   return L.join("\n");
 }
 /* ---------- 새 버전 알림: 고칠 때마다 APP_VER를 올리면, 열려 있는 앱에 '새로고침' 안내가 뜹니다 ---------- */
-const APP_VER="2026-12-27.5";
+const APP_VER="2026-12-27.6";
 async function checkVersion(){try{const t=await fetch(location.pathname+"?vc="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=t.match(/const APP_VER="([^"]+)"/);if(m&&m[1]!==APP_VER)$("#verBanner").hidden=false}catch(e){}}
 /* 휴대폰에서 앱을 오래 뒤에 두면 서버 연결이 끊긴 채 화면이 예전 자료에 머무를 수 있어, 돌아올 때 다시 연결합니다 */
 let hidAt=0;
@@ -1948,6 +1948,19 @@ function saveFeeds(){try{localStorage.setItem("feedtable",JSON.stringify(FEEDS))
 /* PC 원료 라이브러리(feedlib)를 그대로 씁니다. 아직 못 받았을 때만 기기에 저장된 간이 성분표로 계산합니다 */
 let LIB={};
 const libList=()=>Object.values(LIB).filter(f=>f&&f.name);
+/* 예전 배합 원료에 코드 붙이기(오류 E6): 2026-12-23 전에 저장한 배합은 원료를 이름으로만 찾아, 원료 이름이 바뀌면 영양 분석이 "부족"으로 나옵니다.
+   관리자 로그인에서 한 번, 이름이 원료 목록의 딱 한 원료와 같을 때만 code를 더합니다. 이름·양·단가·저장 시각은 그대로 두고, 이름이 겹치거나 없는 원료는 건드리지 않습니다 */
+let e6Run=0,e6Done=false;
+function e6Codes(){if(e6Done||e6Run||demo||myRole!=="owner"||!db||PriceVault.failed||!Object.keys(LIB).length||!Object.keys(rationDocs).length)return;
+  e6Run=setTimeout(async()=>{const by={};libList().forEach(f=>{if(f.code)(by[f.name]=by[f.name]||new Set()).add(String(f.code))});
+    const codeOf=n=>{const a=by[n];return a&&a.size===1?[...a][0]:""};let n=0,skip=0;const J=[];
+    const fix=v=>{if(Array.isArray(v)){let ch=false;const o=v.map(x=>{const y=fix(x);if(y!==x)ch=true;return y});return ch?o:v}
+      if(!v||typeof v!=="object"||Object.getPrototypeOf(v)!==Object.prototype)return v;
+      if(typeof v.name==="string"&&"kg" in v&&!v.code){const c=codeOf(v.name);if(c){n++;return{...v,code:c}}skip++;return v}
+      let ch=false;const o={};for(const k in v){o[k]=fix(v[k]);if(o[k]!==v[k])ch=true}return ch?o:v};
+    for(const [id,d] of Object.entries(rationDocs)){const p={};for(const k of["items","hist","rows","log"])if(Array.isArray(d[k])){const y=fix(d[k]);if(y!==d[k])p[k]=y}
+      if(Object.keys(p).length)J.push(db.colf("ration").doc(id).set(p,{merge:true}))}
+    try{await Promise.all(J);e6Done=true;if(n)console.info("E6 원료 코드 채움",n,"건 · 이름으로 못 찾아 그대로",skip,"건")}catch(e){console.warn("E6 원료 코드 채우기 실패",e&&e.code)}e6Run=0},8000)}
 function feedByName(n){return libList().find(f=>f.name===n)||FEEDS.find(f=>f.name===n)||null}
 const feedOf=r=>(r.code&&LIB[sanId(String(r.code))])||feedByName(r.name);
 function feedOptionsHtml(r){const cur=feedOf(r),L=libList(),nm=cur?cur.name:r.name;
@@ -3458,8 +3471,8 @@ function startApp(colf){
   sxcol=colf("sx");
   pcol.onSnapshot(s=>{const m={};s.docs.forEach(d=>{m[d.id]=d.data()});photoDocs=m;if(!$("#v-check").hidden&&ckPane==="photo")renderPhotos();if(!$("#v-records").hidden)renderRecords()},e=>{});
   colf("capimeta").doc("herd").get().then(d=>{if(!d.exists)return;HERD_DC=d.data().farms||{};/* 아직 손대지 않은 점검이면 두수를 다시 채웁니다 */if(cur.farm.trim()&&!curId&&!timer&&!cur.prod.milk&&!Object.keys(cur.checks).length&&!cur.herd.dry&&!cur.herd.heifer){cur.herd={...herdOf(cur.farm.trim()),milking:cur.herd.milking||herdOf(cur.farm.trim()).milking};fillForm()}else paintCkTop()}).catch(()=>{});
-  colf("feedlib").onSnapshot(s=>{const m={};s.docs.forEach(d=>{m[d.id]=d.data()});LIB=m;if(!$("#v-ration").hidden&&!rationDirty){curRationFarm=null;renderRation()}},e=>{});
-  watchMeta(colf("ration"),s=>{const m={};s.docs.forEach(d=>{m[d.id]=d.data()});rationDocs=m;if(!$("#v-report").hidden&&!bsEdit)renderReport();if(!$("#v-ration").hidden&&!rationDirty){curRationFarm=null;renderRation()}},null,gate("ratP"));
+  colf("feedlib").onSnapshot(s=>{const m={};s.docs.forEach(d=>{m[d.id]=d.data()});LIB=m;e6Codes();if(!$("#v-ration").hidden&&!rationDirty){curRationFarm=null;renderRation()}},e=>{});
+  watchMeta(colf("ration"),s=>{const m={};s.docs.forEach(d=>{m[d.id]=d.data()});rationDocs=m;e6Codes();if(!$("#v-report").hidden&&!bsEdit)renderReport();if(!$("#v-ration").hidden&&!rationDirty){curRationFarm=null;renderRation()}},null,gate("ratP"));
   if(myRole==="owner"){const oc=colf("ownerprice"),on=s=>{const m={};s.docs.forEach(d=>{m[d.id]=d.data()});opDocs=m;opErr="";if(!$("#v-ration").hidden&&!rationDirty&&!opEdit)renderRation();else opPaint(true)},bad=e=>{opErr=e&&e.code||"오류";opPaint(true)};oc.watch?oc.watch(["farm",">",""],on,bad):oc.onSnapshot(on,bad)}
   if(myRole==="owner"&&!demo)colf("members").onSnapshot(s=>{const m={};s.docs.forEach(d=>{m[d.id]=d.data()});members=m;if($("#memList"))renderMembers()},e=>{});
   watchMeta(colf("updreq"),s=>{const m={};s.docs.forEach(d=>{const x=d.data();if(x&&(x.kind==="act"||x.kind==="login"))m[d.id]=x});activityDocs=m;if(recMode==="log"&&!$("#v-records").hidden)renderActivity()},null,gate("actP"));

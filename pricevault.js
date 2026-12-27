@@ -5,6 +5,9 @@
    직원에게 풀 때: OPEN을 true로 바꿔 올린 뒤 관리자 로그인에서 PriceVault.move(fs, true)를 한 번 실행합니다. */
 (function (g) {
   const OPEN = false, KEYS = ["price", "cost", "ratio"], COLS = ["ration", "feedlib"], BOX = "ownerprice";
+  /* 새 화면 표시: 저장할 때마다 pvAt에 서버 시각을 찍습니다. 보안 규칙이 "이번 저장의 서버 시각"이 없는 저장
+     (단가를 그대로 쓰던 예전 화면)을 막습니다. merge 저장에서도 예전 값이 남아 통과하지 않도록 고정값 대신 시각을 씁니다 */
+  const tag = v => plain(v) && g.firebase && g.firebase.firestore ? { ...v, pvAt: g.firebase.firestore.FieldValue.serverTimestamp() } : v;
   const plain = o => !!o && typeof o === "object" && Object.getPrototypeOf(o) === Object.prototype;
   const strip = v => Array.isArray(v) ? v.map(strip) : plain(v) ? Object.fromEntries(Object.entries(v).filter(([k]) => !KEYS.includes(k)).map(([k, x]) => [k, strip(x)])) : v;
   const has = v => Array.isArray(v) ? v.some(has) : plain(v) ? Object.entries(v).some(([k, x]) => KEYS.includes(k) || has(x)) : false;
@@ -60,14 +63,14 @@
     const wrapDoc = r => ({
       id: r.id,
       async set(v, o) {
-        if (!isOwner()) return o ? r.set(strip(v), o) : r.set(strip(v));
-        if (!has(v)) return o ? r.set(v, o) : r.set(v);
+        if (!isOwner()) return o ? r.set(tag(strip(v)), o) : r.set(tag(strip(v)));
+        if (!has(v)) return o ? r.set(tag(v), o) : r.set(tag(v));
         await ready(fs); if (g.PriceVault.failed) throw { code: "permission-denied" };
         const k = boxId(name, r.id), all = o && o.merge ? { ...(map[k] || {}), ...v } : v, b = fs.batch();
-        o ? b.set(r, strip(v), o) : b.set(r, strip(v)); b.set(fs.collection(BOX).doc(k), { col: name, id: r.id, doc: all, at: Date.now() });
+        o ? b.set(r, tag(strip(v)), o) : b.set(r, tag(strip(v))); b.set(fs.collection(BOX).doc(k), { col: name, id: r.id, doc: all, at: Date.now() });
         map[k] = all; return b.commit();
       },
-      update: v => r.update(strip(v)),
+      update: v => r.update(tag(strip(v))),
       delete() { if (!isOwner()) return r.delete(); const b = fs.batch(); b.delete(r); b.delete(fs.collection(BOX).doc(boxId(name, r.id))); return b.commit(); },
       async get(o) { const d = await r.get(o); if (isOwner()) await ready(fs); return { id: d.id, exists: d.exists, metadata: d.metadata, data: () => { const x = d.data(); return x && full(d.id, x); } }; }
     });
