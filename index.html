@@ -1315,7 +1315,7 @@ function reportText(data,id){
   return L.join("\n");
 }
 /* ---------- 새 버전 알림: 고칠 때마다 APP_VER를 올리면, 열려 있는 앱에 '새로고침' 안내가 뜹니다 ---------- */
-const APP_VER="2026-12-27.3";
+const APP_VER="2026-12-27.4";
 async function checkVersion(){try{const t=await fetch(location.pathname+"?vc="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=t.match(/const APP_VER="([^"]+)"/);if(m&&m[1]!==APP_VER)$("#verBanner").hidden=false}catch(e){}}
 /* 휴대폰에서 앱을 오래 뒤에 두면 서버 연결이 끊긴 채 화면이 예전 자료에 머무를 수 있어, 돌아올 때 다시 연결합니다 */
 let hidAt=0;
@@ -1341,6 +1341,8 @@ function breedSync(farm,force){const f=(farm||"").trim(),sx0=sxLatest(f,"");let 
   const M=new Map();(t?.cows||[]).forEach(c=>{const k=cowKey(c.id);if(k&&!M.has(k))M.set(k,c)});
   /* 건유우는 최신 검정에서 빠지므로, 그 전 검정에서 같은 수정일로 임신이었던 소는 smaXtec에 감정 결과가 없어도 임신으로 봅니다 */
   const M2=new Map();farmTests(f).forEach(x=>{if(x===t||!x.testDate||ymdGap(D,x.testDate)>300)return;(x.cows||[]).forEach(c=>{const k=cowKey(c.id);if(k&&!M2.has(k))M2.set(k,c)})});
+  /* 다른 목장에서 온 소는 검정 번호 앞에 한 자리가 붙고(예: 4123) smaXtec에는 0을 붙여(0123) 적혀 한 마리가 두 마리로 보였음 → 검정 번호 하나로 잇습니다 */
+  for(const [k,b] of [...S]){if(M.has(k)||M2.has(k)||!/^0\d/.test(String(b.no).trim()))continue;const hit=[...new Set([...M.keys(),...M2.keys()])].filter(x=>x.length===k.length+1&&x.endsWith(k)&&!S.has(x));if(hit.length===1){S.delete(k);S.set(hit[0],{...b,alias:k})}}
   const lastLog={};(Array.isArray(store.log)?store.log:[]).forEach(x=>{if(!lastLog[x.k]||(x.at||0)>=(lastLog[x.k].at||0))lastLog[x.k]=x});
   const undone=new Set(Object.keys(lastLog).filter(k=>lastLog[k].src==="u"));
   let wantHist=false;const rows=[],near=(a,b)=>!!a&&!!b&&Math.abs(ymdGap(a,b))<=3;
