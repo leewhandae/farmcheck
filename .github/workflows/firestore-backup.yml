@@ -1,0 +1,40 @@
+name: 목장앱 월말 백업
+
+on:
+  schedule:
+    # 한국 시간 매달 28~31일 23:00에 깨어나 말일일 때만 백업합니다(UTC 14:00).
+    - cron: "0 14 28-31 * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: firestore-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 준비
+        run: pip install --quiet firebase-admin==6.5.0
+      - name: 전체 자료 받아 암호화
+        id: b
+        run: python sync/firestore_backup.py
+        env:
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+      - name: 암호화 파일 보관(90일)
+        if: hashFiles('out/SHA256SUMS') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: farmcheck-backup
+          path: out/
+          retention-days: 90
+          if-no-files-found: error
