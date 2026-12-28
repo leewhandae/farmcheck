@@ -27,7 +27,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
 <script src="config.js"></script>
-<script src="pricevault.js"></script>
+<script src="pricevault.js"></script><script src="milkprice.js"></script>
 <style>
 /* Layout: phone-first field tool — sticky farm header, one scrolling column (max 760px), fixed bottom tab bar */
 :root{
@@ -1315,7 +1315,7 @@ function reportText(data,id){
   return L.join("\n");
 }
 /* ---------- 새 버전 알림: 고칠 때마다 APP_VER를 올리면, 열려 있는 앱에 '새로고침' 안내가 뜹니다 ---------- */
-const APP_VER="2026-12-27.6";
+const APP_VER="2026-12-28.1";
 async function checkVersion(){try{const t=await fetch(location.pathname+"?vc="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=t.match(/const APP_VER="([^"]+)"/);if(m&&m[1]!==APP_VER)$("#verBanner").hidden=false}catch(e){}}
 /* 휴대폰에서 앱을 오래 뒤에 두면 서버 연결이 끊긴 채 화면이 예전 자료에 머무를 수 있어, 돌아올 때 다시 연결합니다 */
 let hidAt=0;
@@ -1916,7 +1916,7 @@ function renderReport(){
   $("#repSeg").onclick=e=>{const bt=e.target.closest("[data-rt]");if(!bt)return;repTab=bt.dataset.rt;try{localStorage.setItem("repTab",repTab)}catch(_){}
     V.querySelectorAll("[data-rt]").forEach(x=>x.classList.toggle("on",x===bt));V.querySelectorAll(".rep-pane").forEach(x=>x.hidden=x.dataset.pane!==repTab)};
   {const es=$("#econSave"),er=$("#econReset");
-   if(es)es.onclick=()=>{const o={...ECON};V.querySelectorAll("[data-econ]").forEach(inp=>{const v=parseFloat(inp.value);if(!isNaN(v)&&v>=0)o[inp.dataset.econ]=v});ECON={...ECON_DEF,...o};try{localStorage.setItem("econ",JSON.stringify(ECON))}catch(_){}toast("손실 단가를 저장했습니다");renderReport()};
+   if(es)es.onclick=()=>{const o={...ECON};V.querySelectorAll("[data-econ]").forEach(inp=>{const v=parseFloat(inp.value);if(!isNaN(v)&&v>=0)o[inp.dataset.econ]=v;else if(inp.dataset.econ==="milkKg")o.milkKg=0});ECON={...ECON_DEF,...o};try{localStorage.setItem("econ",JSON.stringify(ECON))}catch(_){}toast("손실 단가를 저장했습니다");renderReport()};
    if(er)er.onclick=()=>{ECON={...ECON_DEF};try{localStorage.removeItem("econ")}catch(_){}toast("기본 단가로 되돌렸습니다");renderReport()};}
   $("#mrOpen").onclick=()=>openMonthlyReport(cur.farm,selTest[(cur.farm||"").trim()]);$("#mrCard").onclick=()=>mrCardOpen(cur.farm,curTest().t?.id);
   $("#cCopy").onclick=()=>{const txt=consultText(cur.farm);if(!txt){toast("보낼 검정·smaXtec 자료가 없습니다");return}copyText(txt,"그달(전체) 보고서를 복사했습니다. 카톡에 붙여넣으세요")};
@@ -1981,14 +1981,14 @@ function rationSrc(farm){const id=sanId((farm||"").trim()),d=rationDocs[id],l=ra
 function rationItems(farm){const s=rationSrc(farm);return s?s.items.map(r=>({...r})):[]}
 const milkAvgOf=f=>{const D=consultData(f);return D&&D.F&&D.F.ind?D.F.ind.milk_avg:null};
 /* 저장할 때 쓴 유량·원유 단가를 되살려 PC와 같은 유사비가 나오게 합니다 */
-function sibiBase(f){const s=rationSrc(f),avg=milkAvgOf(f),sh=sheetOf(f)||{},milk=s&&s.milk||sh.milk||avg||null,p=s&&s.ratio&&s.cost&&s.milk?Math.round(s.cost/(s.ratio*s.milk)):0,saved=p>=500&&p<=3000?p:null; // 자릿수를 잘못 넣은 단가는 쓰지 않습니다
+function sibiBase(f){const s=rationSrc(f),avg=milkAvgOf(f),sh=sheetOf(f)||{},milk=s&&s.milk||sh.milk||avg||null,p=s&&s.ratio&&s.cost&&s.milk?Math.round(s.cost/(s.ratio*s.milk)):0,saved=mpIs(p)?p:null; // 자릿수를 잘못 넣은 단가는 쓰지 않습니다
  
-  return{s,milk,milkP:saved||(sh.price>=500&&sh.price<=3000?sh.price:0)||ECON.milkKg||0,fromSave:!!(s&&s.milk),savedP:!!saved}}
+  return{s,milk,milkP:saved||(mpIs(sh.price)?sh.price:0)||milkKgOf(f),fromSave:!!(s&&s.milk),savedP:!!saved||mpIs(sh.price)}}
 function sibiFarms(){return activeFarms().map(f=>{const b=sibiBase(f);if(!b.s)return null;const c=rationCalc(opItems(b.s.items,f)),r=c.cost&&b.milk&&b.milkP?c.cost/(b.milk*b.milkP)*100:null;return{f,r,cost:c.cost,milk:b.milk,at:b.s.at,np:c.noPrice}}).filter(Boolean).sort((a,b)=>(b.r||0)-(a.r||0))}
 function sibiListHtml(cf){if(readOnly||noPrice())return"";const L=sibiFarms();
   return`<h2>목장별 유사비 <small class="muted" style="font-size:13px;font-weight:600">높은 목장부터 · 누르면 열립니다</small></h2><div class="card" id="rFarms">${L.length?L.map(x=>`<button type="button" class="sb-row${x.f===cf?" cur":""}" data-sf="${esc(x.f)}"><span><b>${esc(x.f)}</b><small>사료비 ${x.cost?Math.round(x.cost).toLocaleString()+"원":"–"} · 유량 ${x.milk?fmt(x.milk,1)+"kg":"–"}${x.np?` · 단가 없음 ${x.np}종`:""}</small></span><b class="num">${x.r==null?"–":(x.np?"최소 ":"")+fmt(x.r,1)+"%"}</b>${x.r==null?"":x.np&&x.r<=50?`<span class="pill w">단가 확인</span>`:`<span class="pill ${x.r<=45?"g":x.r<=50?"w":"b"}">${x.r<=45?"양호":x.r<=50?"주의":"경고"}</span>`}</button>`).join(""):`<div class="muted">저장된 배합이 없습니다. PC 배합설계에서 ‘배합 저장 · 폰 반영’을 누르면 여기에 나옵니다.</div>`}</div>`}
 function wireSibiList(){const b=$("#rFarms");if(b)b.onclick=async e=>{const x=e.target.closest("[data-sf]");if(x){await selectFarm(x.dataset.sf);tab("ration")}}}
-const milkPNow=()=>{const e=$("#rMilkP");return e&&e.value!==""?+e.value||0:ECON.milkKg||0};
+const milkPNow=()=>{const e=$("#rMilkP");return e&&e.value!==""?+e.value||0:milkKgOf(cur.farm)};
 async function saveRation(){const f=(cur.farm||"").trim();if(!f||!db||readOnly)return;const id=sanId(f);
   const items=(curRation||[]).filter(r=>r.name).map(r=>{const w=feedOf(r)||r;return{...(w.code?{code:w.code}:{}),name:w.name,kg:+r.kg||0,price:+r.price||0,co:(r.co||"").trim()}});
   if(!items.length){toast("원료를 1개 이상 넣으세요");return}
@@ -2035,7 +2035,7 @@ function renderRation(){const V=$("#v-ration");if(!V)return;if(rvMode==="a"){ren
   fxReset(f);if(rationDirty){fxOpen.add("mix");rxEdit=f}const ed=rxEdit===f,sh=sheetOf(f),it=`<i style="font-style:normal" id=`;
   V.innerHTML=rvSeg()+`<div class="h-core"><h2 class="rep-t" style="margin:0 0 12px">${esc(f)}</h2><div id="rSibiOut"></div><div id="rNut"></div></div><div class="fx-l">`
     +fold("mix","배합비",it+`"rMixN"></i>`,`<div id="rList"${ed?" hidden":""}></div><button class="btn rep-more" type="button" id="rEdit" style="margin-top:12px"${ed?" hidden":""}>${readOnly?(noPrice()?"업체 보기":"단가·업체 보기"):"배합 고치기"}</button><div id="rEd"${ed?"":" hidden"}><div id="rRows"></div><div class="rbtns"><button class="btn r-add" type="button" id="rAdd">+ 원료 추가</button>${!readOnly?`<button class="btn r-save" type="button" id="rSave">배합 저장</button>`:`<span class="muted" style="align-self:center">보기 전용</span>`}</div>${photoBtn()}</div><div id="rTot"></div>`)
-    +fold("calc","유량·유대 바꿔 계산","",`<div class="rx-in"><label class="econf"><span>두당 유량 (kg)</span><input type="number" inputmode="decimal" id="rMilk" min="0" step="any" value="${SB.milk?(+SB.milk).toFixed(1):""}" placeholder="유량"></label><label class="econf"><span>유대 (원/kg)</span><input type="number" inputmode="numeric" id="rMilkP" min="0" step="any" value="${SB.milkP||""}" placeholder="원/kg"></label></div><div class="muted">고치면 위 유사비가 바로 바뀌어요. 유량은 ${SB.fromSave?"저장할 때 쓴 값":"최근 검정 평균"}, 유대는 ${SB.savedP?"저장할 때 쓴 값":"기본 단가"}이에요.<br>${SB.s?esc(SB.s.lab)+(SB.s.at?", "+new Date(SB.s.at).toLocaleDateString("ko"):""):"저장된 배합이 없어요. PC 배합설계에서 저장하거나 배합비에 원료를 넣으세요."}</div>`)
+    +fold("calc","유량·유대 바꿔 계산","",`<div class="rx-in"><label class="econf"><span>두당 유량 (kg)</span><input type="number" inputmode="decimal" id="rMilk" min="0" step="any" value="${SB.milk?(+SB.milk).toFixed(1):""}" placeholder="유량"></label><label class="econf"><span>유대 (원/kg)</span><input type="number" inputmode="numeric" id="rMilkP" min="0" step="any" value="${SB.milkP||""}" placeholder="원/kg"></label></div><div class="muted">고치면 위 유사비가 바로 바뀌어요. 유량은 ${SB.fromSave?"저장할 때 쓴 값":"최근 검정 평균"}, 유대는 ${SB.savedP?"저장할 때 쓴 값":mpWhy(cur.farm)}이에요.<br>${SB.s?esc(SB.s.lab)+(SB.s.at?", "+new Date(SB.s.at).toLocaleDateString("ko"):""):"저장된 배합이 없어요. PC 배합설계에서 저장하거나 배합비에 원료를 넣으세요."}</div>`)
     +fold("nut","영양 점검",it+`"rNutN"></i>`,`<div id="rChk"></div>`)
     +fold("cost","사료비 자세히","",`${sh&&sh.r2!=null?`<h3>목장 전체</h3><div class="ln"><div><b>유사비</b><span>PC 계산표 ${esc(sh.date||"")}</span></div><b class="num">${fmt(sh.r2,1)}%</b></div><div class="ln"><div><b>하루 사료비</b></div><b class="num">${Math.round(sh.all).toLocaleString()}원</b></div><div class="ln"><div><b>육성·건유 사료비</b></div><b class="num">${sh.young?Math.round(sh.young).toLocaleString()+"원":"미입력"}</b></div>`:""}<h3>직전 배합과 비교</h3><div id="rDiff"></div><h3>업체별 사료비</h3><div id="rCo"></div>`)
     +(myRole==="owner"?fold("own","실제 단가 사료비",`<i style="font-style:normal" id="opN"></i>`,`<div id="opBox"></div>`):"")
@@ -2852,20 +2852,26 @@ const HIGHER=new Set(["milk_avg","milk_early","milk_late","m305_avg","preg_ratio
 function dTone(k,v,p){if(v==null||p==null||Math.abs(v-p)<1e-9)return"muted";const up=v>p;return LOWER.has(k)?(up?"bad":"good"):HIGHER.has(k)?(up?"good":"bad"):"muted"}
 
 /* 손실액 정량화 가정 단가 — 화면에 명시, 전문가가 조정 가능(이 기기에 저장). 보수적 표준치 */
-const ECON_DEF={dayOpen:4000,service:40000,milkKg:1100,sccLossKg:1.5,sccDays:120,open60Delay:30};
+const ECON_DEF={dayOpen:4000,service:40000,milkKg:0,sccLossKg:1.5,sccDays:120,open60Delay:30};
 let ECON={...ECON_DEF};
 try{const _e=JSON.parse(localStorage.getItem("econ")||"null");if(_e&&typeof _e==="object")ECON={...ECON_DEF,..._e}}catch(_){}
+/* 유대: 직접 넣은 값이 없으면 목장별 최근 유성분·세균수로 조견표 단가를 씁니다. 1,100원은 예전 고정 기본값이라 넣지 않은 것으로 봅니다 */
+const MP_OLD=1100,mpIs=p=>p>=500&&p<=3000&&Math.abs(p-MP_OLD)>1;if(ECON.milkKg===MP_OLD)ECON.milkKg=0;
+const mpTab=f=>MilkPrice.of(Object.values(milkDocs),(f||"").trim());
+const milkKgOf=f=>{if(ECON.milkKg>0)return ECON.milkKg;const r=mpTab(f);return r?r.kg:MP_OLD};
+const milkLOf=f=>{if(ECON.milkKg>0)return Math.round(ECON.milkKg*MilkPrice.KG);const r=mpTab(f);return r?r.l:Math.round(MP_OLD*MilkPrice.KG)};
+const mpWhy=f=>{if(ECON.milkKg>0)return"손실 단가 설정에 넣은 값";const r=mpTab(f);return r?`조견표 ${r.l.toLocaleString()}원/ℓ(${+r.month.slice(5)}월 유성분, 체세포 ${r.scc}등급·세균 ${r.bact}등급)를 kg으로 바꾼 값`:"유성분이나 세균수가 모자라 임시로 쓴 기본값"};
 const won=v=>{v=Math.round(v||0);if(v<=0)return"";if(v>=1e8)return"약 "+(Math.round(v/1e7)/10)+"억원";if(v>=1e4)return"약 "+Math.round(v/1e4).toLocaleString()+"만원";return"약 "+v.toLocaleString()+"원"};
 /* MUN은 거의 모든 목장이 함께 낮을 때가 있어, 최근 검정끼리 견줘 이 목장만의 문제인지 가립니다 */
 const munAvg=C=>{const a=(C||[]).map(c=>num(c.mun)).filter(v=>v>0);return a.length>=5?a.reduce((x,y)=>x+y,0)/a.length:null};
 function munMed(){const a=activeFarms().map(f=>farmTests(f).find(x=>(x.cows||[]).length)).filter(t=>t&&ymdGap(today(),t.testDate)<=HR.stale).map(t=>munAvg(t.cows)).filter(v=>v!=null).sort((x,y)=>x-y),n=a.length;return n<5?null:n%2?a[(n-1)/2]:(a[n/2-1]+a[n/2])/2}
-function diagnoses(F){const i=F.ind,a=F.actions,nt=F.notable,L=F.lists,out=[],P=x=>fmt((x||0)*100,0)+"%",few=(xs,n=8)=>xs.slice(0,n).join(", ")+(xs.length>n?` 외 ${xs.length-n}두`:""),bAt=F.base?`${hMd(F.base)} 기준 (그 뒤 기록은 할 일에 반영) · `:"";
+function diagnoses(F){const mk=milkKgOf(F.farm||cur.farm),i=F.ind,a=F.actions,nt=F.notable,L=F.lists,out=[],P=x=>fmt((x||0)*100,0)+"%",few=(xs,n=8)=>xs.slice(0,n).join(", ")+(xs.length>n?` 외 ${xs.length-n}두`:""),bAt=F.base?`${hMd(F.base)} 기준 (그 뒤 기록은 할 일에 반영) · `:"";
   if((i.days_open_avg||0)>130||(i.ci_pred_avg||0)>13.5)out.push({w:10,p:"번식 지연",e:`평균 공태 ${fmt(i.days_open_avg,0)}일, 예측 분만간격 ${fmt(i.ci_pred_avg,1)}개월, 공태 150일 초과 ${P(i.days_open_150_ratio)}.`,a:"발정 관찰 강화와 수정 후 28~35일 임신감정을 정례화하고, 장기 공태우는 번식 검진으로 계속 수정할지 결정합니다.",c:Math.max(0,(i.days_open_avg||0)-115)*ECON.dayOpen*(i.open_n||0),cn:`공태 목표(115일) 초과분 × 미임신 ${i.open_n||0}두 · 공태 1일 ₩${ECON.dayOpen.toLocaleString()} 가정`});
   if((i.repeat_ratio||0)>.15)out.push({w:9,p:"반복수정우 많음",e:`4회 이상 수정 ${nt.repeat_count}두 (수정 개체의 ${P(i.repeat_ratio)}), 평균 수정횟수 ${fmt(i.services_avg,2)}회.`,a:"자궁·난소 정밀검진, 정액·수정사·수정 시각 점검. 치료·호르몬은 수의사와 상의합니다.",c:(nt.repeat_count||0)*2*ECON.service,cn:`반복수정 ${nt.repeat_count||0}두 × 추가 2회 · 수정 1회 ₩${(ECON.service/1e4)}만 가정`});
   if(nt.bred_since_ai_28plus.length)out.push({w:8,p:"임신감정 지연",e:`${bAt}수정 후 28일이 지났는데 임신 미확인 ${nt.bred_since_ai_28plus.length}두.`,a:"이번 주에 임신감정을 하고, 미임신우는 바로 재수정 계획을 세웁니다."});
   if(i.open60>0)out.push({w:8,p:"분만 후 60일↑ 미수정",e:`${bAt}${i.open60}두 (${few(a["3"])}).`,a:"번식 검진 후 발정 확인, 필요하면 수의사와 동기화 프로그램 상담.",c:(i.open60||0)*ECON.open60Delay*ECON.dayOpen,cn:`${i.open60||0}두 × 수정 지연 ${ECON.open60Delay}일 가정 · 공태 1일 ₩${ECON.dayOpen.toLocaleString()}`});
   if(nt.early_fp_over.length)out.push({w:7,p:"비유초기 케토시스 위험",e:`분만 후 100일 이내 지방/단백비 1.5 초과 ${nt.early_fp_over.length}두 (${few(nt.early_fp_over)}).`,a:"BHB 간이검사, 분만 전후 에너지 보강은 수의·영양 상담 후 결정합니다."});
-  if((i.scc_ratio||0)>.15)out.push({w:7,p:"유방 건강",e:`체세포 200천 초과 ${P(i.scc_ratio)} (${L["13"].length}두), 300천 초과 ${L["14"].length}두.`,a:"CMT·배양검사, 감염우 마지막 착유, 건유 전 치료 대상 선별.",c:(L["13"].length||0)*ECON.sccLossKg*ECON.milkKg*ECON.sccDays,cn:`체세포 200천↑ ${L["13"].length||0}두 × ${ECON.sccLossKg}kg/일·${ECON.sccDays}일 · 유대 ₩${ECON.milkKg.toLocaleString()} 가정`});
+  if((i.scc_ratio||0)>.15)out.push({w:7,p:"유방 건강",e:`체세포 200천 초과 ${P(i.scc_ratio)} (${L["13"].length}두), 300천 초과 ${L["14"].length}두.`,a:"CMT·배양검사, 감염우 마지막 착유, 건유 전 치료 대상 선별.",c:(L["13"].length||0)*ECON.sccLossKg*mk*ECON.sccDays,cn:`체세포 200천↑ ${L["13"].length||0}두 × ${ECON.sccLossKg}kg/일·${ECON.sccDays}일 · 유대 ₩${mk.toLocaleString()} 가정`});
   if((i.mun_out_ratio||0)>.3){const mHi=nt.mun_over_15.length,mLo=(nt.mun_under||[]).length,dir=[];
     if(mHi)dir.push(`15 초과 ${mHi}두(단백 과잉·질소 낭비)`);if(mLo)dir.push(`11 미만 ${mLo}두(단백 부족 가능성)`);
     const my=i.mun_avg,M=mHi<mLo?munMed():null,same=my!=null&&M!=null&&M<TH.mun_lo&&my>=M-1.5;
@@ -2902,7 +2908,7 @@ function transitionCard(F,t){if(!F||!t)return"";
 function econPanel(){const f=[["dayOpen","공태 1일 손실","원"],["service","수정 1회 비용","원"],["milkKg","유대","원/kg"],["sccLossKg","체세포 높은 소 유손실","kg/일"],["sccDays","체세포 손실 적용","일"],["open60Delay","분만후 미수정 지연","일"]];
   return`<details class="econset"><summary>손실 단가 설정 <small class="muted">추정 손실액 계산 단가 — 목장 실정에 맞게</small></summary>`
     +`<div class="card"><div class="econgrid">`
-    +f.map(([k,lab,u])=>`<label class="econf"><span>${lab}</span><input type="number" inputmode="decimal" data-econ="${k}" value="${ECON[k]}" min="0" step="any"><small>${u}</small></label>`).join("")
+    +f.map(([k,lab,u])=>`<label class="econf"><span>${lab}</span><input type="number" inputmode="decimal" data-econ="${k}" value="${k==="milkKg"&&!ECON[k]?"":ECON[k]}"${k==="milkKg"?' placeholder="비우면 조견표"':""} min="0" step="any"><small>${u}</small></label>`).join("")
     +`</div><div class="econbtns"><button type="button" class="btn primary" id="econSave">저장</button><button type="button" class="btn" id="econReset">기본값</button></div>`
     +`<div class="muted" style="font-size:12.5px;margin-top:8px">이 기기에 저장됩니다. 변경하면 종합진단 추정 손실액이 바로 다시 계산됩니다.</div></div></details>`}
 
@@ -2922,7 +2928,7 @@ function farmTests(f){f=(f||"").trim();const L=Object.entries(milcoDocs).filter(
   return L}
 function curTest(farm){const f=(farm??cur.farm).trim(),ts=farmTests(f);if(!ts.length)return{ts};const t=ts.find(x=>x.id===selTest[f])||ts[0];return{ts,t,prev:ts[ts.indexOf(t)+1]||null}}
 const factsCache=new Map();
-function factsOf(t){const k=t.id+"|"+(t.uploadedAt||0)+"|"+t.baseDate;if(!factsCache.has(k))factsCache.set(k,milcoFacts(t.cows||[],t.baseDate));return factsCache.get(k)}
+function factsOf(t){const k=t.id+"|"+(t.uploadedAt||0)+"|"+t.baseDate;if(!factsCache.has(k))factsCache.set(k,Object.assign(milcoFacts(t.cows||[],t.baseDate),{farm:t.farm}));return factsCache.get(k)}
 function cowChips(ids,max=60){if(!ids||!ids.length)return`<span class="muted">해당 없음</span>`;return ids.slice(0,max).map(id=>`<button type="button" class="chip cowchip" data-cow="${esc(id)}">${esc(id)}</button>`).join("")+(ids.length>max?`<span class="muted">외 ${ids.length-max}두</span>`:"")}
 function judgePill(k,v){const r=IND_MAP[k][5];if(!r||v==null)return`<span class="pill n">–</span>`;return r(v)?`<span class="pill g">양호</span>`:`<span class="pill b">개선필요</span>`}
 const mmdd=s=>s?s.slice(2).replace(/-/g,"."):"–";
@@ -3772,7 +3778,7 @@ function farmTodo(f){const T=today(),now=Date.now(),sx=sxLatest(f,""),Y=breedSyn
   o.contact=Math.max(0,...A);o.touch=Math.max(o.contact,...I);o.newTest=t&&age<=14&&Date.parse(t.testDate)>o.touch?t.testDate:"";
   return o}
 /* 이익: 화면의 손실 단가(ECON)로 낸 추정치. 계산 근거를 항상 같이 적습니다 */
-const hEcon={heat:n=>n*21*ECON.dayOpen,long:n=>n*30*ECON.dayOpen,drop:l=>l*ECON.milkKg};
+const hEcon={heat:n=>n*21*ECON.dayOpen,long:n=>n*30*ECON.dayOpen,drop:(l,f)=>l*milkLOf(f)};
 /* 집유 체세포는 유량 × 체세포로 섞이므로, 최근 검정에서 몫이 큰 소 3두를 짚습니다. 검정이 오래됐거나 쏠림이 없으면 소를 지목하지 않습니다 */
 function sccTop(o){const t=farmTests(o.f).find(x=>(x.cows||[]).length),C=t&&!o.old?t.cows.filter(c=>num(c.scc)>0&&num(c.milk)>0).map(c=>[c.id,num(c.scc)*num(c.milk),num(c.scc)]).sort((a,b)=>b[1]-a[1]):[],s=C.reduce((a,c)=>a+c[1],0),T=C.filter(c=>c[2]>=HR.scc).slice(0,3),p=s?T.reduce((a,c)=>a+c[1],0)/s*100:0;
   return T.length&&p>=25?`${hMd(t.testDate)} 검정에서 ${T.map(c=>c[0]).join(", ")}번이 목장 체세포의 ${fmt(p,0)}%를 차지했어요. 이 소부터 유방염 검사를 해 주세요.`:"높은 소부터 유방염 검사를 해 주세요."}
@@ -3782,7 +3788,7 @@ function farmCore(o){const hs=new Set(o.heat.map(x=>x[0])),nh=a=>a.filter(x=>!hs
   if(o.heat.length)add("heat",`수정 적기 ${o.heat.length}두`,`${ids(o.heat)} 지금이 수정할 때예요. 오늘 놓치지 마세요.`,hEcon.heat(o.heat.length),`21일, 공태 1일 ${ECON.dayOpen.toLocaleString()}원`);
   if(o.fresh.length)add("fresh",`분만 직후 이상 ${o.fresh.length}두`,`${ids(o.fresh)} 분만한 지 얼마 안 됐는데 이상 신호가 있어요. 체온과 사료 먹는 모습을 먼저 봐 주세요.`);
   if(o.temp.length)add("temp",`체온 상승 ${o.temp.length}두`,`${ids(o.temp)} 체온이 올랐어요. 유방과 호흡을 확인해 주세요.`);
-  if(o.drop)add("drop",`납유량 ${fmt(-o.drop.pc,1)}% 감소`,`${hMd(o.drop.day)} 납유량이 ${fmt(o.drop.v,0)}ℓ로 앞 7일 평균보다 ${fmt(o.drop.l,0)}ℓ 줄었어요. 사료, 물, 아픈 소를 확인해 주세요.`,hEcon.drop(o.drop.l),`유대 ${ECON.milkKg.toLocaleString()}원`);
+  if(o.drop)add("drop",`납유량 ${fmt(-o.drop.pc,1)}% 감소`,`${hMd(o.drop.day)} 납유량이 ${fmt(o.drop.v,0)}ℓ로 앞 7일 평균보다 ${fmt(o.drop.l,0)}ℓ 줄었어요. 사료, 물, 아픈 소를 확인해 주세요.`,hEcon.drop(o.drop.l,o.f),`유대 ${milkLOf(o.f).toLocaleString()}원/ℓ`);
   else if(o.trend!=null&&o.trend<=-HR.trend){const l=o.milk.q-o.milk.w;add("trend",`납유량 한 주 새 ${fmt(-o.trend,1)}% 감소`,`최근 7일 하루 평균 ${fmt(o.milk.w,0)}ℓ로 앞 주보다 ${fmt(l,0)}ℓ 줄었어요. 건유 들어간 소가 있는지 먼저 보고, 착유 두수가 그대로면 사료와 물을 확인해 주세요.`)}
   if(o.calv.length)add("calv",`분만 임박 ${o.calv.length}두`,`${ids(o.calv)} 분만이 가까워요. 분만방을 준비해 주세요.`);
   if(o.preg.length)add("preg",`임신감정 ${o.preg.length}두`,`${ids(o.preg)} 임신감정을 이번 주에 해 주세요.${o.live?"":" 이미 하셨으면 결과만 알려 주세요."}`);
@@ -3813,10 +3819,10 @@ function hGroup(k,list,open,u){const g={};list.forEach(x=>(g[x.f]=g[x.f]||[]).pu
   return`<p class="h-s">${G.slice(0,4).map(([f,v])=>`${esc(hCut(f))} <b class="num">${v.length}</b>`).join(" · ")}${G.length>4?` 외 ${G.length-4}곳`:""}</p><button type="button" class="h-m" data-hm="${k}">${open?"접기":"목장별 소 번호 보기"}</button>${open?G.map(([f,v])=>`<div class="h-g"><button type="button" class="h-f" data-hgo="${esc(f)}">${esc(f)} ${v.length}두</button><div>${v.map(x=>`<span>${hCow(f,x.id)}<small>${esc(u(x.n)+(x.ask?", 임신 확인":""))}</small></span>`).join(" ")}</div></div>`).join(""):""}`}
 function homeHtml(A){const all=(k,t)=>A.flatMap(o=>o[k].map(x=>({f:o.f,id:x[0],n:x[1],ask:x[2],t:(t?t(x[1]):x[1])+(x[2]?", 임신 확인":"")}))),cost=v=>v.toLocaleString();
   const tm=d=>`${hYmd(d)===today()?"오늘":`${d.getMonth()+1}/${d.getDate()}`} ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}부터`;
-  if(homeSeg==="d"){const heat=all("heat",tm).sort((a,b)=>b.n-a.n),drop=A.filter(o=>o.drop).map(o=>({f:o.f,t:`${fmt(o.drop.v,0)}ℓ, ${fmt(o.drop.pc,1)}%`})),dl=A.reduce((s,o)=>s+(o.drop?o.drop.l:0),0),sick=A.reduce((s,o)=>s+o.sick,0);
+  if(homeSeg==="d"){const heat=all("heat",tm).sort((a,b)=>b.n-a.n),drop=A.filter(o=>o.drop).map(o=>({f:o.f,t:`${fmt(o.drop.v,0)}ℓ, ${fmt(o.drop.pc,1)}%`})),dl=A.reduce((s,o)=>s+(o.drop?hEcon.drop(o.drop.l,o.f):0),0),sick=A.reduce((s,o)=>s+o.sick,0);
     const h=hItem("heat","r","수정 적기",heat,"두",{won:won(hEcon.heat(heat.length)),cn:"놓치면 잃는 돈 (추정)"})
       +hItem("fresh","r","분만 직후 이상 신호",all("fresh"),"두")+hItem("temp","r","체온 상승",all("temp"),"두")+hItem("calv","r","분만 임박",all("calv",hDay),"두")
-      +hItem("drop","r","납유량 급감",drop,"곳",{won:won(hEcon.drop(dl)),cn:"하루에 잃는 돈 (추정)"})+hItem("late","a","수정했는지 확인",all("late",()=>"적기가 24시간 지남"),"두");
+      +hItem("drop","r","납유량 급감",drop,"곳",{won:won(dl),cn:"하루에 잃는 돈 (추정)"})+hItem("late","a","수정했는지 확인",all("late",()=>"적기가 24시간 지남"),"두");
     return(h||`<p class="h-none">오늘 급한 일은 없어요.</p>`)+(sick?`<button type="button" class="h-m" data-al="all">그 밖의 건강 알림까지 모두 보기</button>`:"")}
   if(homeSeg==="w"){const pr=v=>A.filter(o=>o.live===v).flatMap(o=>o.preg.map(x=>({f:o.f,id:x[0],n:x[1]}))),scc=A.filter(o=>o.scc&&o.scc.v>HR.scc).sort((a,b)=>b.scc.v-a.scc.v).map(o=>({f:o.f,t:`${fmt(o.scc.v/10,1)}만 (${o.scc.m}월 ${o.scc.w}주)`})),dn=n=>n+"일";
     return hItem("preg","r","임신감정 할 소",pr(true),"두",{u:dn,note:`수정한 지 ${HR.preg}~${HR.pregMax}일 된 소예요. 미임신이면 한 마리에 하루 ${cost(ECON.dayOpen)}원씩 잃어요.`})
@@ -3834,7 +3840,7 @@ function renderHome(){const V=$("#v-home");if(!V||V.hidden)return;const S=[["d",
   const seg=`<div class="seg2 h-seg">${S.map(([k,l])=>`<button type="button" data-hseg="${k}" class="${k===homeSeg?"on":""}" aria-pressed="${k===homeSeg}">${l}</button>`).join("")}</div>`;
   if(!HX.ready){V.innerHTML=seg+`<div class="card muted">최신 자료를 확인하고 있어요…</div>`;return}
   if(homeSeg==="v"){V.innerHTML=seg+(HX.offline?`<div class="notice">인터넷이 약해 이 기기에 저장된 자료로 보여 드려요. 최신이 아닐 수 있어요.</div>`:"")+`<div class="h-list v-list">${vtFarm?vetFarm(vtFarm):vetHome()}</div>`;return}
-  V.innerHTML=seg+(HX.offline?`<div class="notice">인터넷이 약해 이 기기에 저장된 자료로 보여 드려요. 최신이 아닐 수 있어요.</div>`:"")+`<div class="h-list">${homeHtml(homeData())}</div><p class="muted h-foot">금액은 추정치예요. 공태 하루 ${ECON.dayOpen.toLocaleString()}원, 유대 ${ECON.milkKg.toLocaleString()}원으로 계산했어요.</p>`}
+  V.innerHTML=seg+(HX.offline?`<div class="notice">인터넷이 약해 이 기기에 저장된 자료로 보여 드려요. 최신이 아닐 수 있어요.</div>`:"")+`<div class="h-list">${homeHtml(homeData())}</div><p class="muted h-foot">금액은 추정치예요. 공태 하루 ${ECON.dayOpen.toLocaleString()}원, 유대는 ${ECON.milkKg>0?ECON.milkKg.toLocaleString()+"원":"목장별 유성분에 맞춘 조견표 단가"}로 계산했어요.</p>`}
 let homeT=0;function homeSoon(){clearTimeout(homeT);homeT=setTimeout(renderHome,120)}
 async function homeClick(e){const q=s=>e.target.closest(s);let b;
   if(b=q("[data-hseg]")){homeSeg=b.dataset.hseg;vtFarm="";renderHome();return}

@@ -13,7 +13,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
 <script src="config.js"></script>
-<script src="pricevault.js"></script>
+<script src="pricevault.js"></script><script src="milkprice.js"></script>
 <style>
 :root{
   --bg:#eef1f5; --panel:#fff; --ink:#1f2630; --muted:#556070; --line:#dfe4ea;
@@ -1146,7 +1146,9 @@ function applyCow(c){HSRC=c.src||null;
   ADJ=[0,1].map(i=>({...((Array.isArray(c.adj)&&c.adj[i])||{})}));
   if(c.nMilk!=null&&c.nMilk!=="")$("#bMilk").value=c.nMilk;
   /* 자릿수를 잘못 넣은 유대가격은 불러오지 않고, 다른 목장으로 따라가지 않게 비웁니다 */
-  const okP=v=>{v=num(v);return v>=500&&v<=3000},P=$("#bMilkP");if(okP(c.nMilkP))P.value=c.nMilkP;else if(P.value&&!okP(P.value))P.value=""}
+  const okP=v=>{v=num(v);return v>=500&&v<=3000},P=$("#bMilkP");if(okP(c.nMilkP))P.value=c.nMilkP;else{P.value="";mpFill()}}
+/* 저장한 유대가격이 없으면 최근 유성분·세균수로 조견표 단가를 채웁니다. 읽는 동안 목장을 바꾸거나 직접 넣으면 그대로 둡니다 */
+async function mpFill(){const f=curFarm;if(!f)return;try{const s=await col("milk").where("farm","==",f).get(),r=MilkPrice.of(s.docs.map(d=>d.data()),f),P=$("#bMilkP");if(!r||curFarm!==f||P.value)return;P.value=r.kg;recalcBuild();renderNut()}catch(_){}}
 /* ---------- 영양 균형: 원료를 고치면서 바로 보는 한 화면 ---------- */
 let nbMode="d",nbCmp="";
 const NBN={dm:"건물 섭취",nel:"에너지 NEL",cp:"조단백 CP",sp:"용해성 SP",rdp:"분해성 RDP",rup:"비분해 RUP",lys:"라이신",met:"메치오닌",nfc:"NFC",fat:"지방",ndf:"NDF",adf:"ADF",rndf:"조사료 NDF",ca:"칼슘 Ca",p:"인 P"};
