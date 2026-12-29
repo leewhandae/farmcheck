@@ -1315,7 +1315,7 @@ function reportText(data,id){
   return L.join("\n");
 }
 /* ---------- 새 버전 알림: 고칠 때마다 APP_VER를 올리면, 열려 있는 앱에 '새로고침' 안내가 뜹니다 ---------- */
-const APP_VER="2026-12-29.1";
+const APP_VER="2026-12-29.2";
 async function checkVersion(){try{const t=await fetch(location.pathname+"?vc="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=t.match(/const APP_VER="([^"]+)"/);if(m&&m[1]!==APP_VER)$("#verBanner").hidden=false}catch(e){}}
 /* 휴대폰에서 앱을 오래 뒤에 두면 서버 연결이 끊긴 채 화면이 예전 자료에 머무를 수 있어, 돌아올 때 다시 연결합니다 */
 let hidAt=0;
@@ -2007,14 +2007,35 @@ function rationCalc(items){let asfed=0,dmi=0,cost=0,fndf=0,noPrice=0;const K=["n
 function rationTargets(milk){milk=milk||30;const hi=milk>=35,mid=milk>=25;
   return[["moist","수분 함량(%)",0,37,40],["nel","NEL(Mcal/kg)",2,hi?1.65:mid?1.60:1.52,hi?1.75:mid?1.72:1.65],["cp","조단백 CP(%)",1,15,18],["ndf","NDF(%)",0,35,41],["fndf","조사료 NDF(%)",0,19,60],["adf","ADF(%)",1,19,23],["nfc","NFC(%)",1,28,38],["fat","지방(%)",1,3.5,6],["ca","칼슘 Ca(%)",2,0.60,1.0],["p","인 P(%)",2,0.32,0.45]]}
 /* 원료표의 자세한 성분(전분·당·단백 분획·미네랄·아미노산·DCAD)을 건물 기준으로 합칩니다. 성분이 빈 원료가 있으면 그 항목은 '자료 부족'으로 둡니다 */
-function rationCalcX(items){const K=["starch","sugar","rdp","rup","sp","ash","k","mg","na","s","lys","met","his","dcad","tdn","pendf"],s={},miss={};let dmi=0,ndfW=0,ndfdW=0;K.forEach(k=>s[k]=0);
+const RX_TM=["cu","zn","se","mn","co","i","fe"];
+function rationCalcX(items){const K=["starch","sugar","rdp","rup","sp","ash","k","mg","na","s","lys","met","his","dcad","tdn","pendf","ufa",...RX_TM],s={},miss={};let dmi=0,ndfW=0,ndfdW=0;K.forEach(k=>s[k]=0);
   (items||[]).forEach(r=>{const f=feedOf(r)||{},kg=+r.kg||0,dmk=kg*(f.dm==null?100:f.dm)/100;if(!(dmk>0))return;dmi+=dmk;const small=dmk<=(f.type==="첨가제"?.35:0);
-    K.forEach(k=>{const v=f[k];if(v!=null&&v!==""&&!isNaN(+v))s[k]+=dmk*v;else if(!small)miss[k]=1});
+    /* 미량광물은 프리믹스 같은 첨가제가 주된 공급원이라 첨가제에 값이 없으면 '자료 부족'으로 둡니다 */
+    K.forEach(k=>{const v=f[k];if(v!=null&&v!==""&&!isNaN(+v))s[k]+=dmk*v;else if(!small||RX_TM.includes(k))miss[k]=1});
     const nd=+f.ndf||0;if(nd>0){ndfW+=dmk*nd;if(f.ndfd!=null&&!isNaN(+f.ndfd))ndfdW+=dmk*nd*f.ndfd;else if(!small)miss.ndfd=1}});
   const d=dmi||1,o={dmi,miss};K.forEach(k=>o[k]=s[k]/d);o.ndfd=ndfW?ndfdW/ndfW:null;return o}
-/* 자세한 성분 권장 범위(건물 기준, 일반 비유우). NASEM 2021과 대학 사양 지침의 흔한 범위 */
-function rationTargetsX(milk){milk=milk||30;const lo=milk<25;
-  return[["starch","전분 (%)",1,lo?18:20,lo?25:28],["sugar","당 (%)",1,4,7],["rdp","분해성 단백 RDP (%)",1,9.5,11.5],["rup","비분해성 단백 RUP (%)",1,lo?4.5:5,lo?6.5:7.5],["spcp","용해성 단백 (CP 대비 %)",0,25,38],["pendf","유효 NDF peNDF (%)",1,21,null],["k","칼륨 K (%)",2,1.0,1.5],["mg","마그네슘 Mg (%)",2,0.30,0.45],["na","나트륨 Na (%)",2,0.20,0.45],["s","황 S (%)",2,0.20,0.30],["dcad","DCAD (meq/100g)",0,25,45]]}
+/* 자세한 성분 기준: 항목마다 [권장 하한, 권장 상한, 안전 하한, 안전 상한](건물 기준, null은 없음).
+   mix = 혼합안(2026-12-29 관리자 결정: MAX 두 단계 구조 + 항목별 근거 나은 값), max = MAX(카길) 착유우 그룹 값, app = 앱 기존 값. 화면에서 언제든 바꿀 수 있음 */
+const RX_STD_NAME={mix:"혼합안",max:"MAX 값",app:"앱 기존 값"};
+function rxStd(){try{const v=localStorage.getItem("rStd");return RX_STD_NAME[v]?v:"mix"}catch(e){return"mix"}}
+function rationTargetsX(milk,std){milk=milk||30;const lo=milk<25;std=std||rxStd();
+  const TM={cu:[12,30,10.5,35],zn:[48,390,null,400],se:[0.3,2,0.25,2],mn:[48,350,31,2000],co:[0.12,1.13,null,null],i:[0.5,8,0.42,10],fe:[19,450,17,500]};
+  const V={
+    app:{starch:[lo?18:20,lo?25:28,null,null],sugar:[4,7,null,null],rdp:[9.5,11.5,null,null],rup:[lo?4.5:5,lo?6.5:7.5,null,null],k:[1.0,1.5,null,null],mg:[0.30,0.45,null,null],na:[0.20,0.45,null,null],s:[0.20,0.30,null,null],dcad:[25,45,null,null],ufa:[null,4,null,5]},
+    max:{starch:[18,25,null,27],sugar:[4.3,14,null,14],rdp:[9.4,11.0,null,null],rup:[4.7,6.5,null,null],k:[1.0,4.0,null,4.0],mg:[0.28,0.45,0.20,0.80],na:[0.235,null,0.213,null],s:[0.20,0.28,0.20,0.50],dcad:[0,null,null,null],ufa:[null,4,null,5]},
+    mix:{starch:[18,25,null,27],sugar:[4,7,null,14],rdp:[9.4,11.0,null,null],rup:[4.7,6.5,null,null],k:[1.0,2.5,null,4.0],mg:[0.28,0.45,0.20,0.80],na:[0.23,null,0.21,null],s:[0.20,0.28,null,0.50],dcad:[25,45,0,null],ufa:[null,4,null,5]}}[std];
+  const L=[["starch","전분 (%)",1],["sugar","당 (%)",1],["rdp","분해성 단백 RDP (%)",1],["rup","비분해성 단백 RUP (%)",1],["spcp","용해성 단백 (CP 대비 %)",0],["pendf","유효 NDF peNDF (%)",1],["ufa","불포화지방 (%)",1],["k","칼륨 K (%)",2],["mg","마그네슘 Mg (%)",2],["na","나트륨 Na (%)",2],["s","황 S (%)",2],["dcad","DCAD (meq/100g)",0],["cu","구리 Cu (mg/kg)",1],["zn","아연 Zn (mg/kg)",0],["se","셀레늄 Se (mg/kg)",2],["mn","망간 Mn (mg/kg)",0],["co","코발트 Co (mg/kg)",2],["i","요오드 I (mg/kg)",2],["fe","철 Fe (mg/kg)",0]];
+  const R={...V,spcp:[25,38,null,null],pendf:[21,null,null,null],...TM};
+  return L.map(([k,lab,dec])=>[k,lab,dec,...R[k]])}
+/* 판정: 권장 안 = 양호, 권장 밖이지만 안전 한계 안 = 조금 부족/조금 많음, 안전 한계 밖(안전 한계가 없으면 권장 밖) = 부족/과잉 */
+function rxJudge(v,lo,hi,slo,shi){if(lo!=null&&v<lo)return slo!=null&&v>=slo?["조금 부족","w"]:["부족","b"];if(hi!=null&&v>hi)return shi!=null&&v<=shi?["조금 많음","w"]:["과잉","b"];return["양호","g"]}
+const rxRng=(lo,hi,dec)=>lo==null?`${fmt(hi,dec)} 이하`:hi==null?`${fmt(lo,dec)} 이상`:`${fmt(lo,dec)}~${fmt(hi,dec)}`;
+/* 바로 쓸 수 있는 보충량: 원료표의 실제 성분으로 권장 하한까지 필요한 g을 계산 */
+function rxFix(k,v,lo,dmi){const byCode=c=>libList().find(f=>String(f.code)===c);if(lo==null||!(dmi>0)||!(v<lo))return"";
+  if(k==="mg"){const f=byCode("AD02");if(f&&f.mg>0)return` → ${esc(f.name)} 약 ${Math.ceil((lo-v)*dmi*1000/f.mg)}g/두 더`}
+  if(k==="na"){const f=byCode("20007");if(f&&f.na>0)return` → ${esc(f.name)} 약 ${Math.ceil((lo-v)*dmi*1000/f.na)}g/두 더`}
+  if(k==="dcad"){const f=byCode("AD01");if(f&&f.dcad>0)return` → ${esc(f.name)} 약 ${Math.ceil((lo-v)*dmi*1000/f.dcad)}g/두 더`}
+  if(k==="starch")return" → 곡류(마이크로콘·스팀플레이크) 늘리기";if(k==="rup")return" → 보호 단백(소이플러스 등) 늘리기";if(k==="rdp")return" → 분해성 단백(대두박 등) 늘리기";if(k==="sugar")return" → 당밀·비트펄프 늘리기";return""}
 /* 젖소 요구량: NASEM 2021 건물섭취·NEL, 대사단백(MP)은 NRC 2001 간이식. 목장 최근 검정의 유지방·유단백·비유일수·경산우 비율을 씁니다 */
 function herdForReq(f){const t=farmTests(f)[0];if(!t||!Array.isArray(t.cows))return null;const num=v=>{const n=parseFloat(v);return isNaN(n)?0:n};const C=t.cows.filter(c=>num(c.milk)>0);if(C.length<3)return null;
   const W=C.reduce((a,c)=>a+num(c.milk),0),wf=C.filter(c=>num(c.fat)>0),wp=C.filter(c=>num(c.prot)>0),wd=C.filter(c=>num(c.dim)>0),wpar=C.filter(c=>num(c.parity)>0);
@@ -2022,8 +2043,11 @@ function herdForReq(f){const t=farmTests(f)[0];if(!t||!Array.isArray(t.cows))ret
   return{date:t.testDate,n:C.length,fat:avgW(wf,"fat"),prot:avgW(wp,"prot"),dim:wd.length?wd.reduce((a,c)=>a+num(c.dim),0)/wd.length:null,multi:wpar.length?wpar.filter(c=>num(c.parity)>=2).length/wpar.length:null,milk:W/C.length}}
 function renderDeep(c,RI,milk,f){const box=$("#rDeep"),nn=$("#rDeepN");if(!box)return;if(!c.dmi){box.innerHTML=`<div class="muted">배합을 입력하면 자세한 성분과 요구량이 나옵니다.</div>`;if(nn)nn.textContent="";return}
   const X=rationCalcX(RI),T=rationTargetsX(milk),val={...X,spcp:c.cpD&&!X.miss.sp?X.sp/c.cpD*100:null},miss={...X.miss};if(X.miss.sp)miss.spcp=1;
-  let bad=0,ms=0;const rows=T.map(([k,lab,dec,lo,hi])=>{const v=val[k],no=!!miss[k]||v==null;const st=no?"자료 부족":v<lo?"부족":hi!=null&&v>hi?"과잉":"양호";if(no)ms++;else if(st!=="양호")bad++;const cls=st==="양호"?"g":st==="부족"?"b":"w";
-    return `<li><span class="clab">${lab}</span><b class="num cval">${no?"-":fmt(v,dec)}</b><span class="pill ${cls}">${st}</span><small class="muted crng">권장 ${fmt(lo,dec)}${hi==null?" 이상":"~"+fmt(hi,dec)}</small></li>`}).join("");
+  let bad=0,ms=0;const todo=[];const rows=T.map(([k,lab,dec,lo,hi,slo,shi])=>{const v=val[k],no=!!miss[k]||v==null;const [st,cls]=no?["자료 부족","w"]:rxJudge(v,lo,hi,slo,shi);if(no)ms++;else if(st!=="양호"){bad++;todo.push(`<li><b>${lab.replace(/\(.*\)/,"").trim()} ${st}</b> <span class="num">${fmt(v,dec)}</span> (권장 ${rxRng(lo,hi,dec)})${st.includes("부족")?rxFix(k,v,lo,c.dmi):""}</li>`)}
+    const safe=slo!=null||shi!=null?` · 안전 ${slo==null?"":fmt(slo,dec)}~${shi==null?"":fmt(shi,dec)}`:"";
+    return `<li><span class="clab">${lab}</span><b class="num cval">${no?"-":fmt(v,dec)}</b><span class="pill ${cls}">${st}</span><small class="muted crng">권장 ${rxRng(lo,hi,dec)}${safe}</small></li>`}).join("");
+  const std=rxStd(),sel=`<label class="econf" style="margin:0 0 10px"><span>판정 기준</span><select id="rStd">${Object.entries(RX_STD_NAME).map(([k,n])=>`<option value="${k}"${k===std?" selected":""}>${n}</option>`).join("")}</select></label>`,
+    top=todo.length?`<div style="margin:0 0 10px"><h3 style="margin:0 0 6px">고칠 것 ${todo.length}개</h3><ul class="rx-n" style="margin:0">${todo.join("")}</ul></div>`:`<p style="margin:0 0 10px"><b>확인된 항목은 모두 권장 범위예요.</b></p>`;
   const ref=[];if(X.ndfd!=null&&!miss.ndfd)ref.push(`NDF 소화율 <b class="num">${fmt(X.ndfd,0)}</b>%`);if(!miss.tdn)ref.push(`TDN <b class="num">${fmt(X.tdn,1)}</b>%`);if(!miss.ash)ref.push(`회분 <b class="num">${fmt(X.ash,1)}</b>%`);
   if(!miss.lys&&!miss.met&&c.cpD){ref.push(`라이신 <b class="num">${fmt(X.lys/c.cpD*100,2)}</b>% CP`);ref.push(`메티오닌 <b class="num">${fmt(X.met/c.cpD*100,2)}</b>% CP`);if(X.met>0)ref.push(`라이신:메티오닌 <b class="num">${fmt(X.lys/X.met,1)}</b>:1`)}
   if(nn){nn.textContent=bad?`벗어남 ${bad}개`:ms?`자료 부족 ${ms}개`:"모두 양호";nn.parentElement.className=bad||ms?"w":""}
@@ -2041,7 +2065,8 @@ function renderDeep(c,RI,milk,f){const box=$("#rDeep"),nn=$("#rDeepN");if(!box)r
       +`<div class="ln"><div><b>건물섭취량</b><span>배합 ${fmt(c.dmi,1)}kg · 예측 ${fmt(dmiP,1)}kg</span></div><b class="num" style="color:var(--${Math.abs(c.dmi-dmiP)/dmiP<=0.08?"good":"warn"})">${c.dmi>=dmiP?"+":""}${fmt(c.dmi-dmiP,1)}kg</b></div>`
       +(nelS==null?`<p class="muted">NEL 성분이 빈 원료가 있어 에너지는 계산하지 않았어요.</p>`:`<div class="ln"><div><b>에너지 NEL</b><span>공급 ${fmt(nelS,1)} · 필요 ${fmt(nelR,1)} Mcal</span></div><b class="num" style="color:var(--${nelS>=nelR?"good":"bad"})">${nelS>=nelR?"+":""}${fmt(nelS-nelR,1)}</b></div><div class="ln"><div><b>에너지 기준으로 낼 수 있는 유량</b></div><b class="num">${fmt(eMilk,1)}kg</b></div>`)
       +mp+`<p class="muted" style="margin:8px 0 0;font-size:12.5px">근거: ${esc(H.date||"")} 검정 착유 ${H.n}두(유지방 ${fmt(H.fat,2)}%, 유단백 ${fmt(H.prot,2)}%, 비유일수 ${fmt(H.dim,0)}일, 경산우 ${H.multi==null?"정보 없음(65%로 가정)":fmt(H.multi*100,0)+"%"}), 체중 ${fmt(bw,0)}kg·BCS ${fmt(bcs,2)}. 건물섭취·NEL은 NASEM 2021, 대사단백은 NRC 2001 간이식(사료 소화율 할인 없음). 임신 요구량은 넣지 않았어요.</p>`}
-  box.innerHTML=`<ol class="chklist">${rows}</ol>`+(ref.length?`<p style="margin:10px 0 0;font-size:14px">${ref.join(" · ")} <small class="muted">(참고값)</small></p>`:"")+(ms?`<p class="muted" style="margin:6px 0 0">원료 성분이 비어 확인하지 못한 항목이 ${ms}개 있어요. 원료표에 성분을 넣으면 나옵니다.</p>`:"")+req}
+  box.innerHTML=sel+top+`<details><summary>전체 ${T.length}항목 보기</summary><ol class="chklist">${rows}</ol></details>`+(ref.length?`<p style="margin:10px 0 0;font-size:14px">${ref.join(" · ")} <small class="muted">(참고값)</small></p>`:"")+(ms?`<p class="muted" style="margin:6px 0 0">원료 성분이 비어 확인하지 못한 항목이 ${ms}개 있어요. 원료표에 성분을 넣으면 나옵니다.</p>`:"")+req+`<p class="muted" style="margin:8px 0 0;font-size:12.5px">판정 기준: ${RX_STD_NAME[std]}. 혼합안은 MAX의 권장·안전 한계 구조에, NDF·Ca·DCAD·K 상한은 앱(NASEM 2021) 값을 쓴 것이에요. 기준은 위에서 언제든 바꿀 수 있어요.</p>`;
+  const sl=$("#rStd");if(sl)sl.onchange=()=>{try{localStorage.setItem("rStd",sl.value)}catch(e){}recalcRation()}}
 function rationSig(items){return (items||[]).map(r=>`${r.name}|${+r.kg||0}|${+r.price||0}`).sort().join(";")}
 function rationDiff(curItems,baseItems){const map=a=>{const m={};(a||[]).forEach(r=>{m[r.name]={kg:+r.kg||0,price:+r.price||0}});return m};
   const A=map(baseItems),B=map(curItems);const added=[],removed=[],changed=[];
