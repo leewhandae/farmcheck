@@ -508,7 +508,7 @@ body.mr-on{overflow:hidden}
 
 /* 두수별 배합표 인쇄(#apx): PC 배합설계 '배합표'와 같은 색·순서 */
 #apx{position:fixed;inset:0;z-index:60;background:#eef1ee;overflow:auto;padding:0 0 30px}#apx[hidden]{display:none}body.apx-on{overflow:hidden}
-.apx-bar{position:sticky;top:0;display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap;padding:10px 14px;background:#fff;border-bottom:1px solid #d3dbd6;z-index:1}.apx-bar label{font-size:14px;font-weight:600}.apx-bar input{width:76px;min-height:38px;padding:4px 8px;border:1px solid #c4cec8;border-radius:8px;font-size:16px;text-align:right}.apx-sp{flex:1}
+.apx-bar{position:sticky;top:0;display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap;padding:10px 14px;background:#fff;border-bottom:1px solid #d3dbd6;z-index:1}.apx-bar label{font-size:14px;font-weight:600}.apx-bar select{min-height:38px;padding:4px 6px;border:1px solid #c4cec8;border-radius:8px;font-size:15px}.apx-bar input{width:76px;min-height:38px;padding:4px 8px;border:1px solid #c4cec8;border-radius:8px;font-size:16px;text-align:right}.apx-sp{flex:1}
 .apx-w{margin:10px 14px;font-size:13.5px;color:#6e4500}.apx-np{color:#46554d}
 .apx-pg{background:#fff;color:#17241d;margin:14px auto;padding:18px 20px;max-width:1100px;box-shadow:0 1px 4px rgba(0,0,0,.12);overflow-x:auto}
 .apx-pg h2{text-align:center;font-size:26px;margin:0 0 14px}
@@ -1331,7 +1331,7 @@ function reportText(data,id){
   return L.join("\n");
 }
 /* ---------- 새 버전 알림: 고칠 때마다 APP_VER를 올리면, 열려 있는 앱에 '새로고침' 안내가 뜹니다 ---------- */
-const APP_VER="2026-12-29.5";
+const APP_VER="2026-12-29.6";
 async function checkVersion(){try{const t=await fetch(location.pathname+"?vc="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=t.match(/const APP_VER="([^"]+)"/);if(m&&m[1]!==APP_VER)$("#verBanner").hidden=false}catch(e){}}
 /* 휴대폰에서 앱을 오래 뒤에 두면 서버 연결이 끊긴 채 화면이 예전 자료에 머무를 수 있어, 돌아올 때 다시 연결합니다 */
 let hidAt=0;
@@ -2254,7 +2254,9 @@ function apSet(f){const id=sanId(f),d=rationDocs["sheet_"+id];let l=null;try{l=J
   const S={...AP_SH0,...((l&&(!d||(l.at||0)>=(d.at||0))?l:d&&d.set)||{})};if(!S.grp)S.grp={on:true,name:AP_GN0,o:{}};S.tx=S.tx||{};return S}
 function apMilking(f){const t=herdTest(f);return t?(t.cows||[]).filter(c=>parseFloat(c.milk)>0).length||null:null}
 const apNm=s=>String(s||"").replace(/^반제품-(멀티믹스(?=.))?(#\d+)?/,"");
-function apSheet(f,items,S){const share=()=>{const t=S.t,a=S.split;if(t<1)return[1/t];if(!Array.isArray(a)||a.length!==t||a.some(v=>!(v>=0)))return Array(t).fill(1/t);const z=a.reduce((x,y)=>x+y,0);return z>0?a.map(v=>v/z):Array(t).fill(1/t)};
+/* 회차별 나눔 비율(합 1). 2일에 1회면 [2] */
+function apShare(S){const t=S.t,a=S.split;if(t<1)return[1/t];if(!Array.isArray(a)||a.length!==t||a.some(v=>!(v>=0)))return Array(t).fill(1/t);const z=a.reduce((x,y)=>x+y,0);return z>0?a.map(v=>v/z):Array(t).fill(1/t)}
+function apSheet(f,items,S){const share=()=>apShare(S);
   const rd=v=>{const st=v<10?Math.min(.1,S.r):v<S.r*5?Math.min(1,S.r):S.r;return Math.round(Math.round(v/st+1e-9)*st*100)/100};
   const isIn=(k,fd)=>{const o=S.grp&&S.grp.o||{};if(k in o)return o[k];return/반제품|단미사료/.test((fd.sub||"")+(fd.name||""))};
   const m=new Map;items.filter(r=>r.name&&+r.kg>0).forEach(r=>{const fd=feedOf(r)||{},k=String(fd.code||r.code||r.name),x=m.get(k);if(x){x.kg+=+r.kg;return}
@@ -2281,12 +2283,13 @@ function openRationPrint(){const f=(cur.farm||"").trim();if(!f)return;const item
   const S=apSet(f);const src=rationSrc(f),saved=rationDocs[sanId(f)],at=rationDirty?Date.now():(saved&&saved.at)||(src&&src.at)||Date.now();
   if(!(S.n>0))S.n=apMilking(f)||null;let o=$("#apx");if(!o){o=document.createElement("div");o.id="apx";document.body.appendChild(o)}
   const draw=()=>{const ok=S.n>0,P=ok?apSheet(f,items,S):null;
-    o.innerHTML=`<div class="apx-bar"><b>배합표 인쇄</b><label>지금 두수 <input type="number" inputmode="numeric" id="apxN" min="1" step="1" value="${S.n||""}"></label><label>두수 간격 <input type="number" inputmode="numeric" id="apxG" min="1" step="1" value="${S.hg||1}"></label><span class="apx-sp"></span><button class="btn primary" type="button" id="apxP"${ok?"":" disabled"}>인쇄 · PDF</button><button class="btn" type="button" id="apxX">닫기</button></div>
+    o.innerHTML=`<div class="apx-bar"><b>배합표 인쇄</b><label>지금 두수 <input type="number" inputmode="numeric" id="apxN" min="1" step="1" value="${S.n||""}"></label><label>두수 간격 <input type="number" inputmode="numeric" id="apxG" min="1" step="1" value="${S.hg||1}"></label><label>하루 배합 <select id="apxT">${[[0.5,"2일에 1회"],[1,"1회"],[2,"2회"],[3,"3회"],[4,"4회"],[5,"5회"],[6,"6회"]].map(([v,t])=>`<option value="${v}"${v===+S.t?" selected":""}>${t}</option>`).join("")}</select></label>${S.t>=2?apShare(S).map((v,i)=>`<label>${i+1}회 <input type="number" inputmode="numeric" class="apxS" data-i="${i}" min="0" max="100" step="1" value="${+(v*100).toFixed(1)}">%</label>`).join(""):""}<span class="apx-sp"></span><button class="btn primary" type="button" id="apxP"${ok?"":" disabled"}>인쇄 · PDF</button><button class="btn" type="button" id="apxX">닫기</button></div>
       ${rationDirty?`<p class="apx-w">아직 저장하지 않은 배합으로 만든 표예요. 저장한 뒤 인쇄하면 날짜가 맞아요.</p>`:""}${ok?apHtml(f,P,S,at):`<p class="apx-w">급여 두수를 넣으세요. (최근 검정 착유 두수가 없어요)</p>`}
-      <p class="apx-w apx-np">두수·간격·순서·멀티믹스 묶음은 PC 배합설계 '배합표'에서 저장한 설정을 따라요. 여기서 바꾼 두수는 인쇄에만 쓰고 저장하지 않아요.</p>`;
-    $("#apxN").onchange=e=>{const v=Math.round(+e.target.value);S.n=v>0?v:null;draw()};$("#apxG").onchange=e=>{const v=Math.round(+e.target.value);S.hg=v>0?v:1;draw()};
+      <p class="apx-w apx-np">두수·간격·배합 횟수·순서·멀티믹스 묶음은 PC 배합설계 '배합표'에서 저장한 설정을 따라요. 여기서 바꾼 두수·배합 횟수·회차 비율은 인쇄에만 쓰고 저장하지 않아요. 회차 비율이 서로 다르면 회차마다 한 장씩 나와요.</p>`;
+    $("#apxN").onchange=e=>{const v=Math.round(+e.target.value);S.n=v>0?v:null;draw()};$("#apxG").onchange=e=>{const v=Math.round(+e.target.value);S.hg=v>0?v:1;draw()};$("#apxT").onchange=e=>{const v=+e.target.value;S.t=v>0?v:1;if(!Array.isArray(S.split)||S.split.length!==S.t)S.split=null;draw()};
+    o.querySelectorAll(".apxS").forEach(el=>el.onchange=()=>{const a=apShare(S).map(v=>v*100);const v=+el.value;a[+el.dataset.i]=v>=0?v:0;S.split=a.reduce((x,y)=>x+y,0)>0?a:null;draw()});
     $("#apxX").onclick=()=>{o.hidden=true;document.body.classList.remove("apx-on")};
-    $("#apxP").onclick=()=>{const t=document.title;document.title=`${f}_배합표_${S.n}두_${new Date(at).toISOString().slice(0,10)}`;try{print()}finally{setTimeout(()=>document.title=t,500)}}};
+    $("#apxP").onclick=()=>{const t=document.title;document.title=`${f}_배합표_${S.n}두${S.t>1?"_하루"+S.t+"회":""}_${new Date(at).toISOString().slice(0,10)}`;try{print()}finally{setTimeout(()=>document.title=t,500)}}};
   draw();o.hidden=false;document.body.classList.add("apx-on");o.scrollTop=0}
 /* 제품 뒷면 사진으로 원료 등록: PC 배합설계의 등록 화면을 그대로 띄웁니다. 쓰던 배합은 그대로 남습니다 */
 const photoBtn=()=>readOnly||demo?"":`<button class="btn" type="button" id="rPhoto" style="width:100%;margin-top:10px;min-height:46px;background:#fff3d6;border-color:#e0b04a;color:#5c3a00">📷 제품 사진으로 새 원료 등록</button>`;
