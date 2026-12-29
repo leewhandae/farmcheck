@@ -1315,7 +1315,7 @@ function reportText(data,id){
   return L.join("\n");
 }
 /* ---------- 새 버전 알림: 고칠 때마다 APP_VER를 올리면, 열려 있는 앱에 '새로고침' 안내가 뜹니다 ---------- */
-const APP_VER="2026-12-28.1";
+const APP_VER="2026-12-29.1";
 async function checkVersion(){try{const t=await fetch(location.pathname+"?vc="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=t.match(/const APP_VER="([^"]+)"/);if(m&&m[1]!==APP_VER)$("#verBanner").hidden=false}catch(e){}}
 /* 휴대폰에서 앱을 오래 뒤에 두면 서버 연결이 끊긴 채 화면이 예전 자료에 머무를 수 있어, 돌아올 때 다시 연결합니다 */
 let hidAt=0;
@@ -2006,6 +2006,42 @@ function rationCalc(items){let asfed=0,dmi=0,cost=0,fndf=0,noPrice=0;const K=["n
   const d=dmi||1;return{asfed,dmi,cost,noPrice,miss,nelD:s.nel/d,cpD:s.cp/d,ndfD:s.ndf/d,adfD:s.adf/d,nfcD:s.nfc/d,fatD:s.fat/d,caD:s.ca/d,pD:s.p/d,fndfD:fndf/d}}
 function rationTargets(milk){milk=milk||30;const hi=milk>=35,mid=milk>=25;
   return[["moist","수분 함량(%)",0,37,40],["nel","NEL(Mcal/kg)",2,hi?1.65:mid?1.60:1.52,hi?1.75:mid?1.72:1.65],["cp","조단백 CP(%)",1,15,18],["ndf","NDF(%)",0,35,41],["fndf","조사료 NDF(%)",0,19,60],["adf","ADF(%)",1,19,23],["nfc","NFC(%)",1,28,38],["fat","지방(%)",1,3.5,6],["ca","칼슘 Ca(%)",2,0.60,1.0],["p","인 P(%)",2,0.32,0.45]]}
+/* 원료표의 자세한 성분(전분·당·단백 분획·미네랄·아미노산·DCAD)을 건물 기준으로 합칩니다. 성분이 빈 원료가 있으면 그 항목은 '자료 부족'으로 둡니다 */
+function rationCalcX(items){const K=["starch","sugar","rdp","rup","sp","ash","k","mg","na","s","lys","met","his","dcad","tdn","pendf"],s={},miss={};let dmi=0,ndfW=0,ndfdW=0;K.forEach(k=>s[k]=0);
+  (items||[]).forEach(r=>{const f=feedOf(r)||{},kg=+r.kg||0,dmk=kg*(f.dm==null?100:f.dm)/100;if(!(dmk>0))return;dmi+=dmk;const small=dmk<=(f.type==="첨가제"?.35:0);
+    K.forEach(k=>{const v=f[k];if(v!=null&&v!==""&&!isNaN(+v))s[k]+=dmk*v;else if(!small)miss[k]=1});
+    const nd=+f.ndf||0;if(nd>0){ndfW+=dmk*nd;if(f.ndfd!=null&&!isNaN(+f.ndfd))ndfdW+=dmk*nd*f.ndfd;else if(!small)miss.ndfd=1}});
+  const d=dmi||1,o={dmi,miss};K.forEach(k=>o[k]=s[k]/d);o.ndfd=ndfW?ndfdW/ndfW:null;return o}
+/* 자세한 성분 권장 범위(건물 기준, 일반 비유우). NASEM 2021과 대학 사양 지침의 흔한 범위 */
+function rationTargetsX(milk){milk=milk||30;const lo=milk<25;
+  return[["starch","전분 (%)",1,lo?18:20,lo?25:28],["sugar","당 (%)",1,4,7],["rdp","분해성 단백 RDP (%)",1,9.5,11.5],["rup","비분해성 단백 RUP (%)",1,lo?4.5:5,lo?6.5:7.5],["spcp","용해성 단백 (CP 대비 %)",0,25,38],["pendf","유효 NDF peNDF (%)",1,21,null],["k","칼륨 K (%)",2,1.0,1.5],["mg","마그네슘 Mg (%)",2,0.30,0.45],["na","나트륨 Na (%)",2,0.20,0.45],["s","황 S (%)",2,0.20,0.30],["dcad","DCAD (meq/100g)",0,25,45]]}
+/* 젖소 요구량: NASEM 2021 건물섭취·NEL, 대사단백(MP)은 NRC 2001 간이식. 목장 최근 검정의 유지방·유단백·비유일수·경산우 비율을 씁니다 */
+function herdForReq(f){const t=farmTests(f)[0];if(!t||!Array.isArray(t.cows))return null;const num=v=>{const n=parseFloat(v);return isNaN(n)?0:n};const C=t.cows.filter(c=>num(c.milk)>0);if(C.length<3)return null;
+  const W=C.reduce((a,c)=>a+num(c.milk),0),wf=C.filter(c=>num(c.fat)>0),wp=C.filter(c=>num(c.prot)>0),wd=C.filter(c=>num(c.dim)>0),wpar=C.filter(c=>num(c.parity)>0);
+  const avgW=(L,k)=>{const m=L.reduce((a,c)=>a+num(c.milk),0);return m?L.reduce((a,c)=>a+num(c.milk)*num(c[k]),0)/m:null};
+  return{date:t.testDate,n:C.length,fat:avgW(wf,"fat"),prot:avgW(wp,"prot"),dim:wd.length?wd.reduce((a,c)=>a+num(c.dim),0)/wd.length:null,multi:wpar.length?wpar.filter(c=>num(c.parity)>=2).length/wpar.length:null,milk:W/C.length}}
+function renderDeep(c,RI,milk,f){const box=$("#rDeep"),nn=$("#rDeepN");if(!box)return;if(!c.dmi){box.innerHTML=`<div class="muted">배합을 입력하면 자세한 성분과 요구량이 나옵니다.</div>`;if(nn)nn.textContent="";return}
+  const X=rationCalcX(RI),T=rationTargetsX(milk),val={...X,spcp:c.cpD&&!X.miss.sp?X.sp/c.cpD*100:null},miss={...X.miss};if(X.miss.sp)miss.spcp=1;
+  let bad=0,ms=0;const rows=T.map(([k,lab,dec,lo,hi])=>{const v=val[k],no=!!miss[k]||v==null;const st=no?"자료 부족":v<lo?"부족":hi!=null&&v>hi?"과잉":"양호";if(no)ms++;else if(st!=="양호")bad++;const cls=st==="양호"?"g":st==="부족"?"b":"w";
+    return `<li><span class="clab">${lab}</span><b class="num cval">${no?"-":fmt(v,dec)}</b><span class="pill ${cls}">${st}</span><small class="muted crng">권장 ${fmt(lo,dec)}${hi==null?" 이상":"~"+fmt(hi,dec)}</small></li>`}).join("");
+  const ref=[];if(X.ndfd!=null&&!miss.ndfd)ref.push(`NDF 소화율 <b class="num">${fmt(X.ndfd,0)}</b>%`);if(!miss.tdn)ref.push(`TDN <b class="num">${fmt(X.tdn,1)}</b>%`);if(!miss.ash)ref.push(`회분 <b class="num">${fmt(X.ash,1)}</b>%`);
+  if(!miss.lys&&!miss.met&&c.cpD){ref.push(`라이신 <b class="num">${fmt(X.lys/c.cpD*100,2)}</b>% CP`);ref.push(`메티오닌 <b class="num">${fmt(X.met/c.cpD*100,2)}</b>% CP`);if(X.met>0)ref.push(`라이신:메티오닌 <b class="num">${fmt(X.lys/X.met,1)}</b>:1`)}
+  if(nn){nn.textContent=bad?`벗어남 ${bad}개`:ms?`자료 부족 ${ms}개`:"모두 양호";nn.parentElement.className=bad||ms?"w":""}
+  /* 요구량 */
+  const H=herdForReq(f),bw=+($("#rBW")||{}).value||650,bcs=+($("#rBCS")||{}).value||3;let req="";
+  if(!H||H.fat==null||H.prot==null||H.dim==null||!milk){req=`<p class="muted" style="margin:6px 0 0">최근 검정의 유지방·유단백·비유일수나 유량이 없어 요구량을 계산하지 않았어요.</p>`}
+  else{const P=H.multi==null?0.65:H.multi,mek=0.0929*H.fat+0.0547*H.prot+0.0395*4.85,nem=0.10*Math.pow(bw,0.75);
+    const dmiP=((3.7+5.7*P)+0.305*milk*mek+0.022*bw+(-0.689-1.87*P)*bcs)*(1-(0.212+0.136*P)*Math.exp(-0.053*H.dim));
+    const nelS=c.miss.nel?null:c.dmi*c.nelD,nelR=nem+milk*mek,eMilk=nelS==null?null:(nelS-nem)/mek;
+    let mp="";if(!miss.tdn&&!miss.rdp&&!miss.rup){const mcp=Math.min(130*c.dmi*X.tdn/100,0.85*c.dmi*X.rdp*10),bmp=0.64*mcp,mpS=bmp+0.8*c.dmi*X.rup*10;
+      const mpM=4.1*Math.pow(bw,0.5)+0.2*Math.pow(bw,0.6)/0.67+(30*c.dmi-0.5*(bmp/0.8-bmp)),mpR=mpM+milk*H.prot*10/0.67,pMilk=(mpS-mpM)*0.67/(H.prot*10);
+      mp=`<div class="ln"><div><b>대사단백 MP</b><span>공급 ${Math.round(mpS).toLocaleString()}g · 필요 ${Math.round(mpR).toLocaleString()}g</span></div><b class="num" style="color:var(--${mpS>=mpR?"good":"bad"})">${mpS>=mpR?"+":""}${Math.round(mpS-mpR).toLocaleString()}g</b></div><div class="ln"><div><b>단백 기준으로 낼 수 있는 유량</b></div><b class="num">${fmt(pMilk,1)}kg</b></div>`}
+    else mp=`<p class="muted" style="margin:6px 0 0">TDN·RDP·RUP 성분이 빈 원료가 있어 대사단백은 계산하지 않았어요.</p>`;
+    req=`<h3 style="margin-top:14px">요구량 <small class="muted">두당 하루 · 유량 ${fmt(milk,1)}kg</small></h3>`
+      +`<div class="ln"><div><b>건물섭취량</b><span>배합 ${fmt(c.dmi,1)}kg · 예측 ${fmt(dmiP,1)}kg</span></div><b class="num" style="color:var(--${Math.abs(c.dmi-dmiP)/dmiP<=0.08?"good":"warn"})">${c.dmi>=dmiP?"+":""}${fmt(c.dmi-dmiP,1)}kg</b></div>`
+      +(nelS==null?`<p class="muted">NEL 성분이 빈 원료가 있어 에너지는 계산하지 않았어요.</p>`:`<div class="ln"><div><b>에너지 NEL</b><span>공급 ${fmt(nelS,1)} · 필요 ${fmt(nelR,1)} Mcal</span></div><b class="num" style="color:var(--${nelS>=nelR?"good":"bad"})">${nelS>=nelR?"+":""}${fmt(nelS-nelR,1)}</b></div><div class="ln"><div><b>에너지 기준으로 낼 수 있는 유량</b></div><b class="num">${fmt(eMilk,1)}kg</b></div>`)
+      +mp+`<p class="muted" style="margin:8px 0 0;font-size:12.5px">근거: ${esc(H.date||"")} 검정 착유 ${H.n}두(유지방 ${fmt(H.fat,2)}%, 유단백 ${fmt(H.prot,2)}%, 비유일수 ${fmt(H.dim,0)}일, 경산우 ${H.multi==null?"정보 없음(65%로 가정)":fmt(H.multi*100,0)+"%"}), 체중 ${fmt(bw,0)}kg·BCS ${fmt(bcs,2)}. 건물섭취·NEL은 NASEM 2021, 대사단백은 NRC 2001 간이식(사료 소화율 할인 없음). 임신 요구량은 넣지 않았어요.</p>`}
+  box.innerHTML=`<ol class="chklist">${rows}</ol>`+(ref.length?`<p style="margin:10px 0 0;font-size:14px">${ref.join(" · ")} <small class="muted">(참고값)</small></p>`:"")+(ms?`<p class="muted" style="margin:6px 0 0">원료 성분이 비어 확인하지 못한 항목이 ${ms}개 있어요. 원료표에 성분을 넣으면 나옵니다.</p>`:"")+req}
 function rationSig(items){return (items||[]).map(r=>`${r.name}|${+r.kg||0}|${+r.price||0}`).sort().join(";")}
 function rationDiff(curItems,baseItems){const map=a=>{const m={};(a||[]).forEach(r=>{m[r.name]={kg:+r.kg||0,price:+r.price||0}});return m};
   const A=map(baseItems),B=map(curItems);const added=[],removed=[],changed=[];
@@ -2037,6 +2073,7 @@ function renderRation(){const V=$("#v-ration");if(!V)return;if(rvMode==="a"){ren
     +fold("mix","배합비",it+`"rMixN"></i>`,`<div id="rList"${ed?" hidden":""}></div><button class="btn rep-more" type="button" id="rEdit" style="margin-top:12px"${ed?" hidden":""}>${readOnly?(noPrice()?"업체 보기":"단가·업체 보기"):"배합 고치기"}</button><div id="rEd"${ed?"":" hidden"}><div id="rRows"></div><div class="rbtns"><button class="btn r-add" type="button" id="rAdd">+ 원료 추가</button>${!readOnly?`<button class="btn r-save" type="button" id="rSave">배합 저장</button>`:`<span class="muted" style="align-self:center">보기 전용</span>`}</div>${photoBtn()}</div><div id="rTot"></div>`)
     +fold("calc","유량·유대 바꿔 계산","",`<div class="rx-in"><label class="econf"><span>두당 유량 (kg)</span><input type="number" inputmode="decimal" id="rMilk" min="0" step="any" value="${SB.milk?(+SB.milk).toFixed(1):""}" placeholder="유량"></label><label class="econf"><span>유대 (원/kg)</span><input type="number" inputmode="numeric" id="rMilkP" min="0" step="any" value="${SB.milkP||""}" placeholder="원/kg"></label></div><div class="muted">고치면 위 유사비가 바로 바뀌어요. 유량은 ${SB.fromSave?"저장할 때 쓴 값":"최근 검정 평균"}, 유대는 ${SB.savedP?"저장할 때 쓴 값":mpWhy(cur.farm)}이에요.<br>${SB.s?esc(SB.s.lab)+(SB.s.at?", "+new Date(SB.s.at).toLocaleDateString("ko"):""):"저장된 배합이 없어요. PC 배합설계에서 저장하거나 배합비에 원료를 넣으세요."}</div>`)
     +fold("nut","영양 점검",it+`"rNutN"></i>`,`<div id="rChk"></div>`)
+    +fold("deep","자세한 성분·요구량",it+`"rDeepN"></i>`,`<div class="rx-in"><label class="econf"><span>체중 (kg)</span><input type="number" inputmode="decimal" id="rBW" min="300" max="1000" step="any" value="650"></label><label class="econf"><span>BCS</span><input type="number" inputmode="decimal" id="rBCS" min="1" max="5" step="0.25" value="3"></label></div><div id="rDeep"></div>`)
     +fold("cost","사료비 자세히","",`${sh&&sh.r2!=null?`<h3>목장 전체</h3><div class="ln"><div><b>유사비</b><span>PC 계산표 ${esc(sh.date||"")}</span></div><b class="num">${fmt(sh.r2,1)}%</b></div><div class="ln"><div><b>하루 사료비</b></div><b class="num">${Math.round(sh.all).toLocaleString()}원</b></div><div class="ln"><div><b>육성·건유 사료비</b></div><b class="num">${sh.young?Math.round(sh.young).toLocaleString()+"원":"미입력"}</b></div>`:""}<h3>직전 배합과 비교</h3><div id="rDiff"></div><h3>업체별 사료비</h3><div id="rCo"></div>`)
     +(myRole==="owner"?fold("own","실제 단가 사료비",`<i style="font-style:normal" id="opN"></i>`,`<div id="opBox"></div>`):"")
     +fold("bench","다른 목장과 비교",it+`"rRank"></i>`,`<div id="rBench"></div>`)
@@ -2047,7 +2084,7 @@ function renderRation(){const V=$("#v-ration");if(!V)return;if(rvMode==="a"){ren
   const eb=$("#rEdit");if(eb)eb.onclick=()=>mixOpen(f);
   const add=$("#rAdd");if(add)add.onclick=()=>{curRation.push({name:"",kg:"",price:"",co:""});rationDirty=true;renderRationRows();recalcRation()};
   const sv=$("#rSave");if(sv)sv.onclick=saveRation;
-  const mk=$("#rMilk");if(mk)mk.oninput=recalcRation;$("#rMilkP").oninput=recalcRation;wireSibiList();
+  ["#rBW","#rBCS"].forEach(q=>{const e=$(q);if(e)e.oninput=recalcRation});  const mk=$("#rMilk");if(mk)mk.oninput=recalcRation;$("#rMilkP").oninput=recalcRation;wireSibiList();
   wireFeedPanel();wirePhoto();wireSeg()}
 /* 제품 뒷면 사진으로 원료 등록: PC 배합설계의 등록 화면을 그대로 띄웁니다. 쓰던 배합은 그대로 남습니다 */
 const photoBtn=()=>readOnly||demo?"":`<button class="btn" type="button" id="rPhoto" style="width:100%;margin-top:10px;min-height:46px;background:#fff3d6;border-color:#e0b04a;color:#5c3a00">📷 제품 사진으로 새 원료 등록</button>`;
@@ -2230,7 +2267,8 @@ function recalcRation(){opPaint();const opF=(cur.farm||"").trim(),RI=opItems(cur
       if(nu)nu.innerHTML=`<h3>영양에서 볼 것</h3>${O.length?`<ul class="rx-n">${O.map(x=>`<li><b>${x.lab.replace(/\(.*\)/,"").trim()} ${x.low?"부족":"과잉"}</b><span><b class="num" style="color:var(--${x.low?"bad":"warn"})">${fmt(x.v,x.dec)}</b> (권장 ${fmt(x.lo,x.dec)}${x.k==="fndf"?" 이상":"~"+fmt(x.hi,x.dec)})</span></li>`).join("")}</ul>`:`<p style="margin:0">${ms?"확인되는 항목은 모두 권장 범위예요.":"모두 권장 범위 안이에요."}</p>`}${ms?`<p class="muted" style="margin:6px 0 0">원료 성분이 없어 확인하지 못한 항목이 ${ms}개 있어요.</p>`:""}`;
       chk.innerHTML=`<ol class="chklist">`+T.map(([k,lab,dec,lo,hi])=>{const v=val[k];const st=c.miss[k]?"자료 부족":v<lo?"부족":v>hi&&k!=="fndf"?"과잉":"양호";const cls=st==="자료 부족"?"w":st==="양호"?"g":st==="과잉"?"w":"b";
         return `<li><span class="clab">${lab}</span><b class="num cval">${fmt(v,dec)}</b><span class="pill ${cls}">${st}</span><small class="muted crng">권장 ${fmt(lo,dec)}~${k==="fndf"?"↑":fmt(hi,dec)}</small></li>`}).join("")+`</ol>`
-        +`<div class="econ-note">일반 비유우 권장범위(건물 기준) 대비 간이 점검입니다. 수분 ${T[0][3]}~${T[0][4]}%는 TMR 건물섭취·선식(사료 고르기) 방지 기준 — 너무 묽으면 섭취 저하, 너무 건조하면 선식·분리. 완전 요구량 배합은 전용 프로그램을 쓰세요. 우유 NEL식·과잉 CP 지양은 NASEM 2021 기준.</div>`;}}}
+        +`<div class="econ-note">일반 비유우 권장범위(건물 기준) 대비 간이 점검입니다. 수분 ${T[0][3]}~${T[0][4]}%는 TMR 건물섭취·선식(사료 고르기) 방지 기준 — 너무 묽으면 섭취 저하, 너무 건조하면 선식·분리. 자세한 성분과 요구량은 아래 '자세한 성분·요구량'에 있어요. 우유 NEL식·과잉 CP 지양은 NASEM 2021 기준.</div>`;}}
+  try{renderDeep(c,RI,milk,(cur.farm||"").trim())}catch(e){console.error(e);const b=$("#rDeep");if(b)b.innerHTML=`<div class="muted">자세한 성분을 계산하지 못했어요.</div>`}}
 function feedPanel(){if(libList().length)return`<div class="muted" style="font-size:13.5px;margin-top:14px">원료 성분은 PC 원료 라이브러리 ${libList().length}종을 씁니다. 성분<span class="won">과 가격</span>은 PC 배합설계에서 고칩니다.</div>`;const flds=[["dm","DM%"],["nel","NEL"],["cp","CP%"],["ndf","NDF%"],["ca","Ca%"],["p","P%"]];
   return`<details class="econset"><summary>원료 성분표 설정 <small class="muted">표준값 — 목장 사료에 맞게 수정</small></summary><div class="card">`
     +`<div class="feedtbl"><div class="fhead"><span>원료</span>${flds.map(f=>`<span>${f[1]}</span>`).join("")}<span>조사료</span><span></span></div>`
