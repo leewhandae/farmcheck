@@ -242,7 +242,8 @@ body.emb>:not(#ovHost):not(#toast){display:none!important}.emb .ov{background:va
 .odt input{min-height:40px;padding:5px 8px;border:1px solid var(--line);border-radius:8px;font-size:15.5px;font-weight:700;text-align:right;width:100px}.odt input[type=checkbox],.odt input[type=radio]{width:20px;height:20px;min-height:0;vertical-align:-4px}.odt input.tl{text-align:left;width:100%;min-width:130px;font-weight:600}.odt input.cd{width:92px;font-weight:600}.odt thead th label{display:block;font-size:15px;cursor:pointer}.odt thead th input[type=number]{font-size:18px;margin-top:5px;width:112px}.odt thead th.on{background:#cfe0f7;color:var(--ink)}.odt td.on{background:#e3eefc}.odt td.on{font-size:20px;font-weight:800}.odt .off td{color:#8b95a3}.odt tr.dy td{font-weight:800;background:#f3f6fa}.odt tr.dy td.on{background:#cfe0f7}
 .odl{display:flex;gap:10px 14px;align-items:center;flex-wrap:wrap;padding:11px 0;border-top:1px solid var(--line);font-size:15.5px}.odl:first-child{border-top:0}.odl b{font-size:17px}.odl span{flex:1;min-width:200px}
 .opg{margin:14px 0 6px;font-size:15px;color:#3d4a5a}.opg:first-child{margin-top:0}.opr{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px}.opr label{display:flex;gap:9px;align-items:center;min-height:42px;padding:6px 11px;border:1px solid var(--line);border-radius:8px;font-size:15px;font-weight:600;cursor:pointer}.opr label:has(input:checked){background:#e3eefc;border-color:var(--accent)}.opr label.dis{background:var(--soft);border-color:var(--line);color:var(--muted);cursor:default}.opr input{width:19px;height:19px;flex:none}
-.paper.land,body.pl{page:land}
+.paper.land,body.pl{page:land}.lh .sd.sl{text-align:left}
+@media print{body .paper.land .fx tr:not(.gap)>th,body .paper.land .fx tr:not(.gap)>td{height:var(--rh,auto);padding-top:0;padding-bottom:0;font-size:clamp(12px,calc(var(--rh,10mm)*.5),21px)}}
 @media print{@page land{size:A4 landscape;margin:9mm}#v-order .paper{border:0;padding:0;margin:0}.fx{font-size:20px}.fx thead th{font-size:20px}.fx .mvc{display:none}.fx tr{break-inside:avoid}.fx tfoot{display:table-row-group}.paper.land{break-inside:avoid}.fx.t1{font-size:17px}.fx.t1 th,.fx.t1 td{padding:4px 5px}.fx.t1 thead th{font-size:18px}.fx.t2{font-size:14.5px}.fx.t2 th,.fx.t2 td{padding:2px 4px}.fx.t2 thead th{font-size:15.5px}.fx.t3{font-size:13px}.fx.t3 th,.fx.t3 td{padding:1px 4px}.fx.t3 thead th{font-size:14px}.fx.t2 tr.gap td,.fx.t3 tr.gap td{height:5px}.lh{margin-bottom:8px;min-height:40px}.land .pm{margin-top:9px;padding:6px 10px;font-size:15px}.land .pn{margin-top:5px}}
 @media screen and (min-width:701px) and (max-width:1180px){.fx{font-size:14px}.fx thead th{font-size:14px}.fx th,.fx td{padding:7px 2px;letter-spacing:-.2px}}
 @media(max-width:700px){.tabs{overflow-x:auto}.tabs .tab{flex:0 0 auto;padding:11px 13px}.fx{table-layout:auto;font-size:16px}.lh .sd{display:none}.paper{padding:14px 12px}.paper h2.tt{font-size:21px}}
@@ -1279,11 +1280,11 @@ function renderRes(){const t=$("#rsMx");
     [-10,-5,0,5,10].map(d=>m0+d).filter(m=>m>0).map(m=>{const r=nutReq({...NS.c,milk:m}),inc=mp?m*mp:null;return`<tr class="${m===m0?"now":""}"><th>${fx(m,1)}kg${m===m0?" (현재)":""}</th>${pc("dm",r)}${pc("nel",r)}${pc("cp",r)}<td class="sep">${inc?won(inc):"–"}</td><td>${cost?won(cost):"–"}</td><td><b>${inc&&cost?won(inc-cost):"–"}</b></td></tr>`}).join("")+"</tbody>"}
 
 /* ---------- 자세한 성분 판정·자동 맞추기: 앱(index.html)의 rationCalc~rxVerify를 그대로 옮긴 것(바꾸지 말고 앱과 함께 고치세요) ---------- */
-let AXH={fat:null,prot:null,bw:650};
+let AXH={fat:null,prot:null,bw:650,dim:null,multi:null,milk:null,bcs:3};
 const AX=(()=>{const feedOf=r=>(r&&r.code&&feeds[sanId(String(r.code))])||(r&&r.name?feedList().find(f=>f.name===r.name):null)||null;
 const libList=()=>feedList().filter(f=>f&&f.name);
 const fmt=(v,d=1)=>v==null?"–":v.toLocaleString("ko-KR",{minimumFractionDigits:d,maximumFractionDigits:d});
-const herdForReq=()=>AXH.fat!=null&&AXH.prot!=null?{fat:AXH.fat,prot:AXH.prot}:null;
+const herdForReq=()=>AXH.fat!=null&&AXH.prot!=null?AXH:null;
 /* ==== 앱 코드 시작 ==== */
 function rationCalc(items){let asfed=0,dmi=0,cost=0,fndf=0,noPrice=0;const K=["nel","cp","ndf","adf","nfc","fat","ca","p"],s={},miss={};K.forEach(k=>s[k]=0);
   (items||[]).forEach(r=>{const f=feedOf(r)||{},kg=+r.kg||0,dmk=kg*(f.dm==null?100:f.dm)/100,water=f.dm===0;asfed+=kg;dmi+=dmk;cost+=kg*(+r.price||0);
@@ -1404,7 +1405,10 @@ function rationAuto(RI,milk,f,mode){const std=rxStd(),T=rationTargets(milk).filt
     /* 1단계: 벗어난 정도의 합을 최소로. 2단계: 그 합을 넘지 않는 안에서 사료비(또는 바뀌는 양)를 최소로 */
     const c1=new Array(NV).fill(0);for(let q=0;q<m;q++)c1[3*n+q]=1;const r1=rxLP(c1,A,b,t);if(!r1.ok)return r1;const Vs=r1.obj;
     const c2=c.slice();for(let q=0;q<m;q++)c2[3*n+q]=0;const rs=row();for(let q=0;q<m;q++)rs[3*n+q]=1;
-    const r2=rxLP(c2,[...A,rs],[...b,Vs+1e-7*Math.max(1,Vs)],[...t,"le"]);return r2.ok?r2:r1};
+    let A2=[...A,rs],b2=[...b,Vs+1e-7*Math.max(1,Vs)],t2=[...t,"le"],cc2=c2;
+    /* 지금과 가깝게: 고르게 바꾸기 벌점(RX_SPREAD)의 합을 최소로 — 한 원료만 크게 바뀌지 않게 */
+    if(!useCost){A2=A2.map(r=>[...r,...new Array(n).fill(0)]);V.forEach((o,j)=>{const w=1/Math.max(o.x0,0.3);RX_SPREAD.forEach(([k,c0])=>{const r=new Array(NV+n).fill(0);r[n+j]=k*w;r[2*n+j]=k*w;r[NV+j]=-1;A2.push(r);b2.push(c0);t2.push("le")})});cc2=[...new Array(NV).fill(0),...new Array(n).fill(1)]}
+    const r2=rxLP(cc2,A2,b2,t2);if(r2.ok)r2.x=r2.x.slice(0,NV);return r2.ok?r2:r1};
   let res=solve(true);if(!res.ok)res=solve(false);if(!res.ok)return{ok:false,why:"계산이 풀리지 않았어요("+res.why+")."};
   /* 반올림 뒤 원래 맞던 항목이 벗어나면 더 잘게 반올림합니다 */
   const key=x=>x.replace(/ [-\d.,]+$/,""),was=new Set(rxVerify(RI,milk).out.map(key));let kg;
@@ -1415,17 +1419,72 @@ function rationAuto(RI,milk,f,mode){const std=rxStd(),T=rationTargets(milk).filt
 function rxVerify(items,milk){const c=rationCalc(items),X=rationCalcX(items),T=rationTargets(milk),TX=rationTargetsX(milk);const val={nel:c.nelD,cp:c.cpD,ndf:c.ndfD,fndf:c.fndfD,adf:c.adfD,nfc:c.nfcD,fat:c.fatD,ca:c.caD,p:c.pD,...X,spcp:c.cpD?X.sp/c.cpD*100:null};const miss={...c.miss,...X.miss};if(X.miss.sp)miss.spcp=1;
   const out=[];T.filter(t=>t[0]!=="moist").forEach(([k,lab,dec,lo,hi])=>{const v=val[k];if(miss[k]||v==null)return;if(v<lo-1e-9||(k!=="fndf"&&v>hi+1e-9))out.push(`${lab.replace(/\(.*\)/,"").trim()} ${fmt(v,dec)}`)});
   TX.forEach(([k,lab,dec,lo,hi])=>{const v=val[k];if(miss[k]||v==null)return;if((lo!=null&&v<lo-1e-9)||(hi!=null&&v>hi+1e-9))out.push(`${lab.replace(/\(.*\)/,"").trim()} ${fmt(v,dec)}`)});return{c,out}}
+/* 요구량(두당 하루): 건물섭취·NEL은 NASEM 2021, 대사단백(MP)은 NRC 2001 간이식. fat을 주면 그 유지방(목표)으로 계산. 더위·체중 반영 */
+function rxReq(H,milk,fat,bw,bcs){const HT=rxHeat(),P=H.multi==null?0.65:H.multi,F=fat!=null&&fat>0?fat:H.fat,mek=0.0929*F+0.0547*H.prot+0.0395*4.85,nem=0.10*Math.pow(bw,0.75)*HT.nemF;
+  const dmiP=((3.7+5.7*P)+0.305*milk*mek+0.022*bw+(-0.689-1.87*P)*bcs)*(1-(0.212+0.136*P)*Math.exp(-0.053*H.dim))*HT.dmiF;
+  return{P,F,mek,nem,dmiP,nelR:nem+milk*mek,mpK:4.1*Math.pow(bw,0.5)+0.2*Math.pow(bw,0.6)/0.67+milk*H.prot*10/0.67,HT}}
+function rxMP(c,X,bw,milk,H){if(X.miss.tdn||X.miss.rdp||X.miss.rup)return null;const mcp=Math.min(130*c.dmi*X.tdn/100,0.85*c.dmi*X.rdp*10),bmp=0.64*mcp,mpS=bmp+0.8*c.dmi*X.rup*10;
+  const mpM=4.1*Math.pow(bw,0.5)+0.2*Math.pow(bw,0.6)/0.67+(30*c.dmi-0.5*(bmp/0.8-bmp));return{mpS,mpM,mpR:mpM+milk*H.prot*10/0.67,pMilk:(mpS-mpM)*0.67/(H.prot*10)}}
+/* 고르게 바꾸기: 원료마다 변화율 r(지금 양 대비)에 벌점 max(r, 3r−0.5, 9r−3.5, 27r−21.5) — 25%까지 1배, 50%까지 3배, 100%까지 9배, 그 이상 27배.
+   크게 바뀔수록 벌점이 가파르게 커져 한 원료를 극단으로 올리지 않고 여러 원료에 나눠 바꿉니다 */
+const RX_SPREAD=[[1,0],[3,0.5],[9,3.5],[27,21.5]];
+/* 목표 맞추기: 목표 유량·유지방의 요구량(건물섭취·NEL·MP)과 판정 기준을 함께 맞추는 배합 재설계.
+   원료는 0~(지금 양×2+2kg), 보호지방은 0.35kg(건물) 안, 물은 수분 37.5~39.5%에 맞춰 바꿈. 다른 첨가제는 그대로.
+   1단계 벗어난 정도 최소 → 2단계 고른 원료(minKey) 최소 → 3단계 사료비 최소(cost) 또는 고르게 바꾸기(RX_SPREAD) */
+function rxTargetFit(RI,milk,fat,H,bw,bcs,minKey,mode){if(!H||H.prot==null||H.dim==null||!(milk>0))return{ok:false,why:"최근 검정의 유단백·비유일수와 목표 유량이 있어야 해요."};
+  const Q=rxReq(H,milk,fat,bw,bcs),std=rxStd(),T=rationTargets(milk).filter(t=>t[0]!=="moist").map(([k,l,d,lo,hi])=>[k,l,d,lo,k==="fndf"?null:hi]),TX=rationTargetsX(milk,std);
+  const rows=RI.map((r,i)=>{const fd=feedOf(r)||{},x0=+r.kg||0,dm=fd.dm==null?100:+fd.dm,a=dm/100,code=String(fd.code||""),fo=!!(fd.forage||fd.type==="조사료");let lb=0,ub=2*x0+2,fixed=false;
+    if(dm===0){lb=x0*0.4;ub=x0*1.6+4}else if(RX_FIXERS.includes(code))ub=Math.max(x0,0.35);else if(fd.type==="첨가제"&&+fd.fat>50)ub=Math.max(x0,0.35/a);else if(fd.type==="첨가제"||!(x0>0)){fixed=true;lb=ub=x0}
+    return{i,r,fd,x0,a,fo,lb,ub,fixed,key:String(fd.code||r.name)}}).filter(o=>o.r.name);
+  const V=rows.filter(o=>!o.fixed),F=rows.filter(o=>o.fixed),n=V.length;if(n<2)return{ok:false,why:"바꿀 수 있는 원료가 2종 이상 있어야 해요."};
+  const D=Q.dmiP,val=(o,k)=>{const fd=o.fd;if(o.a===0)return 0;let v=k==="fndf"?(fd.rndf!=null?fd.rndf:o.fo?fd.ndf:0):fd[k];v=v==null||v===""||isNaN(+v)?null:+v;if(v==null&&!RX_TM.includes(k)&&fd.type==="첨가제"&&o.ub*o.a<=.35)v=0;return v};
+  const cons=[],used=[],skipped=[];
+  const add=(lab,fn,ty,rhs,w,tol)=>{const cf=rows.map(fn);if(cf.some(v=>v==null)){if(!skipped.includes(lab))skipped.push(lab);return}if(!used.includes(lab))used.push(lab);const k0=F.reduce((s,o)=>s+cf[rows.indexOf(o)]*o.x0,0);cons.push({lab,c:V.map(o=>cf[rows.indexOf(o)]),ty,b:rhs-k0,w:w||1,tol:tol||0})};
+  const den=(k,lab,lo,hi)=>{const W=lo!=null&&hi!=null?Math.max(hi-lo,Math.abs(hi)*0.02,1e-3):Math.max(Math.abs(lo!=null?lo:hi)*0.1,1e-3),m2=W*0.02;
+    if(lo!=null)add(lab,o=>{const v=val(o,k);return v==null?null:o.a*(v-(lo+(lo===0?0:m2)))/(D*W)},"ge",0);if(hi!=null)add(lab,o=>{const v=val(o,k);return v==null?null:o.a*(v-(hi-(hi===0?0:m2)))/(D*W)},"le",0)};
+  add("건물섭취량",o=>o.a/D,"ge",0.995,10);add("건물섭취량",o=>o.a/D,"le",1.005,10);
+  add("에너지 NEL 요구량",o=>{const v=val(o,"nel");return v==null?null:o.a*v/Q.nelR},"ge",1.01,1,0.01);
+  ["tdn","rdp"].forEach(p=>add("대사단백 MP 요구량",o=>{const t=val(o,p),u=val(o,"rup");return t==null||u==null?null:(1.125*0.64*(p==="tdn"?1.30*t:8.5*t)*o.a+8*o.a*u-30*o.a)/Q.mpK},"ge",1.015,1,0.015));
+  T.forEach(([k,l,d,lo,hi])=>den(k,l,lo,hi));
+  TX.forEach(([k,l,d,lo,hi])=>{if(k==="spcp"){const g=pc=>o=>{const s=val(o,"sp"),cp=val(o,"cp");return s==null||cp==null?null:o.a*(s-pc/100*cp)/D};add(l,g(lo+(hi-lo)*0.02),"ge",0);add(l,g(hi-(hi-lo)*0.02),"le",0)}else den(k,l,lo,hi)});
+  add("조사료 비율(건물 40% 이상)",o=>((o.fo?o.a:0)-0.40*o.a)/D,"ge",0);
+  if(rows.some(o=>o.a===0)){add("수분",o=>((1-o.a)-0.375)/D,"ge",0);add("수분",o=>((1-o.a)-0.395)/D,"le",0)}
+  const m=cons.length,NV=4*n+m,PJ=3*n+m,row=()=>new Array(NV).fill(0),A=[],b=[],t=[];
+  V.forEach((o,j)=>{let r=row();r[j]=1;r[n+j]=-1;r[2*n+j]=1;A.push(r);b.push(o.x0);t.push("eq");r=row();r[j]=1;A.push(r);b.push(o.ub);t.push("le");r=row();r[j]=1;A.push(r);b.push(o.lb);t.push("ge");
+    const w=1/Math.max(o.x0,0.5);RX_SPREAD.forEach(([k,c0])=>{const r=row();r[n+j]=k*w;r[2*n+j]=k*w;r[PJ+j]=-1;A.push(r);b.push(c0);t.push("le")})});
+  cons.forEach((C,q)=>{const r=row();C.c.forEach((v,j)=>r[j]=v);r[3*n+q]=C.ty==="ge"?1:-1;A.push(r);b.push(C.b);t.push(C.ty)});
+  /* 판정 기준(요구량·섭취량 제외)은 지금 배합보다 더 벗어나지 않게: 각 항목의 벗어난 정도 ≤ 지금 배합의 벗어난 정도 */
+  /* 벗어난 정도는 섭취량에 비례하므로, 지금 배합의 농도 차이를 예측 섭취량(D) 기준으로 바꿔 씁니다(섭취량이 줄어도 농도가 더 벗어나지 않게) */
+  const dmi0=rows.reduce((s,o)=>s+o.a*o.x0,0)||D,sc=Math.min(1,D/dmi0)*0.99;
+  cons.forEach((C,q)=>{if(/요구량|건물섭취량/.test(C.lab))return;const lhs=C.c.reduce((s,v,j)=>s+v*V[j].x0,0),s0=Math.max(0,C.ty==="ge"?C.b-lhs:lhs-C.b),r=row();r[3*n+q]=1;A.push(r);b.push(s0*sc+1e-7);t.push("le")});
+  const c1=row();cons.forEach((C,q)=>c1[3*n+q]=C.w);const r1=rxLP(c1,A,b,t);if(!r1.ok)return{ok:false,why:"계산이 풀리지 않았어요("+r1.why+")."};const R1s=q=>Math.max(0,r1.x[3*n+q]);
+  /* 2단계부터: 판정 기준은 1단계만큼 꼭 지키고, 에너지·단백은 목표에 붙인 여유분(1~1.5%)만큼만 양보해(요구량 100%는 지킴) 원료를 고르게 바꿀 틈을 줍니다 */
+  cons.forEach((C,q)=>{const r=row();r[3*n+q]=1;A.push(r);b.push(Math.max(R1s(q),C.tol)+1e-7);t.push("le")});let R=r1;
+  const mi=minKey?V.findIndex(o=>o.key===minKey):-1;if(mi>=0){const c2=row();c2[mi]=1;const r2=rxLP(c2,A,b,t);if(r2.ok){R=r2;const rc=row();rc[mi]=1;A.push(rc);b.push(r2.obj+1e-4);t.push("le")}}
+  const price=V.map(o=>+o.r.price||0),useCost=mode==="cost"&&price.every(p=>p>0),c3=row();
+  if(useCost){const pa=price.reduce((s,p)=>s+p,0)/n;V.forEach((o,j)=>{c3[j]=price[j]/pa;const w=1e-6/Math.max(o.x0,0.5);c3[n+j]=w;c3[2*n+j]=w})}
+  else V.forEach((o,j)=>c3[PJ+j]=1);
+  const r3=rxLP(c3,A,b,t);if(r3.ok)R=r3;
+  const sup=items=>{const c=rationCalc(items),X=rationCalcX(items),M=rxMP(c,X,bw,milk,H);return{c,X,M,nel:c.miss.nel?null:c.dmi*c.nelD,eMilk:c.miss.nel?null:(c.dmi*c.nelD-Q.nem)/Q.mek,out:rxVerify(items,milk).out}};
+  const key=x=>x.replace(/ [-\d.,]+$/,"");let kg,S;const raw=RI.map(r=>+r.kg||0);V.forEach((o,j)=>raw[o.i]=R.x[j]);const S0=sup(RI.map((r,i)=>({...r,kg:raw[i]}))),ok0=new Set(S0.out.map(key));
+  for(const dg of[[100,1000],[1000,1000],[10000,10000]]){kg=RI.map(r=>+r.kg||0);V.forEach((o,j)=>{const v=R.x[j],d=v<1?dg[1]:dg[0];kg[o.i]=Math.round(v*d)/d});S=sup(RI.map((r,i)=>({...r,kg:kg[i]})));if(!S.out.some(x=>!ok0.has(key(x))))break}
+  const miss=cons.map((C,q)=>({lab:C.lab,s:R.x[3*n+q]})).filter(x=>x.s>(/요구량/.test(x.lab)?0.011:1e-4)).map(x=>x.lab).filter((x,i,a)=>a.indexOf(x)===i);
+  return{ok:true,kg,Q,S,used,skipped,short:miss,useCost,minName:mi>=0?V[mi].r.name:null,minKg:mi>=0?kg[V[mi].i]:null}}
 /* ==== 앱 코드 끝 ==== */
-return{rationCalc,rationCalcX,rationTargets,rationTargetsX,rxStd,RX_STD_NAME,rxJudge,rxRng,rxFix,rxHeat,RX_HEAT_NAME,rationAuto,rxVerify,fmt}})();
+return{rationCalc,rationCalcX,rationTargets,rationTargetsX,rxStd,RX_STD_NAME,rxJudge,rxRng,rxFix,rxHeat,RX_HEAT_NAME,rationAuto,rxVerify,rxReq,rxMP,rxTargetFit,fmt}})();
 /* PC 화면: 앱의 '자세한 성분·자동 맞추기'와 같은 판정·계산(AX)을 PC 배합(build)에 씁니다. 기준·더위 선택은 앱과 같은 저장값(rStd·rHeat)을 함께 씁니다 */
 const axItems=()=>build.map(r=>{const f=feedByCode(r.code);return{code:r.code||"",name:f?f.name:"",kg:+r.kg||0,price:+r.price||0}});
-const axSig=()=>build.map(r=>`${r.code}|${+r.kg||0}|${+r.price||0}`).join(";")+"#"+(NS&&NS.c?NS.c.milk:"");
-let AX_RUN=null;
+const axSig=()=>build.map(r=>`${r.code}|${+r.kg||0}|${+r.price||0}`).join(";")+"#"+(NS&&NS.c?NS.c.milk:"")+"#"+(TG.m||"")+"/"+(TG.f||"");
+let AX_RUN=null,AX_TMIN="";
+/* 우군 정보 → 요구량 계산용(앱 herdForReq와 같은 항목). 경산우 비율은 고른 검정 우군에서 */
+function axHerd(){const t=typeof curTest==="function"?curTest():null,A=t?grpCows(t,$("#hdGrp").value):[],pa=A.filter(c=>+c.parity>0);
+  return{fat:NS.c.fat,prot:NS.c.prot,dim:NS.c.dim,milk:NS.c.milk,multi:pa.length?pa.filter(c=>+c.parity>=2).length/pa.length:null,bw:NS.c.bw||650,bcs:num($("#nBcs").value)||3}}
+const axTG=()=>({m:+TG.m>0?+TG.m:null,f:+TG.f>0?+TG.f:null});
 function axRender(){const box=$("#axBox"),nn=$("#axN");if(!box)return;const I=axItems(),milk=NS&&NS.c?NS.c.milk:null,c=AX.rationCalc(I),F=AX.fmt;
   if(!(c.dmi>0)||!I.some(r=>r.kg>0)){box.innerHTML='<p class="hint">급여량을 넣으면 자세한 성분을 판정합니다.</p>';nn.textContent="";return}
   if(!(milk>0)){box.innerHTML='<p class="hint">우군 정보에 유량을 넣으면 자세한 성분을 판정합니다.</p>';nn.textContent="";return}
-  AXH={fat:NS.c.fat,prot:NS.c.prot,bw:NS.c.bw||650};
-  const X=AX.rationCalcX(I),T=AX.rationTargetsX(milk),val={...X,spcp:c.cpD&&!X.miss.sp?X.sp/c.cpD*100:null},miss={...X.miss};if(X.miss.sp)miss.spcp=1;
+  AXH=axHerd();const tg=axTG(),mj=tg.m||milk;
+  const X=AX.rationCalcX(I),T=AX.rationTargetsX(mj),val={...X,spcp:c.cpD&&!X.miss.sp?X.sp/c.cpD*100:null},miss={...X.miss};if(X.miss.sp)miss.spcp=1;
   let bad=0,ms=0;const todo=[];
   const rows=T.map(([k,lab,dec,lo,hi,slo,shi])=>{const v=val[k],no=!!miss[k]||v==null;const [st,cls]=no?["자료 부족","w"]:AX.rxJudge(v,lo,hi,slo,shi);if(no)ms++;else if(st!=="양호"){bad++;todo.push(`<li><b>${esc(lab.replace(/\(.*\)/,"").trim())} ${st}</b> ${F(v,dec)} (권장 ${AX.rxRng(lo,hi,dec)})${st.includes("부족")?AX.rxFix(k,v,lo,c.dmi):""}</li>`)}
     const safe=slo!=null||shi!=null?` · 안전 ${slo==null?"":F(slo,dec)}~${shi==null?"":F(shi,dec)}`:"";
@@ -1435,19 +1494,41 @@ function axRender(){const box=$("#axBox"),nn=$("#axN");if(!box)return;const I=ax
   const sel=`<div class="ax-sel"><label>판정 기준 <select id="axStd">${Object.entries(AX.RX_STD_NAME).map(([k,n])=>`<option value="${k}"${k===std?" selected":""}>${n}</option>`).join("")}</select></label>`
     +`<label>더위(THI) <select id="axHeat">${[["auto","자동(달 기준)"],["0","없음"],["1","가벼움 68~71"],["2","중간 72~79"],["3","심함 80 이상"],["thi","기온·습도로"]].map(([v,n])=>`<option value="${v}"${v===HX.mode?" selected":""}>${n}</option>`).join("")}</select></label>`
     +(HX.mode==="thi"?`<label>낮 기온(℃) <input type="number" id="axT" step="any" value="${esc(HX.T??"")}"></label><label>습도(%) <input type="number" id="axRH" step="any" value="${esc(HX.RH??"")}"></label>`:"")
-    +`</div><p class="hint" style="margin:0 0 10px">지금: 더위 ${AX.RX_HEAT_NAME[HX.lv]} (${esc(HX.src)})${HX.lv>=2?" · K·Na·Mg·DCAD 기준을 여름용으로 올렸어요":""} · 유량 ${F(milk,1)}kg · 체중 ${F(AXH.bw,0)}kg</p>`;
+    +`<label>목표 유량(kg) <input type="number" id="axTM" step="0.5" min="10" max="70" placeholder="${F(milk,1)}" value="${tg.m??""}"></label><label>목표 유지방(%) <input type="number" id="axTF" step="0.05" min="2" max="6.5" placeholder="${NS.c.fat==null?"":F(NS.c.fat,2)}" value="${tg.f??""}"></label>`
+    +`</div><p class="hint" style="margin:0 0 10px">지금: 더위 ${AX.RX_HEAT_NAME[HX.lv]} (${esc(HX.src)})${HX.lv>=2?" · K·Na·Mg·DCAD 기준을 여름용으로 올렸어요":""} · ${tg.m||tg.f?"<b>목표</b> ":""}유량 ${F(mj,1)}kg · 체중 ${F(AXH.bw,0)}kg · 목표 칸은 추천 배합비의 목표와 같은 값이에요</p>`+axReqHtml(c,X,mj,tg);
   const top=todo.length?`<h4 style="margin:0 0 6px">고칠 것 ${todo.length}개</h4><ul class="ax-todo">${todo.join("")}</ul>`:`<p style="margin:0 0 10px"><b>확인된 항목은 모두 권장 범위예요.</b></p>`;
   const canCost=!noPrice()&&I.filter(r=>r.kg>0&&(feedByCode(r.code)||{}).dm!==0&&(feedByCode(r.code)||{}).type!=="첨가제").every(r=>r.price>0);
   const keep=AX_RUN&&AX_RUN.sig===axSig()?AX_RUN.html:"";
-  box.innerHTML=sel+top+(myRole==="viewer"?"":`<div class="ax-btn"><button class="btn calc" id="axAuto" type="button">자동으로 맞추기</button>${canCost?'<button class="btn save" id="axAutoC" type="button">사료비 최소로 맞추기</button>':""}</div>`)+`<div id="axOut">${keep}</div>`
+  const mins=I.filter(r=>r.kg>0&&(feedByCode(r.code)||{}).dm!==0&&(feedByCode(r.code)||{}).type!=="첨가제");
+  const tgB=tg.m?`<div class="ax-btn"><button class="btn calc" id="axTgt" type="button">목표 맞추기</button>${canCost?'<button class="btn save" id="axTgtC" type="button">목표 맞추기 · 사료비 최소</button>':""}<label style="display:flex;gap:6px;align-items:center;font-weight:600">최소로 줄일 원료 <select id="axTMin"><option value="">없음</option>${mins.map(r=>`<option value="${esc(r.code)}"${String(r.code)===AX_TMIN?" selected":""}>${esc(r.name)}</option>`).join("")}</select></label></div>`:"";
+  box.innerHTML=sel+top+(myRole==="viewer"?"":tgB+`<div class="ax-btn"><button class="btn${tg.m?"":" calc"}" id="axAuto" type="button">${tg.m?"조금만 맞추기":"자동으로 맞추기"}</button>${canCost?'<button class="btn save" id="axAutoC" type="button">사료비 최소로 맞추기</button>':""}</div>`)+`<div id="axOut">${keep}</div>`
     +`<details style="margin-top:10px"><summary>전체 ${T.length}항목 보기</summary><ol class="ax-all">${rows}</ol></details>`
     +(ms?`<p class="hint">원료 성분이 비어 확인하지 못한 항목이 ${ms}개 있어요. 원료 라이브러리에 성분을 넣으면 나옵니다.</p>`:"")
     +`<p class="hint">판정 기준: ${AX.RX_STD_NAME[std]}. 폰 앱의 '자세한 성분·요구량'과 같은 계산이고, 기준·더위 선택도 폰과 같이 바뀌어요. 혼합안은 MAX의 권장·안전 한계 구조에 NDF·Ca·DCAD·K 상한은 NASEM 2021 값을 쓴 것이에요. 더위가 중간 이상이면 K·Na·Mg·DCAD 하한을 여름용(West 2003)으로 올려요.</p>`;
   const setLS=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}AX_RUN=null;axRender()};
   const hs=$("#axHeat");if(hs)hs.onchange=()=>setLS("rHeat",hs.value);const sl=$("#axStd");if(sl)sl.onchange=()=>setLS("rStd",sl.value);
   [["axT","rT"],["axRH","rRH"]].forEach(([id,k])=>{const e=$("#"+id);if(e)e.onchange=()=>setLS(k,e.value)});
+  [["axTM","m","tgM"],["axTF","f","tgF"]].forEach(([id,k,o])=>{const e=$("#"+id);if(e)e.onchange=()=>{const v=num(e.target?e.value:e.value),ok=v>0&&(k==="m"?v>=10&&v<=70:v>=2&&v<=6.5);if(ok)TG[k]=v;else delete TG[k];const t=$("#"+o);if(t)t.value=TG[k]||"";dirty=true;cowTouched=true;AX_RUN=null;renderNut()}});
+  const tb=$("#axTgt"),tc=$("#axTgtC"),tm=$("#axTMin");if(tb)tb.onclick=()=>axTgtRun("near");if(tc)tc.onclick=()=>axTgtRun("cost");if(tm)tm.onchange=()=>{AX_TMIN=tm.value};
   const ab=$("#axAuto"),ac=$("#axAutoC");if(ab)ab.onclick=()=>axRun("near");if(ac)ac.onclick=()=>axRun("cost");if(keep)axWire()}
-function axRun(mode){const box=$("#axOut"),I=axItems(),milk=NS&&NS.c?NS.c.milk:null,F=AX.fmt;if(!box||!(milk>0))return;AXH={fat:NS.c.fat,prot:NS.c.prot,bw:NS.c.bw||650};
+/* 요구량 대비 낼 수 있는 유량(목표가 있으면 목표 기준). 앱 '자세한 성분·요구량'과 같은 식 */
+function axReqHtml(c,X,mj,tg){const H=AXH,F=AX.fmt;if(H.prot==null||H.dim==null||H.fat==null)return"";const Q=AX.rxReq(H,mj,tg.f,H.bw,H.bcs),M=AX.rxMP(c,X,H.bw,mj,H),e=c.miss.nel?null:(c.dmi*c.nelD-Q.nem)/Q.mek,p=M?M.pMilk:null,L=[e,p].filter(v=>v!=null),can=L.length?Math.min(...L):null,w=[];
+  if(tg.m&&H.milk&&tg.m-H.milk>4)w.push(`목표가 지금 유량 ${F(H.milk,1)}kg보다 ${F(tg.m-H.milk,1)}kg 높아요. 2주 간격으로 2~3kg씩 단계적으로 올리세요.`);
+  if(tg.f&&H.fat&&tg.f>H.fat+0.3)w.push("유지방 목표가 높아요. 유효 NDF·전분·불포화지방 기준을 꼭 지키세요.");
+  return`<p style="margin:0 0 8px">건물섭취 ${F(c.dmi,1)}kg (예측 ${F(Q.dmiP,1)}) · 에너지 ${e==null?"–":F(c.dmi*c.nelD,1)}/${F(Q.nelR,1)} Mcal${M?` · 대사단백 ${Math.round(M.mpS)}/${Math.round(M.mpR)}g`:""} · <b>낼 수 있는 유량 ${can==null?"–":F(can,1)+"kg"}</b>${tg.m&&can!=null?` (목표 ${can>=tg.m?"+":""}${F(can-tg.m,1)})`:""}</p>`+(w.length?`<p class="hint" style="color:#8a5a00;margin:0 0 8px">${w.map(esc).join(" ")}</p>`:"")}
+function axTgtRun(mode){const box=$("#axOut"),I=axItems(),tg=axTG(),F=AX.fmt;if(!box||!tg.m)return;AXH=axHerd();const mk=($("#axTMin")||{}).value||"";AX_TMIN=mk;
+  const before=AX.rxVerify(I,tg.m),R=AX.rxTargetFit(I,tg.m,tg.f,AXH,AXH.bw,AXH.bcs,mk,mode);if(!R.ok){AX_RUN=null;box.innerHTML=`<p class="hint">${esc(R.why)}</p>`;return}
+  const S=R.S,c0=AX.rationCalc(I),ch=I.map((r,i)=>({n:r.name,a:r.kg,b:R.kg[i]})).filter(x=>x.n&&Math.abs(x.a-x.b)>=0.005),dc=S.c.cost-c0.cost,L=[S.eMilk,S.M&&S.M.pMilk].filter(v=>v!=null),can=L.length?Math.min(...L):null;
+  const html=`<h4 style="margin:12px 0 6px">목표 ${F(tg.m,1)}kg · 유지방 ${F(R.Q.F,2)}% 맞춘 제안 <small>${R.useCost?"사료비 최소":"고르게 바꾸기"}</small></h4>`
+    +(ch.length?`<ul class="ax-todo">${ch.map(x=>`<li>${esc(x.n)} ${F(x.a,x.a<1?3:2)} → <b>${F(x.b,x.b<1?3:2)}</b>kg (${x.b>x.a?"+":""}${F(x.b-x.a,Math.abs(x.b-x.a)<1?3:2)})</li>`).join("")}</ul>`:"<p>지금 배합이 이미 목표에 맞아요.</p>")
+    +`<p style="margin:6px 0 0">낼 수 있는 유량 <b>${can==null?"–":F(can,1)+"kg"}</b> (에너지 ${S.eMilk==null?"–":F(S.eMilk,1)} · 단백 ${S.M?F(S.M.pMilk,1):"–"}) · 건물섭취 ${F(S.c.dmi,1)}kg (예측 ${F(R.Q.dmiP,1)}) · 벗어난 항목 ${before.out.length}개 → <b>${S.out.length}개</b>${noPrice()?"":` · 사료비 ${dc>=0?"+":""}${won(dc)}원/두`}</p>`
+    +(R.minName?`<p class="hint">${esc(R.minName)}은(는) 가능한 만큼 줄여 ${F(R.minKg,R.minKg<1?3:2)}kg이에요.</p>`:"")
+    +(S.out.length?`<p class="hint">지금 원료로는 다 못 맞춰요: ${esc(S.out.join(", "))}. 원료를 바꾸거나 더해야 해요.</p>`:"")
+    +(can!=null&&can<tg.m-0.5?`<p class="hint">지금 원료로는 목표 유량까지 다 채우지 못해요(${F(can,1)}kg). 에너지·단백이 높은 원료를 더하거나 목표를 낮춰 보세요.</p>`:"")
+    +(R.skipped.length?`<p class="hint">성분이 빈 원료가 있어 맞추지 않은 항목: ${esc(R.skipped.join(", "))}</p>`:"")
+    +(ch.length&&myRole!=="viewer"?`<div class="ax-btn"><button class="btn primary" id="axUse" type="button">이 배합 쓰기</button><button class="btn" id="axNo" type="button">그만두기</button></div><p class="hint">배합을 새로 짜는 계산이라 원료마다 0~(지금 양×2+2kg) 안에서 바꿔요. 판정 기준은 꼭 지키고, 에너지·단백은 요구량의 99% 이상을 채우되 한 원료만 크게 바뀌지 않게 여러 원료에 고르게 나눴어요. '배합 저장' 전까지는 임시예요.</p>`:"");
+  AX_RUN={sig:axSig(),kg:R.kg,html};box.innerHTML=html;axWire()}
+function axRun(mode){const box=$("#axOut"),I=axItems(),milk=axTG().m||(NS&&NS.c?NS.c.milk:null),F=AX.fmt;if(!box||!(milk>0))return;AXH=axHerd();
   const before=AX.rxVerify(I,milk),R=AX.rationAuto(I,milk,curFarm,mode);if(!R.ok){AX_RUN=null;box.innerHTML=`<p class="hint">${esc(R.why)}</p>`;return}
   const NI=I.map((r,i)=>({...r,kg:R.kg[i]})),after=AX.rxVerify(NI,milk),ch=I.map((r,i)=>({n:r.name,a:r.kg,b:R.kg[i]})).filter(x=>x.n&&Math.abs(x.a-x.b)>=0.005),dc=after.c.cost-before.c.cost;
   const html=`<h4 style="margin:12px 0 6px">${R.useCost?"사료비 최소":"지금과 가장 가깝게"} 맞춘 제안</h4>`
@@ -1922,11 +2003,16 @@ const shHeads=()=>{const n=SH.n,g=Math.max(1,SH.hg||1),a=new Set([n]);let d=Math
 const shSec=w=>w===4?1:w,SEC=[2,1,3,5];
 const shFx=v=>SH.r<1?v.toLocaleString("ko-KR",{minimumFractionDigits:1,maximumFractionDigits:1}):shF(v);
 function shTxUI(L){const s=$("#shTk"),keep=s.value;s.innerHTML=L.map(x=>`<option value="${esc(x.k)}">${esc(x.name)}${SH.tx[x.k]?" ✓":""}</option>`).join("");s.value=L.some(x=>x.k===keep)?keep:(L.find(x=>x.w===4)||L[0]).k;if(document.activeElement!==$("#shTt"))$("#shTt").value=SH.tx[s.value]||""}
-const shLogo=()=>{try{const l=localStorage.getItem("sheet_logo");return l&&/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(l)?l:""}catch(_){return""}};
-$("#shLg").onchange=e=>{const f=e.target.files[0];e.target.value="";if(!f)return;const u=URL.createObjectURL(f),im=new Image;im.onload=()=>{const k=Math.min(1,420/im.width,160/im.height),c=document.createElement("canvas");c.width=Math.max(1,Math.round(im.width*k));c.height=Math.max(1,Math.round(im.height*k));c.getContext("2d").drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);try{localStorage.setItem("sheet_logo",c.toDataURL("image/png"));toast("로고를 넣었습니다 (이 기기에만 보관)")}catch(_){toast("로고를 보관하지 못했습니다")}renderSheet()};im.onerror=()=>toast("이미지 파일을 읽지 못했습니다");im.src=u};
+/* 로고: 이 기기에 넣은 로고 → 없으면 공용 로고(ration/sheet_logo). '로고 빼기'는 sheet_logo_off=1(앱 인쇄와 같은 값) */
+const shLogoOk=v=>typeof v==="string"&&/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(v)?v:"";
+const shLogoAny=()=>{let l="";try{l=shLogoOk(localStorage.getItem("sheet_logo"))}catch(_){}return l||shLogoOk((rationDocs.sheet_logo||{}).img)};
+const shLogo=()=>{try{if(localStorage.getItem("sheet_logo_off")==="1")return""}catch(_){}return shLogoAny()};
+$("#shLg").onchange=e=>{const f=e.target.files[0];e.target.value="";if(!f)return;const u=URL.createObjectURL(f),im=new Image;im.onload=()=>{const k=Math.min(1,420/im.width,160/im.height),c=document.createElement("canvas");c.width=Math.max(1,Math.round(im.width*k));c.height=Math.max(1,Math.round(im.height*k));c.getContext("2d").drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);try{localStorage.setItem("sheet_logo",c.toDataURL("image/png"));localStorage.setItem("sheet_logo_off","0");toast("로고를 넣었습니다 (이 기기에만 보관)")}catch(_){toast("로고를 보관하지 못했습니다")}renderSheet()};im.onerror=()=>toast("이미지 파일을 읽지 못했습니다");im.src=u};
 const shMix=g=>`${g.name} ${+g.kg.toFixed(2)}kg = ${g.sub.map(x=>odNm(x.name)+" "+ +x.kg.toFixed(2)).join(", ")}`;
 function shLand(c,hd,at,memo,xt){const T=hd.map(shCalc),js=c.even?[0]:c.S.map((_,i)=>i),L=SEC.map(w=>c.L.filter(x=>shSec(x.w)===w)).filter(a=>a.length),N=hd.length+2,lg=shLogo(),gx=c.L.find(x=>x.sub),now=n=>n===SH.n?' class="now"':"",at1=new Date(at);
-  return js.map(j=>`<div class="paper land"><div class="lh"><span class="sd"></span><h2 class="tt">${esc(curFarm||"")} TMR 배합비 (${at1.getFullYear()}.${String(at1.getMonth()+1).padStart(2,"0")}.${String(at1.getDate()).padStart(2,"0")})${js.length>1?` · ${j+1}회`:""}</h2><span class="sd">${lg?`<img src="${lg}" alt="로고">`:""}</span></div>
+  {const lx=$("#shLx");if(lx)lx.textContent=lg?"로고 빼기":shLogoAny()?"로고 다시 넣기":"로고 빼기"}
+  const g=L.length-1,rh=Math.max(6,Math.min(16,(192-17-(gx?11:0)-8-g*2.7-3)/(c.L.length+2)));
+  return js.map(j=>`<div class="paper land" style="--rh:${rh.toFixed(2)}mm"><div class="lh"><span class="sd sl">${lg?`<img src="${lg}" alt="로고">`:""}</span><h2 class="tt">${esc(curFarm||"")} TMR 배합비 (${at1.getFullYear()}.${String(at1.getMonth()+1).padStart(2,"0")}.${String(at1.getDate()).padStart(2,"0")})${js.length>1?` · ${j+1}회`:""}</h2><span class="sd"></span></div>
     <div class="tw"><table class="fx${c.L.length>18?" t3":c.L.length>13?" t2":c.L.length>10?" t1":""}"><thead><tr><th class="k">구 분</th><th class="k p">두당 급여량</th>${hd.map(n=>`<th${now(n)}>${n}</th>`).join("")}<th class="mvc noprint">순서</th></tr></thead><tbody>${L.map((a,q)=>(q?`<tr class="gap"><td colspan="${N}"></td></tr>`:"")+a.map((x,i)=>`<tr class="s${x.w}"><th class="k">${esc(x.w===3?odNm(x.name).replace(/\([^)]*\)\s*$/,""):odNm(x.name))}</th><td class="p">${+x.kg.toFixed(3)}</td>${SH.tx[x.k]?`<td class="tx" colspan="${hd.length}">${esc(SH.tx[x.k])}</td>`:hd.map((n,t)=>`<td${now(n)}>${shFx(T[t].L.find(y=>y.k===x.k).b[j])}</td>`).join("")}<td class="mvc noprint">${a.length>1?`<button class="mv" type="button" data-ka="${esc(x.k)}" data-kb="${i?esc(a[i-1].k):""}"${i?"":" disabled"} aria-label="${esc(x.name)} 위로">▲</button> <button class="mv" type="button" data-ka="${esc(x.k)}" data-kb="${i<a.length-1?esc(a[i+1].k):""}"${i<a.length-1?"":" disabled"} aria-label="${esc(x.name)} 아래로">▼</button>`:""}</td></tr>`).join("")).join("")}</tbody>
     <tfoot><tr><th class="k">총 급여량</th><td class="p">${+c.L.reduce((s,x)=>s+x.kg,0).toFixed(2)}</td>${hd.map((n,t)=>`<td${now(n)}>${shFx(shSum(T[t].L.map(x=>x.b[j])))}</td>`).join("")}<td class="mvc noprint"></td></tr></tfoot></table></div>
     ${gx?`<p class="pm">${esc(shMix(gx))}</p>`:""}${memo}<p class="pn">${xt}${SH.t>1?`하루 ${SH.t}회 배합할 때 한 번에 넣는 양(kg)입니다.`:SH.t<1?"이틀에 한 번 배합할 때 넣는 2일치 양(kg)입니다.":"하루 한 번 배합할 때 넣는 양(kg)입니다."} 색칠한 칸이 지금 두수(${SH.n}두)입니다.</p></div>`).join("")}
@@ -1949,7 +2035,7 @@ const shKeep=()=>{SH.at=Date.now();try{localStorage.setItem(shKey(),JSON.stringi
 $("#v-sheet").oninput=e=>{const i=e.target.id,v=num(e.target.value);if(!SH)return;if(i==="shGo"||i==="shGn"||e.target.dataset.g!=null){const g=SH.grp={on:false,name:GN0,o:{},...SH.grp};if(i==="shGo")g.on=e.target.checked;else if(i==="shGn")g.name=e.target.value;else g.o={...g.o,[e.target.dataset.g]:e.target.checked}}
   else if(e.target.dataset.i!=null&&e.target.closest("#shSplit")){const a=[...document.querySelectorAll("#shSplit input")].map(x=>Math.max(0,num(x.value)||0));SH.split=a}
   else if(i==="shN")SH.n=v>0?Math.round(v):null;else if(i==="shT"){SH.t=+e.target.value;SH.split=null;shSplitUI()}else if(i==="shR")SH.r=v;else if(i==="shX")SH.x=Math.min(30,Math.max(0,v||0));else if(i==="shG")SH.hg=v>0?Math.round(v):1;else if(i==="shC")SH.c=v>0?v:null;else if(i==="shM")SH.m=e.target.value;else if(/^shP[AB3]$/.test(i))SH["p"+i[3]]=e.target.checked;else if(i==="shTk"){$("#shTt").value=SH.tx[e.target.value]||"";return}else if(i==="shTt"){const k=$("#shTk").value;if(!k)return;const t={...SH.tx};if(e.target.value.trim())t[k]=e.target.value;else delete t[k];SH.tx=t}else return;shKeep()};
-$("#v-sheet").onclick=e=>{const b=e.target.closest("button");if(!b)return;if(b.id==="shEven"){SH.split=null;shSplitUI();shKeep()}else if(b.dataset.ka){const a=shItems().map(x=>x.k),i=a.indexOf(b.dataset.ka),j=a.indexOf(b.dataset.kb);if(i<0||j<0)return;[a[i],a[j]]=[a[j],a[i]];SH.ord=a;shKeep()}else if(b.id==="shLx"){try{localStorage.removeItem("sheet_logo")}catch(_){}renderSheet()}else if(b.dataset.mv){const a=shItems().map(x=>x.k),i=+b.dataset.i,j=i+ +b.dataset.mv;[a[i],a[j]]=[a[j],a[i]];SH.ord=a;shKeep()}};
+$("#v-sheet").onclick=e=>{const b=e.target.closest("button");if(!b)return;if(b.id==="shEven"){SH.split=null;shSplitUI();shKeep()}else if(b.dataset.ka){const a=shItems().map(x=>x.k),i=a.indexOf(b.dataset.ka),j=a.indexOf(b.dataset.kb);if(i<0||j<0)return;[a[i],a[j]]=[a[j],a[i]];SH.ord=a;shKeep()}else if(b.id==="shLx"){try{localStorage.setItem("sheet_logo_off",shLogo()?"1":"0")}catch(_){}renderSheet()}else if(b.dataset.mv){const a=shItems().map(x=>x.k),i=+b.dataset.i,j=i+ +b.dataset.mv;[a[i],a[j]]=[a[j],a[i]];SH.ord=a;shKeep()}};
 $("#shPrint").onclick=()=>{if(!SH.pA&&!SH.pB){toast("인쇄할 표를 고르세요");return}const t=document.title;document.title=`${curFarm||"목장"}_배합표_${SH.n}두_${dstr(Date.now())}`;try{print()}finally{setTimeout(()=>document.title=t,500)}};
 $("#shSave").onclick=async()=>{if(!canSave())return;const at=Date.now();try{SH.at=at;await col("ration").doc(shId()).set({nutFor:curFarm,set:JSON.parse(JSON.stringify(SH)),at,by:me.email});try{localStorage.setItem(shKey(),JSON.stringify(SH))}catch(_){}toast("배합표 설정을 저장했습니다 (두수·횟수·순서)")}catch(x){saveFail(x)}};
 $("#shCsv").onclick=()=>{const q=s=>{s=String(s??"");return/[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s},c=shCalc(SH.n),hd=shHeads(),T=hd.map(shCalc),cs=c.even?[0]:c.S.map((_,i)=>i),A=[["목장",curFarm||""],["작성일",dstr(Date.now())],["급여 두수",SH.n],["하루 배합 횟수",SH.t<1?"2일에 1회":SH.t],["여유분(%)",SH.x||0],[]];
