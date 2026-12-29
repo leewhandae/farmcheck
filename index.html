@@ -1332,7 +1332,7 @@ function reportText(data,id){
   return L.join("\n");
 }
 /* ---------- 새 버전 알림: 고칠 때마다 APP_VER를 올리면, 열려 있는 앱에 '새로고침' 안내가 뜹니다 ---------- */
-const APP_VER="2026-12-29.8";
+const APP_VER="2026-12-29.9";
 async function checkVersion(){try{const t=await fetch(location.pathname+"?vc="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=t.match(/const APP_VER="([^"]+)"/);if(m&&m[1]!==APP_VER)$("#verBanner").hidden=false}catch(e){}}
 /* 휴대폰에서 앱을 오래 뒤에 두면 서버 연결이 끊긴 채 화면이 예전 자료에 머무를 수 있어, 돌아올 때 다시 연결합니다 */
 let hidAt=0;
@@ -2163,7 +2163,7 @@ const RX_SPREAD=[[1,0],[3,0.5],[9,3.5],[27,21.5]];
 function rxTargetFit(RI,milk,fat,H,bw,bcs,minKey,mode){if(!H||H.prot==null||H.dim==null||!(milk>0))return{ok:false,why:"최근 검정의 유단백·비유일수와 목표 유량이 있어야 해요."};
   const Q=rxReq(H,milk,fat,bw,bcs),std=rxStd(),T=rationTargets(milk).filter(t=>t[0]!=="moist").map(([k,l,d,lo,hi])=>[k,l,d,lo,k==="fndf"?null:hi]),TX=rationTargetsX(milk,std);
   const rows=RI.map((r,i)=>{const fd=feedOf(r)||{},x0=+r.kg||0,dm=fd.dm==null?100:+fd.dm,a=dm/100,code=String(fd.code||""),fo=!!(fd.forage||fd.type==="조사료");let lb=0,ub=2*x0+2,fixed=false;
-    if(dm===0){lb=x0*0.4;ub=x0*1.6+4}else if(RX_FIXERS.includes(code))ub=Math.max(x0,0.35);else if(fd.type==="첨가제"&&+fd.fat>50)ub=Math.max(x0,0.35/a);else if(fd.type==="첨가제"||!(x0>0)){fixed=true;lb=ub=x0}
+    if(dm===0){lb=x0*0.4;ub=x0*1.6+4}else if(RX_FIXERS.includes(code))ub=Math.max(x0,0.35);else if(fd.type==="첨가제"&&+fd.fat>50)ub=Math.max(x0,0.345/a);else if(fd.type==="첨가제"||!(x0>0)){fixed=true;lb=ub=x0}
     return{i,r,fd,x0,a,fo,lb,ub,fixed,key:String(fd.code||r.name)}}).filter(o=>o.r.name);
   const V=rows.filter(o=>!o.fixed),F=rows.filter(o=>o.fixed),n=V.length;if(n<2)return{ok:false,why:"바꿀 수 있는 원료가 2종 이상 있어야 해요."};
   const D=Q.dmiP,val=(o,k)=>{const fd=o.fd;if(o.a===0)return 0;let v=k==="fndf"?(fd.rndf!=null?fd.rndf:o.fo?fd.ndf:0):fd[k];v=v==null||v===""||isNaN(+v)?null:+v;if(v==null&&!RX_TM.includes(k)&&fd.type==="첨가제"&&o.ub*o.a<=.35)v=0;return v};
