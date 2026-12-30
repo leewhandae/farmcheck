@@ -1332,7 +1332,7 @@ function reportText(data,id){
   return L.join("\n");
 }
 /* ---------- 새 버전 알림: 고칠 때마다 APP_VER를 올리면, 열려 있는 앱에 '새로고침' 안내가 뜹니다 ---------- */
-const APP_VER="2026-12-30.2";
+const APP_VER="2026-12-30.3";
 async function checkVersion(){try{const t=await fetch(location.pathname+"?vc="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=t.match(/const APP_VER="([^"]+)"/);if(m&&m[1]!==APP_VER)$("#verBanner").hidden=false}catch(e){}}
 /* 휴대폰에서 앱을 오래 뒤에 두면 서버 연결이 끊긴 채 화면이 예전 자료에 머무를 수 있어, 돌아올 때 다시 연결합니다 */
 let hidAt=0;
@@ -2158,12 +2158,19 @@ function rxMP(c,X,bw,milk,H){if(X.miss.tdn||X.miss.rdp||X.miss.rup)return null;c
    크게 바뀔수록 벌점이 가파르게 커져 한 원료를 극단으로 올리지 않고 여러 원료에 나눠 바꿉니다 */
 const RX_SPREAD=[[1,0],[3,0.5],[9,3.5],[27,21.5]];
 /* 목표 맞추기: 목표 유량·유지방의 요구량(건물섭취·NEL·MP)과 판정 기준을 함께 맞추는 배합 재설계.
-   원료는 0~(지금 양×2+2kg), 보호지방은 0.35kg(건물) 안, 물은 수분 37.5~39.5%에 맞춰 바꿈. 다른 첨가제는 그대로.
+   원료는 0~(지금 양×2+2kg)(변화 폭 RX_SPAN을 고르면 지금 양의 ±그만큼), 보호지방은 0.35kg(건물) 안, 물은 수분 37.5~39.5%에 맞춰 바꿈. 다른 첨가제는 그대로.
    1단계 벗어난 정도 최소 → 2단계 고른 원료(minKey) 최소 → 3단계 사료비 최소(cost) 또는 고르게 바꾸기(RX_SPREAD) */
+/* 목표 맞추기 변화 폭(2026-12-30 아빠 "바로 넣어줘"): 사료 원료는 지금 양의 ±30%(기본)·±50% 안에서만 바꿈. 0이면 제한 없음. 첨가제·물은 원래 규칙 */
+let RX_SPAN=(()=>{try{const v=localStorage.getItem("rxSpan");return v==null?0.3:+v}catch(e){return 0.3}})();
+const RX_SPAN_OPT=[[0.3,"작게 ±30%"],[0.5,"보통 ±50%"],[0,"제한 없음"]];
+const rxSpanSel=id=>`<select id="${id}">${RX_SPAN_OPT.map(([v,n])=>`<option value="${v}"${v===RX_SPAN?" selected":""}>${n}</option>`).join("")}</select>`;
+const rxSpanSet=v=>{RX_SPAN=+v;try{localStorage.setItem("rxSpan",String(RX_SPAN))}catch(e){}};
+const rxSpanTxt=()=>RX_SPAN>0?`원료마다 지금 양의 ±${Math.round(RX_SPAN*100)}% 안에서`:"원료마다 0~(지금 양×2+2kg) 안에서";
 function rxTargetFit(RI,milk,fat,H,bw,bcs,minKey,mode){if(!H||H.prot==null||H.dim==null||!(milk>0))return{ok:false,why:"최근 검정의 유단백·비유일수와 목표 유량이 있어야 해요."};
   const Q=rxReq(H,milk,fat,bw,bcs),std=rxStd(),T=rationTargets(milk).filter(t=>t[0]!=="moist").map(([k,l,d,lo,hi])=>[k,l,d,lo,k==="fndf"?null:hi]),TX=rationTargetsX(milk,std);
   const rows=RI.map((r,i)=>{const fd=feedOf(r)||{},x0=+r.kg||0,dm=fd.dm==null?100:+fd.dm,a=dm/100,code=String(fd.code||""),fo=!!(fd.forage||fd.type==="조사료");let lb=0,ub=2*x0+2,fixed=false;
     if(dm===0){lb=x0*0.4;ub=x0*1.6+4}else if(RX_FIXERS.includes(code))ub=Math.max(x0,0.35);else if(fd.type==="첨가제"&&+fd.fat>50)ub=Math.max(x0,0.345/a);else if(fd.type==="첨가제"||!(x0>0)){fixed=true;lb=ub=x0}
+    if(!fixed&&dm>0&&RX_SPAN>0&&fd.type!=="첨가제"){lb=Math.max(lb,x0*(1-RX_SPAN));ub=Math.min(ub,x0*(1+RX_SPAN))}
     return{i,r,fd,x0,a,fo,lb,ub,fixed,key:String(fd.code||r.name)}}).filter(o=>o.r.name);
   const V=rows.filter(o=>!o.fixed),F=rows.filter(o=>o.fixed),n=V.length;if(n<2)return{ok:false,why:"바꿀 수 있는 원료가 2종 이상 있어야 해요."};
   const D=Q.dmiP,val=(o,k)=>{const fd=o.fd;if(o.a===0)return 0;let v=k==="fndf"?(fd.rndf!=null?fd.rndf:o.fo?fd.ndf:0):fd[k];v=v==null||v===""||isNaN(+v)?null:+v;if(v==null&&!RX_TM.includes(k)&&fd.type==="첨가제"&&o.ub*o.a<=.35)v=0;return v};
@@ -2213,9 +2220,9 @@ function rxTgtRun(mode){const f=(cur.farm||"").trim(),RI=opItems(curRation,f),TG
     +`<p style="margin:6px 0 0">낼 수 있는 유량 <b>${can==null?"–":fmt(can,1)+"kg"}</b> (에너지 ${S.eMilk==null?"–":fmt(S.eMilk,1)} · 단백 ${S.M?fmt(S.M.pMilk,1):"–"}) · 건물섭취 ${fmt(S.c.dmi,1)}kg (예측 ${fmt(R.Q.dmiP,1)}) · 벗어난 항목 ${before.out.length}개 → <b>${S.out.length}개</b>${noPrice()?"":`<span class="won"> · 사료비 ${dc>=0?"+":""}${Math.round(dc).toLocaleString()}원/두</span>`}</p>`
     +(R.minName?`<p class="muted" style="margin:4px 0 0">${esc(R.minName)}은(는) 가능한 만큼 줄여 ${fmt(R.minKg,R.minKg<1?3:2)}kg이에요.</p>`:"")
     +(S.out.length?`<p class="muted" style="margin:4px 0 0">지금 원료로는 다 못 맞춰요: ${esc(S.out.join(", "))}. 원료를 바꾸거나 더해야 해요.</p>`:"")
-    +(can!=null&&can<TG.m-0.5?`<p class="muted" style="margin:4px 0 0">지금 원료로는 목표 유량까지 다 채우지 못해요(${fmt(can,1)}kg). 에너지·단백이 높은 원료를 더하거나 목표를 낮춰 보세요.</p>`:"")
+    +(can!=null&&can<TG.m-0.5?`<p class="muted" style="margin:4px 0 0">${RX_SPAN>0?`변화 폭 ±${Math.round(RX_SPAN*100)}% 안에서는`:"지금 원료로는"} ${fmt(can,1)}kg까지예요. ${RX_SPAN>0?"변화 폭을 넓히거나 목표를 낮추거나, ":""}에너지·단백이 높은 원료를 더해 보세요.</p>`:"")
     +(R.skipped.length?`<p class="muted" style="margin:4px 0 0">성분이 빈 원료가 있어 맞추지 않은 항목: ${esc(R.skipped.join(", "))}</p>`:"")
-    +(readOnly?"":`<div class="rbtns"><button class="btn primary" id="rAutoUse" type="button">이 배합 쓰기</button><button class="btn" id="rAutoNo" type="button">그만두기</button></div><p class="muted" style="margin:4px 0 0;font-size:12.5px">배합을 새로 짜는 계산이라 원료마다 0~(지금 양×2+2kg) 안에서 바꿔요. 판정 기준은 꼭 지키고, 에너지·단백은 요구량의 100% 이상을 채우되 한 원료만 크게 바뀌지 않게 여러 원료에 고르게 나눴어요. '이 배합 쓰기'를 눌러도 저장 전까지는 임시예요.</p>`);
+    +(readOnly?"":`<div class="rbtns"><button class="btn primary" id="rAutoUse" type="button">이 배합 쓰기</button><button class="btn" id="rAutoNo" type="button">그만두기</button></div><p class="muted" style="margin:4px 0 0;font-size:12.5px">${rxSpanTxt()} 바꿔요(새 원료는 넣지 않아요). 판정 기준은 꼭 지키고, 에너지·단백은 요구량의 100% 이상을 채우되 한 원료만 크게 바뀌지 않게 여러 원료에 고르게 나눴어요. '이 배합 쓰기'를 눌러도 저장 전까지는 임시예요.</p>`);
   const u=$("#rAutoUse"),no=$("#rAutoNo");if(u)u.onclick=()=>{if(!RX_AUTO||RX_AUTO.sig!==rationSig(curRation)){toast("배합이 바뀌어 다시 계산해 주세요");return}curRation=curRation.map((r,i)=>({...r,kg:RX_AUTO.kg[i]}));RX_AUTO=null;rationDirty=true;renderRationRows();recalcRation();toast("목표 배합을 넣었어요 (저장 전까지 임시)")};
   if(no)no.onclick=()=>{RX_AUTO=null;box.innerHTML=""}}
 function rxAutoRun(mode){const f=(cur.farm||"").trim(),RI=opItems(curRation,f),mk=$("#rMilk"),milk=rxTgtGet(f).m||(mk&&mk.value!==""?+mk.value:rvMilk(f).milk);const box=$("#rAutoOut");if(!box)return;
@@ -2273,14 +2280,14 @@ function renderDeep(c,RI,milk,f){const box=$("#rDeep"),nn=$("#rDeepN");if(!box)r
   const canCost=!noPrice()&&RI.filter(r=>+r.kg>0&&(feedOf(r)||{}).dm!==0&&(feedOf(r)||{}).type!=="첨가제").every(r=>+r.price>0);
   const keep=RX_AUTO&&RX_AUTO.sig===rationSig(curRation)?($("#rAutoOut")||{}).innerHTML||"":"";
   const mins=RI.filter(r=>r.name&&+r.kg>0&&(feedOf(r)||{}).dm!==0&&(feedOf(r)||{}).type!=="첨가제");
-  const tgUI=TG.m?`<div class="rbtns" style="margin:0 0 6px;align-items:center"><button class="btn primary" id="rTgt" type="button">목표 맞추기</button>${canCost?`<button class="btn won" id="rTgtC" type="button">목표 맞추기 · 사료비 최소</button>`:""}<label class="econf" style="margin:0;flex:1 1 180px"><span>최소로 줄일 원료</span><select id="rTMin"><option value="">없음</option>${mins.map(r=>{const k=String((feedOf(r)||{}).code||r.name);return`<option value="${esc(k)}"${k===RX_TMIN?" selected":""}>${esc(r.name)}</option>`}).join("")}</select></label></div>`:"";
+  const tgUI=TG.m?`<div class="rbtns" style="margin:0 0 6px;align-items:center"><button class="btn primary" id="rTgt" type="button">목표 맞추기</button>${canCost?`<button class="btn won" id="rTgtC" type="button">목표 맞추기 · 사료비 최소</button>`:""}<label class="econf" style="margin:0;flex:1 1 150px"><span>변화 폭</span>${rxSpanSel("rSpan")}</label><label class="econf" style="margin:0;flex:1 1 180px"><span>최소로 줄일 원료</span><select id="rTMin"><option value="">없음</option>${mins.map(r=>{const k=String((feedOf(r)||{}).code||r.name);return`<option value="${esc(k)}"${k===RX_TMIN?" selected":""}>${esc(r.name)}</option>`}).join("")}</select></label></div>`:"";
   const autoUI=readOnly?"":tgUI+`<div class="rbtns" style="margin:0 0 6px"><button class="btn${TG.m?"":" primary"}" id="rAuto" type="button">${TG.m?"조금만 맞추기":"자동으로 맞추기"}</button>${canCost?`<button class="btn won" id="rAutoC" type="button">사료비 최소로 맞추기</button>`:""}</div><div id="rAutoOut">${keep}</div>`;
   box.innerHTML=sel+top+autoUI+`<details><summary>전체 ${T.length}항목 보기</summary><ol class="chklist">${rows}</ol></details>`+(ref.length?`<p style="margin:10px 0 0;font-size:14px">${ref.join(" · ")} <small class="muted">(참고값)</small></p>`:"")+(ms?`<p class="muted" style="margin:6px 0 0">원료 성분이 비어 확인하지 못한 항목이 ${ms}개 있어요. 원료표에 성분을 넣으면 나옵니다.</p>`:"")+req+`<p class="muted" style="margin:8px 0 0;font-size:12.5px">판정 기준: ${RX_STD_NAME[std]}. 혼합안은 MAX의 권장·안전 한계 구조에, NDF·Ca·DCAD·K 상한은 앱(NASEM 2021) 값을 쓴 것이에요. 더위가 중간 이상이면 어느 기준이든 K·Na·Mg·DCAD 하한을 여름용(West 2003)으로 올려요. 기준은 위에서 언제든 바꿀 수 있어요.</p>`;
   const hs=$("#rHeat");if(hs)hs.onchange=()=>{try{localStorage.setItem("rHeat",hs.value)}catch(e){}RX_AUTO=null;recalcRation()};
   ["rT","rRH"].forEach(id=>{const e=$("#"+id);if(e)e.onchange=()=>{try{localStorage.setItem(id,e.value)}catch(x){}RX_AUTO=null;recalcRation()}});
   const sl=$("#rStd");if(sl)sl.onchange=()=>{try{localStorage.setItem("rStd",sl.value)}catch(e){}RX_AUTO=null;recalcRation()};
   const ab=$("#rAuto"),ac=$("#rAutoC");if(ab)ab.onclick=()=>rxAutoRun("near");if(ac)ac.onclick=()=>rxAutoRun("cost");
-  const tb=$("#rTgt"),tc=$("#rTgtC"),tm=$("#rTMin");if(tb)tb.onclick=()=>rxTgtRun("near");if(tc)tc.onclick=()=>rxTgtRun("cost");if(tm)tm.onchange=()=>{RX_TMIN=tm.value};
+  {const sp=$("#rSpan");if(sp)sp.onchange=()=>{rxSpanSet(sp.value);RX_AUTO=null;recalcRation()}}const tb=$("#rTgt"),tc=$("#rTgtC"),tm=$("#rTMin");if(tb)tb.onclick=()=>rxTgtRun("near");if(tc)tc.onclick=()=>rxTgtRun("cost");if(tm)tm.onchange=()=>{RX_TMIN=tm.value};
   if(keep){const u=$("#rAutoUse"),no=$("#rAutoNo");if(u||no){const md=String(RX_AUTO.mode);md[0]==="t"?rxTgtRun(md.slice(1)):rxAutoRun(md)}}}
 function rationSig(items){return (items||[]).map(r=>`${r.name}|${+r.kg||0}|${+r.price||0}`).sort().join(";")}
 function rationDiff(curItems,baseItems){const map=a=>{const m={};(a||[]).forEach(r=>{m[r.name]={kg:+r.kg||0,price:+r.price||0}});return m};

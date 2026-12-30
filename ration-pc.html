@@ -1285,6 +1285,12 @@ function renderRes(){const t=$("#rsMx");
     [-10,-5,0,5,10].map(d=>m0+d).filter(m=>m>0).map(m=>{const r=nutReq({...NS.c,milk:m}),inc=mp?m*mp:null;return`<tr class="${m===m0?"now":""}"><th>${fx(m,1)}kg${m===m0?" (현재)":""}</th>${pc("dm",r)}${pc("nel",r)}${pc("cp",r)}<td class="sep">${inc?won(inc):"–"}</td><td>${cost?won(cost):"–"}</td><td><b>${inc&&cost?won(inc-cost):"–"}</b></td></tr>`}).join("")+"</tbody>"}
 
 /* ---------- 자세한 성분 판정·자동 맞추기: 앱(index.html)의 rationCalc~rxVerify를 그대로 옮긴 것(바꾸지 말고 앱과 함께 고치세요) ---------- */
+/* 목표 맞추기 변화 폭(2026-12-30 아빠 "바로 넣어줘"): 사료 원료는 지금 양의 ±30%(기본)·±50% 안에서만 바꿈. 0이면 제한 없음. 첨가제·물은 원래 규칙 */
+let RX_SPAN=(()=>{try{const v=localStorage.getItem("rxSpan");return v==null?0.3:+v}catch(e){return 0.3}})();
+const RX_SPAN_OPT=[[0.3,"작게 ±30%"],[0.5,"보통 ±50%"],[0,"제한 없음"]];
+const rxSpanSel=id=>`<select id="${id}">${RX_SPAN_OPT.map(([v,n])=>`<option value="${v}"${v===RX_SPAN?" selected":""}>${n}</option>`).join("")}</select>`;
+const rxSpanSet=v=>{RX_SPAN=+v;try{localStorage.setItem("rxSpan",String(RX_SPAN))}catch(e){}};
+const rxSpanTxt=()=>RX_SPAN>0?`원료마다 지금 양의 ±${Math.round(RX_SPAN*100)}% 안에서`:"원료마다 0~(지금 양×2+2kg) 안에서";
 let AXH={fat:null,prot:null,bw:650,dim:null,multi:null,milk:null,bcs:3};
 const AX=(()=>{const feedOf=r=>(r&&r.code&&feeds[sanId(String(r.code))])||(r&&r.name?feedList().find(f=>f.name===r.name):null)||null;
 const libList=()=>feedList().filter(f=>f&&f.name);
@@ -1434,12 +1440,13 @@ function rxMP(c,X,bw,milk,H){if(X.miss.tdn||X.miss.rdp||X.miss.rup)return null;c
    크게 바뀔수록 벌점이 가파르게 커져 한 원료를 극단으로 올리지 않고 여러 원료에 나눠 바꿉니다 */
 const RX_SPREAD=[[1,0],[3,0.5],[9,3.5],[27,21.5]];
 /* 목표 맞추기: 목표 유량·유지방의 요구량(건물섭취·NEL·MP)과 판정 기준을 함께 맞추는 배합 재설계.
-   원료는 0~(지금 양×2+2kg), 보호지방은 0.35kg(건물) 안, 물은 수분 37.5~39.5%에 맞춰 바꿈. 다른 첨가제는 그대로.
+   원료는 0~(지금 양×2+2kg)(변화 폭 RX_SPAN을 고르면 지금 양의 ±그만큼), 보호지방은 0.35kg(건물) 안, 물은 수분 37.5~39.5%에 맞춰 바꿈. 다른 첨가제는 그대로.
    1단계 벗어난 정도 최소 → 2단계 고른 원료(minKey) 최소 → 3단계 사료비 최소(cost) 또는 고르게 바꾸기(RX_SPREAD) */
 function rxTargetFit(RI,milk,fat,H,bw,bcs,minKey,mode){if(!H||H.prot==null||H.dim==null||!(milk>0))return{ok:false,why:"최근 검정의 유단백·비유일수와 목표 유량이 있어야 해요."};
   const Q=rxReq(H,milk,fat,bw,bcs),std=rxStd(),T=rationTargets(milk).filter(t=>t[0]!=="moist").map(([k,l,d,lo,hi])=>[k,l,d,lo,k==="fndf"?null:hi]),TX=rationTargetsX(milk,std);
   const rows=RI.map((r,i)=>{const fd=feedOf(r)||{},x0=+r.kg||0,dm=fd.dm==null?100:+fd.dm,a=dm/100,code=String(fd.code||""),fo=!!(fd.forage||fd.type==="조사료");let lb=0,ub=2*x0+2,fixed=false;
     if(dm===0){lb=x0*0.4;ub=x0*1.6+4}else if(RX_FIXERS.includes(code))ub=Math.max(x0,0.35);else if(fd.type==="첨가제"&&+fd.fat>50)ub=Math.max(x0,0.345/a);else if(fd.type==="첨가제"||!(x0>0)){fixed=true;lb=ub=x0}
+    if(!fixed&&dm>0&&RX_SPAN>0&&fd.type!=="첨가제"){lb=Math.max(lb,x0*(1-RX_SPAN));ub=Math.min(ub,x0*(1+RX_SPAN))}
     return{i,r,fd,x0,a,fo,lb,ub,fixed,key:String(fd.code||r.name)}}).filter(o=>o.r.name);
   const V=rows.filter(o=>!o.fixed),F=rows.filter(o=>o.fixed),n=V.length;if(n<2)return{ok:false,why:"바꿀 수 있는 원료가 2종 이상 있어야 해요."};
   const D=Q.dmiP,val=(o,k)=>{const fd=o.fd;if(o.a===0)return 0;let v=k==="fndf"?(fd.rndf!=null?fd.rndf:o.fo?fd.ndf:0):fd[k];v=v==null||v===""||isNaN(+v)?null:+v;if(v==null&&!RX_TM.includes(k)&&fd.type==="첨가제"&&o.ub*o.a<=.35)v=0;return v};
@@ -1505,7 +1512,7 @@ function axRender(){const box=$("#axBox"),nn=$("#axN");if(!box)return;const I=ax
   const canCost=!noPrice()&&I.filter(r=>r.kg>0&&(feedByCode(r.code)||{}).dm!==0&&(feedByCode(r.code)||{}).type!=="첨가제").every(r=>r.price>0);
   const keep=AX_RUN&&AX_RUN.sig===axSig()?AX_RUN.html:"";
   const mins=I.filter(r=>r.kg>0&&(feedByCode(r.code)||{}).dm!==0&&(feedByCode(r.code)||{}).type!=="첨가제");
-  const tgB=tg.m?`<div class="ax-btn"><button class="btn calc" id="axTgt" type="button">목표 맞추기</button>${canCost?'<button class="btn save" id="axTgtC" type="button">목표 맞추기 · 사료비 최소</button>':""}<label style="display:flex;gap:6px;align-items:center;font-weight:600">최소로 줄일 원료 <select id="axTMin"><option value="">없음</option>${mins.map(r=>`<option value="${esc(r.code)}"${String(r.code)===AX_TMIN?" selected":""}>${esc(r.name)}</option>`).join("")}</select></label></div>`:"";
+  const tgB=tg.m?`<div class="ax-btn"><button class="btn calc" id="axTgt" type="button">목표 맞추기</button>${canCost?'<button class="btn save" id="axTgtC" type="button">목표 맞추기 · 사료비 최소</button>':""}<label style="display:flex;gap:6px;align-items:center;font-weight:600">변화 폭 ${rxSpanSel("axSpan")}</label><label style="display:flex;gap:6px;align-items:center;font-weight:600">최소로 줄일 원료 <select id="axTMin"><option value="">없음</option>${mins.map(r=>`<option value="${esc(r.code)}"${String(r.code)===AX_TMIN?" selected":""}>${esc(r.name)}</option>`).join("")}</select></label></div>`:"";
   box.innerHTML=sel+top+(myRole==="viewer"?"":tgB+`<div class="ax-btn"><button class="btn${tg.m?"":" calc"}" id="axAuto" type="button">${tg.m?"조금만 맞추기":"자동으로 맞추기"}</button>${canCost?'<button class="btn save" id="axAutoC" type="button">사료비 최소로 맞추기</button>':""}</div>`)+`<div id="axOut">${keep}</div>`
     +`<details style="margin-top:10px"><summary>전체 ${T.length}항목 보기</summary><ol class="ax-all">${rows}</ol></details>`
     +(ms?`<p class="hint">원료 성분이 비어 확인하지 못한 항목이 ${ms}개 있어요. 원료 라이브러리에 성분을 넣으면 나옵니다.</p>`:"")
@@ -1514,7 +1521,7 @@ function axRender(){const box=$("#axBox"),nn=$("#axN");if(!box)return;const I=ax
   const hs=$("#axHeat");if(hs)hs.onchange=()=>setLS("rHeat",hs.value);const sl=$("#axStd");if(sl)sl.onchange=()=>setLS("rStd",sl.value);
   [["axT","rT"],["axRH","rRH"]].forEach(([id,k])=>{const e=$("#"+id);if(e)e.onchange=()=>setLS(k,e.value)});
   [["axTM","m","tgM"],["axTF","f","tgF"]].forEach(([id,k,o])=>{const e=$("#"+id);if(e)e.onchange=()=>{const v=num(e.target?e.value:e.value),ok=v>0&&(k==="m"?v>=10&&v<=70:v>=2&&v<=6.5);if(ok)TG[k]=v;else delete TG[k];const t=$("#"+o);if(t)t.value=TG[k]||"";dirty=true;cowTouched=true;AX_RUN=null;renderNut()}});
-  const tb=$("#axTgt"),tc=$("#axTgtC"),tm=$("#axTMin");if(tb)tb.onclick=()=>axTgtRun("near");if(tc)tc.onclick=()=>axTgtRun("cost");if(tm)tm.onchange=()=>{AX_TMIN=tm.value};
+  {const sp=$("#axSpan");if(sp)sp.onchange=()=>{rxSpanSet(sp.value);AX_RUN=null;renderNut()}}const tb=$("#axTgt"),tc=$("#axTgtC"),tm=$("#axTMin");if(tb)tb.onclick=()=>axTgtRun("near");if(tc)tc.onclick=()=>axTgtRun("cost");if(tm)tm.onchange=()=>{AX_TMIN=tm.value};
   const ab=$("#axAuto"),ac=$("#axAutoC");if(ab)ab.onclick=()=>axRun("near");if(ac)ac.onclick=()=>axRun("cost");if(keep)axWire()}
 /* 요구량 대비 낼 수 있는 유량(목표가 있으면 목표 기준). 앱 '자세한 성분·요구량'과 같은 식 */
 function axReqHtml(c,X,mj,tg){const H=AXH,F=AX.fmt;if(H.prot==null||H.dim==null||H.fat==null)return"";const Q=AX.rxReq(H,mj,tg.f,H.bw,H.bcs),M=AX.rxMP(c,X,H.bw,mj,H),e=c.miss.nel?null:(c.dmi*c.nelD-Q.nem)/Q.mek,p=M?M.pMilk:null,L=[e,p].filter(v=>v!=null),can=L.length?Math.min(...L):null,w=[];
@@ -1529,9 +1536,9 @@ function axTgtRun(mode){const box=$("#axOut"),I=axItems(),tg=axTG(),F=AX.fmt;if(
     +`<p style="margin:6px 0 0">낼 수 있는 유량 <b>${can==null?"–":F(can,1)+"kg"}</b> (에너지 ${S.eMilk==null?"–":F(S.eMilk,1)} · 단백 ${S.M?F(S.M.pMilk,1):"–"}) · 건물섭취 ${F(S.c.dmi,1)}kg (예측 ${F(R.Q.dmiP,1)}) · 벗어난 항목 ${before.out.length}개 → <b>${S.out.length}개</b>${noPrice()?"":` · 사료비 ${dc>=0?"+":""}${won(dc)}원/두`}</p>`
     +(R.minName?`<p class="hint">${esc(R.minName)}은(는) 가능한 만큼 줄여 ${F(R.minKg,R.minKg<1?3:2)}kg이에요.</p>`:"")
     +(S.out.length?`<p class="hint">지금 원료로는 다 못 맞춰요: ${esc(S.out.join(", "))}. 원료를 바꾸거나 더해야 해요.</p>`:"")
-    +(can!=null&&can<tg.m-0.5?`<p class="hint">지금 원료로는 목표 유량까지 다 채우지 못해요(${F(can,1)}kg). 에너지·단백이 높은 원료를 더하거나 목표를 낮춰 보세요.</p>`:"")
+    +(can!=null&&can<tg.m-0.5?`<p class="hint">${RX_SPAN>0?`변화 폭 ±${Math.round(RX_SPAN*100)}% 안에서는`:"지금 원료로는"} ${F(can,1)}kg까지예요. ${RX_SPAN>0?"변화 폭을 넓히거나 목표를 낮추거나, ":""}에너지·단백이 높은 원료를 더해 보세요.</p>`:"")
     +(R.skipped.length?`<p class="hint">성분이 빈 원료가 있어 맞추지 않은 항목: ${esc(R.skipped.join(", "))}</p>`:"")
-    +(ch.length&&myRole!=="viewer"?`<div class="ax-btn"><button class="btn primary" id="axUse" type="button">이 배합 쓰기</button><button class="btn" id="axNo" type="button">그만두기</button></div><p class="hint">배합을 새로 짜는 계산이라 원료마다 0~(지금 양×2+2kg) 안에서 바꿔요. 판정 기준은 꼭 지키고, 에너지·단백은 요구량의 99% 이상을 채우되 한 원료만 크게 바뀌지 않게 여러 원료에 고르게 나눴어요. '배합 저장' 전까지는 임시예요.</p>`:"");
+    +(ch.length&&myRole!=="viewer"?`<div class="ax-btn"><button class="btn primary" id="axUse" type="button">이 배합 쓰기</button><button class="btn" id="axNo" type="button">그만두기</button></div><p class="hint">${rxSpanTxt()} 바꿔요(새 원료는 넣지 않아요). 판정 기준은 꼭 지키고, 에너지·단백은 요구량의 99% 이상을 채우되 한 원료만 크게 바뀌지 않게 여러 원료에 고르게 나눴어요. '배합 저장' 전까지는 임시예요.</p>`:"");
   AX_RUN={sig:axSig(),kg:R.kg,html};box.innerHTML=html;axWire()}
 function axRun(mode){const box=$("#axOut"),I=axItems(),milk=axTG().m||(NS&&NS.c?NS.c.milk:null),F=AX.fmt;if(!box||!(milk>0))return;AXH=axHerd();
   const before=AX.rxVerify(I,milk),R=AX.rationAuto(I,milk,curFarm,mode);if(!R.ok){AX_RUN=null;box.innerHTML=`<p class="hint">${esc(R.why)}</p>`;return}
