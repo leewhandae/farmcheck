@@ -143,6 +143,7 @@ tbody tr:hover{background:#eef5ff}
 #pcRes.pin .pch{margin-bottom:4px;gap:6px 10px}#pcRes.pin .pch h3{font-size:16px}#pcRes.pin .pch .nsum{min-width:170px;font-size:13px;line-height:1.35}#pcRes.pin .pch button{padding:5px 8px;font-size:13px}#pcRes.pin .pck b{font-size:17px}#pcRes.pin~.card #pcMx td{padding-top:3px;padding-bottom:3px}#pcRes.pin .pck{margin-bottom:5px}#pcRes.pin #nNote{margin-top:4px}#pcRes.pin .mx th,#pcRes.pin .mx td{padding:2px 5px}#pcRes.pin #nDn input{padding:1px 4px;font-size:13.5px}#pcRes.pin #nDn tr.res td{font-size:15.5px}#pcRes.pin thead th{font-size:12.5px;line-height:1.2}
 #pcRes.pin.both #nDn tr.jd,#pcRes.pin.both #nMx tr.chg{display:none}#pcRes.pin.both #nDnW:not([hidden])+#nMxW{margin-top:0}
 .pch{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-bottom:8px}.pch h3,.pch .nsum{margin:0}.pch .nsum{flex:1;min-width:240px}
+.pctg{display:flex;gap:8px 16px;flex-wrap:wrap;align-items:center;margin:0 0 10px;padding:8px 10px;background:#f4f8fd;border:1px solid var(--line);border-radius:8px;font-weight:600;font-size:14px}.pctg input{width:90px;margin-left:4px}.pctg .hint{flex-basis:100%;margin:0;font-weight:400}
 .pck{display:flex;gap:6px 26px;flex-wrap:wrap;margin-bottom:8px;font-size:14.5px;font-weight:600;color:#3d4a5a}.pck b{font-size:19px;color:var(--ink);font-variant-numeric:tabular-nums;margin-left:5px}.pck em{font-style:normal;font-size:14px;font-weight:700;color:#1554a3;margin-left:5px}
 .nb input{width:66px;padding:4px 6px;border:1px solid var(--line);border-radius:6px;text-align:right;font-size:14.5px;font-variant-numeric:tabular-nums}.nb tr.dt th,.nb tr.dt td{background:#eef3f9}#nbNote select{padding:6px 8px;border:1px solid var(--line);border-radius:7px;font-size:14px;max-width:230px}.nb:has(input) td,.nb:has(input) th{padding:4px 5px}#nMx tr.den th,#nMx tr.den td{font-weight:700}#nMx tr.den small{font-weight:500}
 .pch .chips{margin:0}#nDnW:not([hidden])+#nMxW{margin-top:8px}#nDn,#nMx{table-layout:fixed;width:100%;min-width:1080px}#nDn col.l,#nMx col.l{width:98px}#nDn thead th,#nMx thead th{white-space:normal;line-height:1.3;vertical-align:bottom;word-break:keep-all}#nDn td:nth-child(5n+1):not(:first-child),#nMx td:nth-child(5n+1):not(:first-child){border-right:1px solid #cfd8e4}#pcRes.both #nMx tr.den{display:none}#nDn th,#nDn td{text-align:right;white-space:nowrap}#nDn tbody th,#nDn th.l{text-align:left}#nDn input{width:100%;box-sizing:border-box;padding:3px 4px;font-size:14px;text-align:right;appearance:textfield;-moz-appearance:textfield}#nDn input::-webkit-inner-spin-button{display:none}#nDn tr.res td{font-size:16px}#nDn small{font-weight:500}
@@ -503,6 +504,7 @@ body.emb>:not(#ovHost):not(#toast){display:none!important}.emb .ov{background:va
       <div class="card nsec" id="pcRes">
         <div class="pch"><h3>영양소 분석 결과</h3><p class="nsum" id="nSum"></p><div class="chips" id="pcMode"><button type="button" data-v="d" class="on">농도(%)</button><button type="button" data-v="k">요구량 대비(kg)</button><button type="button" data-v="b">둘 다</button></div><button class="btn sm" id="pcPin" type="button" title="영양소 분석 결과를 위에 고정하고 아래 표만 움직입니다" aria-pressed="true">📌 고정 켜짐</button><button class="btn soft sm" id="pcBase" type="button">비교 기준 잡기</button></div>
         <div class="pck" id="pcK"></div>
+        <div class="pctg" id="pcTg"><label>목표 유량(kg) <input id="pcTM" type="number" min="10" max="70" step="0.5"></label><label>목표 유지방(%) <input id="pcTF" type="number" min="2" max="6.5" step="0.05"></label><button class="btn calc" id="pcTgGo" type="button">목표 맞추기</button><span class="hint" id="pcTgH">목표를 넣고 누르면 분석결과 탭에서 목표에 맞춘 배합을 보여줘요. 추천 배합비·분석결과의 목표 칸과 같은 값이에요.</span></div>
         <div class="tablewrap" id="pcTw"><div id="nDnW"><table class="mx" id="nDn"></table></div><div id="nMxW"><table class="mx" id="nMx"></table></div></div>
         <div class="hint" id="nNote"></div>
       </div>
@@ -1222,9 +1224,9 @@ const pcNow=(s,has)=>({den:densOf(build.filter(r=>r.code)),farm:curFarm,s:{...s}
 const sg=(d,n)=>Math.abs(d)<.5/10**n?"":(d>0?"+":"−")+Math.abs(d).toFixed(n);
 function pcChange(col){if(!PB||!PB.has)return"";const D=col.map(x=>!x?null:x.v==null||PB.s[x.k]==null?"":sg(x.v-PB.s[x.k],x.dg===0?0:Math.max(x.dg,2)));return'<tr class="chg"><th>변화</th>'+D.map(d=>`<td>${d==null?"":d||"·"}</td>`).join("")+"</tr>"}
 function pcKeys(){const {s,c,R,has}=NS;if(!has||!R){$("#pcK").innerHTML="";$("#pcBase").hidden=true;return}$("#pcBase").hidden=false;
-  const CL=capLim(),lim=CL.avg;if(PB.lim===undefined)PB.lim=lim;
+  const CL=capLim(),lim=CL.avg;if(PB.lim===undefined)PB.lim=lim;pcTgDraw();
   const m=x=>x.asfed?(1-x.dm/x.asfed)*100:null,fo=x=>x.dm?x.forage/x.dm*100:null,k=(t,v,b,n,u,f=x=>x.toFixed(n))=>{const d=v!=null&&b!=null&&PB.has?sg(v-b,n):"";return`<span>${t}<b>${v==null?"–":f(v)+u}</b>${d?`<em>${n===0&&u==="원"?(d[0]+won(Math.abs(v-b))):d}</em>`:""}</span>`};
-  $("#pcK").innerHTML=k("감당되는 유량(평균 소)",lim,PB.lim,1,"kg")+(CL.lead!=null?`<span>리드 ×1.15 적용<b>${fx(CL.lead,1)}kg</b></span>`:"")+`<span>목표 유량<b>${fx(c.milk,1)}kg</b></span>`+k("1두 사료비",costNow()||null,PB.cost||null,0,"원",won)+k("수분",m(s),m(PB),1,"%")+k("조사료 비율",fo(s),fo(PB),0,"%")}
+  $("#pcK").innerHTML=k("감당되는 유량(평균 소)",lim,PB.lim,1,"kg")+(CL.lead!=null?`<span>리드 ×1.15 적용<b>${fx(CL.lead,1)}kg</b></span>`:"")+`<span>우군 유량<b>${fx(c.milk,1)}kg</b></span>`+k("1두 사료비",costNow()||null,PB.cost||null,0,"원",won)+k("수분",m(s),m(PB),1,"%")+k("조사료 비율",fo(s),fo(PB),0,"%")}
 $("#pcBase").onclick=()=>{pbReset=true;renderNut();toast("지금 값을 비교 기준으로 잡았습니다")};
 function renderNut(){
   ["Milk","MilkP"].forEach(k=>{const a=$("#n"+k);if(document.activeElement!==a)a.value=$("#b"+k).value});
@@ -1860,6 +1862,12 @@ $("#pcMx").onclick=e=>{const x=e.target.dataset.x;if(x==null)return;dirty=true;b
 $("#pcAdd").onchange=e=>{const c=e.target.value;e.target.value="";if(c)pickFeed(c,true)};
 $("#pcPick").onclick=openPicker;
 $("#pcSave").onclick=()=>$("#bSave").click();
+/* 정밀분석 탭의 목표 칸(2026-12-30 아빠 "보이개 하는게 맞쟌아"): TG와 같은 값, 버튼은 분석결과 탭의 목표 맞추기를 실행 */
+function pcTgDraw(){[["pcTM","m",NS.c.milk,1],["pcTF","f",NS.c.fat,2]].forEach(([i,k,v,d])=>{const e=$("#"+i);if(!e)return;e.placeholder=v==null?"":String(+(+v).toFixed(d));if(document.activeElement!==e)e.value=TG[k]||""});
+  const b=$("#pcTgGo");if(b)b.hidden=myRole==="viewer"}
+[["pcTM","m"],["pcTF","f"]].forEach(([i,k])=>{const e=$("#"+i);if(e)e.onchange=()=>{const v=num(e.value),ok=v>0&&(k==="m"?v>=10&&v<=70:v>=2&&v<=6.5);if(ok)TG[k]=v;else delete TG[k];e.value=TG[k]||"";dirty=true;cowTouched=true;AX_RUN=null;renderNut()}});
+$("#pcTgGo").onclick=()=>{["pcTM","pcTF"].forEach(i=>{const e=$("#"+i);if(e&&document.activeElement===e)e.onchange()});if(!(+TG.m>0)){toast("목표 유량을 먼저 넣으세요");$("#pcTM").focus();return}
+  const r=document.querySelector('.stab[data-s="res"]');if(r)r.click();renderNut();setTimeout(()=>{const c=$("#axCard");if(c)c.scrollIntoView({behavior:"smooth",block:"start"});axTgtRun("near")},60)};
 document.querySelectorAll(".stab").forEach(b=>b.onclick=()=>{document.querySelectorAll(".stab").forEach(x=>x.classList.toggle("on",x===b));["res","prec","mix","feed","log"].forEach(k=>$("#s-"+k).hidden=k!==b.dataset.s);if(b.dataset.s==="prec"){pbReset=true;renderNut()}if(b.dataset.s==="mix")renderMix();if(b.dataset.s==="feed")renderFeeder()});
 
 const logId=()=>"nutlog_"+sanId(curFarm);
