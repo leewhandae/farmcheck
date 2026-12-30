@@ -129,6 +129,7 @@ tbody tr:hover{background:#eef5ff}
 .lead{display:flex;align-items:center;gap:7px;font-weight:600;padding:7px 0}
 .mx th,.mx td{padding:7px 8px}.mx tbody th{background:var(--soft);text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
 .mx td{font-variant-numeric:tabular-nums}.mx .t-bad{color:var(--bad);font-weight:700}.mx .t-warn{color:var(--warn);font-weight:700}.mx .t-good{color:var(--good);font-weight:700}
+.cowkv{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));border:1px solid #6f9bc4;border-radius:6px;overflow:hidden;font-weight:400}.cowkv>span{display:flex;flex-direction:column;border-right:1px solid #c9d8e8;border-bottom:1px solid #c9d8e8}.cowkv i{font-style:normal;font-size:12.5px;font-weight:700;color:#fff;background:#5b8bb8;padding:3px 8px}.cowkv b{font-size:15px;padding:4px 8px;font-variant-numeric:tabular-nums;color:#1d2b3a}
 .cowh{display:flex;gap:14px;align-items:center;flex-wrap:wrap}.cowh h3{margin:0}.cowh>span{flex:1;min-width:260px;font-size:15.5px;font-weight:600;color:#33404f}#cowBody{margin-top:14px}
 .nbgrid[hidden]{display:none!important}.nbgrid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(400px,1fr);gap:16px;align-items:start}@media(max-width:1180px){.nbgrid{grid-template-columns:minmax(0,1fr);gap:0}}
 .nbh{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}.nbh h3,.nbh .chips{margin:0}
@@ -468,6 +469,11 @@ body.emb>:not(#ovHost):not(#toast){display:none!important}.emb .ov{background:va
 
       <div id="s-res">
         <div class="card nsec" id="rsTop"><div class="rsv"><p class="verdict" id="dgV"></p><span id="dgSub"></span></div><div id="nbTop"></div></div>
+        <!-- 2026-12-30 아빠 "난 파워밀텍처럼 보는게 좋아": 우군 기본 분석 결과(요구량·공급량·균형·비율)를 맨 위에 펼쳐 둡니다 -->
+        <details class="card nsec" id="rsAdj" open><summary><b>우군 기본 분석 결과</b> <span class="muted">· 요구량을 직접 고쳐 비교하기(1차·2차)</span></summary>
+          <div class="tablewrap" style="margin-top:12px"><table class="mx" id="rsMx"></table></div>
+          <div class="hint">비워 두면 기본 요구량을 씁니다. 비율은 공급량 ÷ 요구량입니다.</div>
+        </details>
         <div class="dgrid">
           <div class="card"><h3>항목별 상태</h3><div id="dgMx"></div></div>
           <div class="card"><h3>해야 할 일</h3><ol class="recs" id="dgRec"></ol><button class="btn calc" id="dgGo" type="button" style="margin-top:14px">추천 배합비 보기</button></div>
@@ -494,10 +500,6 @@ body.emb>:not(#ovHost):not(#toast){display:none!important}.emb .ov{background:va
           <div class="hint">충족률은 공급량 ÷ 요구량입니다. 나머지 우군 정보는 같다고 봅니다.</div>
         </div>
         <div class="card nsec"><h3>특수정보</h3><div class="nbsp" id="nbSp"></div></div>
-        <details class="card nsec" id="rsAdj"><summary>요구량을 직접 고쳐 비교하기 (1차·2차)</summary>
-          <div class="tablewrap" style="margin-top:12px"><table class="mx" id="rsMx"></table></div>
-          <div class="hint">비워 두면 기본 요구량을 씁니다. 비율은 공급량 ÷ 요구량입니다.</div>
-        </details>
       </div>
 
       <div id="s-prec" hidden>
@@ -690,7 +692,7 @@ function renderLib(){
     return `<tr data-id="${id}" class="${picked(f.code)?"picked":""}">
       <td class="pk"><input type="checkbox" data-pick="${esc(f.code)}" aria-label="${esc(f.name)} 배합에 담기"${picked(f.code)?" checked":""}></td>
       <td class="l code">${esc(f.code||"")}</td>
-      <td class="l nm">${esc(f.name||"")} <span class="typechip ${typeClass(f.type)}">${esc(f.type||"배합사료")}</span>${f.ing?`<span class="fnote">${esc(f.ing)}${f.how?" · 급여 "+esc(f.how):""}</span>`:""}${f.sm?`<span class="fnote">서울우유 ${esc(f.sm.d)} ${won(f.sm.p)}원/kg${f.price>0&&f.price!==f.sm.p?" (앱 가격과 다름)":""}</span>`:""}${f.note?`<span class="fnote">${esc(f.note)}</span>`:""}${fp(f)}</td>
+      <td class="l nm">${esc(f.name||"")} <span class="typechip ${typeClass(f.type)}">${esc(f.type||"배합사료")}</span>${f.ing?`<span class="fnote">${esc(f.ing)}${f.how?" · 급여 "+esc(f.how):""}</span>`:""}${f.sm?`<span class="fnote">서울우유 ${esc(f.sm.d)}${(f.sm.price??f.sm.p)>0?`<span class="won"> ${won(f.sm.price??f.sm.p)}원/kg${f.price>0&&f.price!==(f.sm.price??f.sm.p)?" (앱 가격과 다름)":""}</span>`:""}</span>`:""}${f.note?`<span class="fnote">${esc(f.note)}</span>`:""}${fp(f)}</td>
       ${NUT.map(n=>cell(f[n[0]]==null?null:(+f[n[0]]).toFixed(n[2]))).join("")}
       <td><input class="price-in" type="number" step="1" value="${f.price==null?"":f.price}" data-price="${id}"></td>
       <td><div class="rowact"><button class="btn soft sm" data-edit="${id}" type="button">수정</button></div></td>
@@ -1159,13 +1161,16 @@ function applyCow(c){HSRC=c.src||null;
 /* 저장한 유대가격이 없으면 최근 유성분·세균수로 조견표 단가를 채웁니다. 읽는 동안 목장을 바꾸거나 직접 넣으면 그대로 둡니다 */
 async function mpFill(){const f=curFarm;if(!f)return;try{const s=await col("milk").where("farm","==",f).get(),r=MilkPrice.of(s.docs.map(d=>d.data()),f),P=$("#bMilkP");if(!r||curFarm!==f||P.value)return;P.value=r.kg;recalcBuild();renderNut()}catch(_){}}
 /* ---------- 영양 균형: 원료를 고치면서 바로 보는 한 화면 ---------- */
-let nbMode="d",nbCmp="";
+let nbMode="n",nbCmp="";try{const m=localStorage.getItem("ration_nbmode");if(["d","n","m"].includes(m))nbMode=m}catch(_){}
 const NBN={dm:"건물 섭취",nel:"에너지 NEL",cp:"조단백 CP",sp:"용해성 SP",rdp:"분해성 RDP",rup:"비분해 RUP",lys:"라이신",met:"메치오닌",nfc:"NFC",fat:"지방",ndf:"NDF",adf:"ADF",rndf:"조사료 NDF",ca:"칼슘 Ca",p:"인 P"};
 function foldCow(x){$("#cowBody").hidden=x;$("#cowFold").textContent=x?"펼쳐서 고치기":"접기";$("#cowFold").setAttribute("aria-expanded",String(!x))}
 $("#cowFold").onclick=()=>foldCow(!$("#cowBody").hidden);
-$("#nbMode").onclick=e=>{const b=e.target.closest("button");if(!b)return;nbMode=b.dataset.v;[...$("#nbMode").children].forEach(x=>x.classList.toggle("on",x===b));renderNut()};
+[...$("#nbMode").children].forEach(x=>x.classList.toggle("on",x.dataset.v===nbMode));
+$("#nbMode").onclick=e=>{const b=e.target.closest("button");if(!b)return;nbMode=b.dataset.v;try{localStorage.setItem("ration_nbmode",nbMode)}catch(_){}[...$("#nbMode").children].forEach(x=>x.classList.toggle("on",x===b));renderNut()};
 function renderBalance(col,sp,head){const {c,R,s,has}=NS,M=["ca","p"];
-  $("#cowSum").textContent=R?[head?head+"두":"","유량 "+fx(c.milk,1)+"kg","산차 "+c.lact,"비유 "+c.dim+"일","체중 "+c.bw+"kg","유지 "+c.fat+"%","유단백 "+c.prot+"%",c.lead?"리드계수 적용":""].filter(Boolean).join(" · "):"유량·체중·비유일령·유성분을 넣으면 분석됩니다.";
+  {const v=id=>($("#"+id)||{}).value,bc=$("#nBcs"),mp=num(v("nMilkP")),K=[["우군 두수",head?head+"두":"–"],["산차",c.lact],["비유일령",c.dim+"일"],["체중",c.bw+"kg"],["체중 변화",(c.dbw>0?"+":"")+c.dbw+"kg/일"],["영양상태",bc&&bc.selectedIndex>=0?bc.options[bc.selectedIndex].text:"–"],["환경온도",c.temp+"℃"],
+      ["유량",fx(c.milk,1)+"kg"],["리드계수 적용",R&&c.lead?fx(R.milk,1)+"kg":"안 함"],["4% 보정유량",R&&R.fcm!=null?fx(R.fcm,1)+"kg":"–"],["유지율",c.fat+"%"],["유단백",c.prot+"%"],["유당",c.lac+"%"],["유대가격",mp?won(mp)+"원":"–"],["농후사료 급여",(v("nFeedN")||"–")+"회/일"]];
+    $("#cowSum").innerHTML=R?`<span class="cowkv">${K.map(([a,b])=>`<span><i>${a}</i><b>${esc(String(b))}</b></span>`).join("")}</span>`:"유량·체중·비유일령·유성분을 넣으면 분석됩니다."}
   const CL=has&&R?capLim():{avg:null,lead:null},lim=CL.avg,C=costNow(),mp0=num($("#bMilkP").value),mpBad=mp0!=null&&(mp0<500||mp0>3000),mp=mpBad?null:mp0,r=C&&mp&&c.milk?C/(c.milk*mp)*100:null;
   const J=col.filter(x=>x.cls),low=J.filter(x=>x.cls==="t-bad"),hi=J.filter(x=>x.cls==="t-warn"),N=x=>NBN[x.k]||x.lb,un=has&&R?col.filter(x=>["nel","cp","ndf","nfc"].includes(x.k)&&(x.part||x.v==null)):[],nf=un.length?build.filter(b=>b.code&&+b.kg>0&&(f=>f.dm!==0&&un.some(x=>f[x.k]==null))(feedByCode(b.code)||{})).map(b=>nm(b.code)):[];
   const K=(lb,k)=>{const x=col.find(y=>y.k===k),ok=x&&x.p!=null&&!x.part;return`<div><span>${lb}</span><b class="${ok?x.cls:""}">${ok?x.p.toFixed(0)+"<small> %</small>":"–"}</b><br><em>${ok?(x.b<0?"부족 ":"여유 ")+Math.abs(x.b).toFixed(x.dg)+x.u:""}</em></div>`};
@@ -1196,11 +1201,11 @@ $("#nDn").onchange=$("#nbT").onchange=e=>{const {k,w}=e.target.dataset;if(!k)ret
 $("#nbNote").onchange=e=>{if(e.target.id==="nbCmp"){nbCmp=e.target.value;renderNut()}};
 $("#nbNote").onclick=e=>{if(e.target.id==="rgBase"){RG={};dirty=true;cowTouched=true;renderNut();toast("기본 범위로 되돌렸습니다")}};
 /* 두 표의 같은 영양소가 위아래 같은 칸에 오도록 순서를 하나로 씁니다: [농도 항목, 요구량 항목] */
-const PCO=[["moist","dm"],["nel","nel"],["cp","cp"],["rdpc","rdp"],["rup","rup"],["spc","sp"],["nfc","nfc"],["fat","fat"],["ndf","ndf"],["adf","adf"],["fndf","rndf"],["ca","ca"],["p","p"],["cap",""],["rupc",""],["forage",""],["tdn","lys"],["ash","met"]];
+const PCO=[["moist","dm"],["nel","nel"],["cp","cp"],["spc","sp"],["rdpc","rdp"],["rup","rup"],["nfc","nfc"],["fat","fat"],["ndf","ndf"],["adf","adf"],["fndf","rndf"],["ca","ca"],["p","p"],["cap",""],["rupc",""],["forage",""],["tdn","lys"],["ash","met"]];
 const PCN={dm:"건물",nel:"NEL",cp:"조단백",rdp:"RDP",rup:"RUP",sp:"용해성 단백",nfc:"NFC",fat:"지방",ndf:"NDF",adf:"ADF",rndf:"조사료 NDF",ca:"칼슘",p:"인",lys:"라이신",met:"메티오닌"};
 const colg=n=>'<colgroup><col class="l">'+"<col>".repeat(n)+"</colgroup>";
 /* 정밀분석의 농도표: 원료를 고치는 동안 최소·결과·최대와 변화를 함께 봅니다 */
-let pcMode="d";try{const m=localStorage.getItem("ration_pcmode");if(["d","k","b"].includes(m))pcMode=m}catch(_){}
+let pcMode="k";try{const m=localStorage.getItem("ration_pcmode");if(["d","k","b"].includes(m))pcMode=m}catch(_){}
 [...$("#pcMode").children].forEach(x=>x.classList.toggle("on",x.dataset.v===pcMode));
 const denSt=(k,v)=>{const [lo,hi]=densRange(k);return v==null||(lo==null&&hi==null)?"":lo!=null&&v<lo*.995?"low":hi!=null&&v>hi*1.005?"high":"ok"};
 function pcDens(){$("#nDnW").hidden=pcMode==="k";$("#nMxW").hidden=pcMode==="d";$("#nNote").hidden=pcMode==="d";$("#pcRes").classList.toggle("both",pcMode==="b");if(pcMode==="k")return;
@@ -1268,7 +1273,7 @@ let rsReady=false;
 function renderRes(){const t=$("#rsMx");
   if(!rsReady){rsReady=true;const block=(i,lb)=>`<tr><th>${lb} 요구량</th>${BASE4.map(b=>i?`<td><input type="number" step="0.1" data-adj="${i-1}" data-k="${b[0]}" aria-label="${lb} ${b[1]} 요구량"></td>`:`<td data-o="q${b[0]}"></td>`).join("")}</tr>
       <tr><th>${lb} 균형</th>${BASE4.map(b=>`<td data-o="b${i}${b[0]}"></td>`).join("")}</tr><tr class="sum"><th>${lb} 비율(%)</th>${BASE4.map(b=>`<td data-o="p${i}${b[0]}"></td>`).join("")}</tr>`;
-    t.innerHTML=`<thead><tr><th class="l">구분</th>${BASE4.map(b=>`<th>${b[1]}<br><small>${b[2]}</small></th>`).join("")}</tr></thead><tbody><tr class="now"><th>공급량</th>${BASE4.map(b=>`<td data-o="s${b[0]}"></td>`).join("")}</tr>${block(0,"기본")}${block(1,"1차")}${block(2,"2차")}</tbody>`;
+    t.innerHTML=`<thead><tr><th class="l">구분</th>${BASE4.map(b=>`<th>${b[1]}<br><small>${b[2]}</small></th>`).join("")}</tr></thead><tbody>${(b0=>{const i=b0.indexOf("</tr>")+5;return b0.slice(0,i)+`<tr class="now"><th>공급량</th>${BASE4.map(b=>`<td data-o="s${b[0]}"></td>`).join("")}</tr>`+b0.slice(i)})(block(0,"기본"))}${block(1,"1차")}${block(2,"2차")}</tbody>`;
     t.oninput=e=>{const d=e.target.dataset;if(d.adj==null)return;const v=num(e.target.value);if(v==null||v<=0)delete ADJ[d.adj][d.k];else ADJ[d.adj][d.k]=v;renderRes()}}
   const set=(o,v,c="")=>{const e=t.querySelector(`[data-o="${o}"]`);e.textContent=v;e.className=c};
   BASE4.forEach(([k,,,d])=>{const v=sup(k),q0=NS.R?NS.R[k]:null;set("s"+k,fx(v,d));set("q"+k,fx(q0,d));
@@ -1294,6 +1299,10 @@ const RX_SPAN_OPT=[[0.3,"작게 ±30%"],[0.5,"보통 ±50%"],[0,"제한 없음"]
 const RX_MM4=["33885_MM","33886_MM","33887_MM","33889_MM"],RX_MM_TOT=0.2,RX_MM_FO=0.15,RX_MM_OT=0.3,RX_MM_SW=0.4,RX_MM_RQ=10;/* RX_MM_RQ: 멀티믹스 비율 조절에서는 에너지·대사단백 요구량을 판정 기준보다 10배 무겁게(목표 유량에 닿게, 단백 원료를 줄이지 않게) */
 const rxSpanSel=id=>`<select id="${id}">${RX_SPAN_OPT.map(([v,n])=>`<option value="${v}"${v===RX_SPAN?" selected":""}>${n}</option>`).join("")}</select>`;
 const rxSpanSet=v=>{RX_SPAN=+v;try{localStorage.setItem("rxSpan",String(RX_SPAN))}catch(e){}};
+/* 밀코 조건(2026-12-30 아빠 승인): 기본 켜짐, 끄면 이 기기에 기억 */
+let RX_MILCO=true;try{RX_MILCO=localStorage.getItem("rxMilco")!=="0"}catch(e){}
+const rxMilcoChk=id=>`<label style="display:flex;gap:6px;align-items:center;font-weight:600;white-space:nowrap"><input type="checkbox" id="${id}"${RX_MILCO?" checked":""}> 밀코 조건</label>`;
+const rxMilcoSet=v=>{RX_MILCO=!!v;try{localStorage.setItem("rxMilco",RX_MILCO?"1":"0")}catch(e){}};
 const rxSpanCan=()=>RX_SPAN===-1?"멀티믹스 비율 조절 안에서는":RX_SPAN>0?`변화 폭 ±${Math.round(RX_SPAN*100)}% 안에서는`:"지금 원료로는";
 const rxSpanTxt=()=>RX_SPAN===-1?`멀티믹스 4종은 서로 비율을 바꾸고(하나당 지금 4종 합계의 ±${RX_MM_SW*100}%까지, 없는 것도 넣을 수 있어요) 멀티믹스 합계는 지금의 ±${RX_MM_TOT*100}%, 다른 원료는 ±${RX_MM_OT*100}%, 조사료는 ±${RX_MM_FO*100}% 안에서`:RX_SPAN>0?`원료마다 지금 양의 ±${Math.round(RX_SPAN*100)}% 안에서`:"원료마다 0~(지금 양×2+2kg) 안에서";
 let AXH={fat:null,prot:null,bw:650,dim:null,multi:null,milk:null,bcs:3};
@@ -1453,14 +1462,30 @@ function rxMMAdd(RI){if(RX_SPAN!==-1)return RI;const has=c=>RI.some(r=>String((f
   const need=Object.keys(cur[0]||{}).filter(k=>!["rndf","price","cost","ratio","dose","at","code"].includes(k)&&cur.every(f=>f[k]!=null&&f[k]!==""&&typeof f[k]!=="boolean"&&typeof f[k]!=="object"&&!isNaN(+f[k])));
   const add=RX_MM4.filter(c=>!has(c)).map(c=>libList().find(f=>String(f.code)===c)).filter(f=>f&&need.every(k=>f[k]!=null&&f[k]!==""&&!isNaN(+f[k])));
   return RI.concat(add.map(f=>({name:f.name,code:f.code,kg:0,price:+f.price>0?+f.price:0,co:"",mmNew:1})))}
+/* 밀코 조건: 최근 검정(MILCO)으로 모델 결과를 보정. MUN 평균 10 미만이거나 MUN 11 미만 소가 절반 이상이면 단백 원료(건물 중 조단백 RX_MC_CP% 이상)는 줄이지 않고 조단백 16%·분해단백 10% 아래로 안 내려가게.
+   비유 초기(100일 이하) 지방/단백비 1.5 넘는 소 30% 이상, 후기우(200일 넘음) 에너지 '과다' 40% 이상은 알림만 */
+const RX_MC_CP=28;
+function rxMilcoOf(cows,date){const nb=x=>{const v=parseFloat(x);return isNaN(v)?null:v},C=(cows||[]).filter(c=>nb(c.milk)>0);if(C.length<10)return null;
+  const mu=C.map(c=>nb(c.mun)).filter(v=>v!=null&&v>0),E=C.filter(c=>nb(c.dim)!=null&&nb(c.dim)<=100&&nb(c.fat)>0&&nb(c.prot)>0),L=C.filter(c=>nb(c.dim)>200&&c.eng2);
+  const munAvg=mu.length>=10?mu.reduce((a,b)=>a+b,0)/mu.length:null,munLo=mu.length>=10?mu.filter(v=>v<11).length/mu.length:null,fpHi=E.length>=5?E.filter(c=>nb(c.fat)/nb(c.prot)>1.5).length/E.length:null,lateHi=L.length>=5?L.filter(c=>/과다/.test(c.eng2)).length/L.length:null;
+  return{date:date||"",n:C.length,munAvg,munLo,fpHi,lateHi,low:munAvg!=null&&(munAvg<10||munLo>=0.5),fpW:fpHi!=null&&fpHi>=0.3,lateW:lateHi!=null&&lateHi>=0.4}}
+function rxMilcoTxt(mc,cls){if(!mc)return"";const P=v=>Math.round(v*100)+"%",d=mc.date?String(mc.date).slice(5).replace("-","/")+" 검정":"최근 검정",L=[];
+  if(mc.low)L.push(mc.on?`MUN 평균 ${fmt(mc.munAvg,1)}·11 미만 ${P(mc.munLo)}라 단백 원료${mc.pk&&mc.pk.length?`(${esc(mc.pk.join("·"))})`:""}는 줄이지 않고 조단백 16%·분해단백 10% 아래로 안 내려가게 했어요`:`MUN이 낮지만(평균 ${fmt(mc.munAvg,1)}) 밀코 조건을 꺼 두어 반영하지 않았어요`);
+  if(mc.fpW)L.push(`비유 초기 지방/단백비 1.5 넘는 소 ${P(mc.fpHi)}: 에너지를 낮추지 마세요`);
+  /* 후기우 '과다'는 MILCO가 유단백으로 판정해 거의 모든 목장에서 나오므로, 제안이 에너지 농도를 0.05 Mcal/kg 넘게(크게) 올릴 때만 알림 */
+  if(mc.lateW&&mc.nelUp>0.05)L.push(`후기우 에너지 '과다' ${P(mc.lateHi)}: 에너지를 크게 올리면 후기우가 살찔 수 있어요(군 분리 검토)`);
+  const st=cls?`class="${cls}"`:`class="muted" style="margin:4px 0 0"`;
+  return L.length?`<p ${st}>밀코(${d}) · ${L.join(" · ")}</p>`:mc.on?`<p ${st}>밀코(${d}) MUN 평균 ${mc.munAvg==null?"–":fmt(mc.munAvg,1)} · 따로 보정할 것 없음</p>`:""}
 function rxTargetFit(RI,milk,fat,H,bw,bcs,minKey,mode){if(!H||H.prot==null||H.dim==null||!(milk>0))return{ok:false,why:"최근 검정의 유단백·비유일수와 목표 유량이 있어야 해요."};
   const Q=rxReq(H,milk,fat,bw,bcs),std=rxStd(),T=rationTargets(milk).filter(t=>t[0]!=="moist").map(([k,l,d,lo,hi])=>[k,l,d,lo,k==="fndf"?null:hi]),TX=rationTargetsX(milk,std);
+  const MC=RX_MILCO&&H.mc&&H.mc.low?H.mc:null;
   const MMx=RX_SPAN===-1,isMM=c=>/_MM$/.test(c),mmSum=t=>MMx?RI.reduce((s,r)=>s+(t(String((feedOf(r)||{}).code||""))?+r.kg||0:0),0):0,mmT0=mmSum(isMM),mm40=mmSum(c=>RX_MM4.includes(c));
   const rows=RI.map((r,i)=>{const fd=feedOf(r)||{},x0=+r.kg||0,dm=fd.dm==null?100:+fd.dm,a=dm/100,code=String(fd.code||""),fo=!!(fd.forage||fd.type==="조사료");let lb=0,ub=2*x0+2,fixed=false;
     const mm4=MMx&&mmT0>0&&dm>0&&RX_MM4.includes(code);
     if(dm===0){lb=x0*0.4;ub=x0*1.6+4}else if(mm4){lb=Math.max(0,x0-RX_MM_SW*mm40);ub=Math.min(mmT0*(1+RX_MM_TOT),x0+RX_MM_SW*mm40)}else if(RX_FIXERS.includes(code))ub=Math.max(x0,0.35);else if(fd.type==="첨가제"&&+fd.fat>50)ub=Math.max(x0,0.345/a);else if(fd.type==="첨가제"||!(x0>0)){fixed=true;lb=ub=x0}
     if(!fixed&&!mm4&&dm>0&&fd.type!=="첨가제"){const sp=MMx?(fo?RX_MM_FO:RX_MM_OT):RX_SPAN;if(sp>0){lb=Math.max(lb,x0*(1-sp));ub=Math.min(ub,x0*(1+sp))}}
-    return{i,r,fd,x0,a,fo,lb,ub,fixed,mm:MMx&&isMM(code),mm4,key:String(fd.code||r.name)}}).filter(o=>o.r.name);
+    const pk=!!MC&&!fixed&&dm>0&&x0>0&&!fo&&+fd.cp>=RX_MC_CP;if(pk)lb=Math.min(Math.max(lb,x0),ub);
+    return{i,r,fd,x0,a,fo,lb,ub,fixed,pk,mm:MMx&&isMM(code),mm4,key:String(fd.code||r.name)}}).filter(o=>o.r.name);
   const V=rows.filter(o=>!o.fixed),F=rows.filter(o=>o.fixed),n=V.length;if(n<2)return{ok:false,why:"바꿀 수 있는 원료가 2종 이상 있어야 해요."};
   const D=Q.dmiP,val=(o,k)=>{const fd=o.fd;if(o.a===0)return 0;let v=k==="fndf"?(fd.rndf!=null?fd.rndf:o.fo?fd.ndf:0):fd[k];v=v==null||v===""||isNaN(+v)?null:+v;if(v==null&&!RX_TM.includes(k)&&fd.type==="첨가제"&&o.ub*o.a<=.35)v=0;return v};
   const cons=[],used=[],skipped=[];
@@ -1473,6 +1498,7 @@ function rxTargetFit(RI,milk,fat,H,bw,bcs,minKey,mode){if(!H||H.prot==null||H.di
   T.forEach(([k,l,d,lo,hi])=>den(k,l,lo,hi));
   TX.forEach(([k,l,d,lo,hi])=>{if(k==="spcp"){const g=pc=>o=>{const s=val(o,"sp"),cp=val(o,"cp");return s==null||cp==null?null:o.a*(s-pc/100*cp)/D};add(l,g(lo+(hi-lo)*0.02),"ge",0);add(l,g(hi-(hi-lo)*0.02),"le",0)}else den(k,l,lo,hi)});
   add("조사료 비율(건물 40% 이상)",o=>((o.fo?o.a:0)-0.40*o.a)/D,"ge",0);
+  if(MC){den("cp","밀코: 조단백 16% 이상",16,null);den("rdp","밀코: 분해단백 10% 이상",10,null)}
   if(rows.some(o=>o.a===0)){add("수분",o=>((1-o.a)-0.375)/D,"ge",0);add("수분",o=>((1-o.a)-0.395)/D,"le",0)}
   const m=cons.length,NV=4*n+m,PJ=3*n+m,row=()=>new Array(NV).fill(0),A=[],b=[],t=[];
   V.forEach((o,j)=>{let r=row();r[j]=1;r[n+j]=-1;r[2*n+j]=1;A.push(r);b.push(o.x0);t.push("eq");r=row();r[j]=1;A.push(r);b.push(o.ub);t.push("le");r=row();r[j]=1;A.push(r);b.push(o.lb);t.push("ge");
@@ -1497,16 +1523,17 @@ function rxTargetFit(RI,milk,fat,H,bw,bcs,minKey,mode){if(!H||H.prot==null||H.di
   for(const dg of[[100,1000],[1000,1000],[10000,10000]]){kg=RI.map(r=>+r.kg||0);V.forEach((o,j)=>{const v=R.x[j],d=v<1?dg[1]:dg[0];kg[o.i]=Math.round(v*d)/d});S=sup(RI.map((r,i)=>({...r,kg:kg[i]})));if(!S.out.some(x=>!ok0.has(key(x))))break}
   const miss=cons.map((C,q)=>({lab:C.lab,s:R.x[3*n+q]})).filter(x=>x.s>(/요구량/.test(x.lab)?0.011:1e-4)).map(x=>x.lab).filter((x,i,a)=>a.indexOf(x)===i);
   const mm=MMx?{t0:mmT0,t1:rows.filter(o=>o.mm).reduce((s,o)=>s+kg[o.i],0)}:null;
-  return{ok:true,kg,Q,S,used,skipped,short:miss,useCost,mm,minName:mi>=0?V[mi].r.name:null,minKg:mi>=0?kg[V[mi].i]:null}}
+  const mc=H.mc?{...H.mc,on:RX_MILCO,pk:rows.filter(o=>o.pk).map(o=>o.r.name),nelUp:S.c.miss.nel?null:S.c.nelD-rationCalc(RI).nelD}:null;
+  return{ok:true,kg,Q,S,used,skipped,short:miss,useCost,mm,mc,minName:mi>=0?V[mi].r.name:null,minKg:mi>=0?kg[V[mi].i]:null}}
 /* ==== 앱 코드 끝 ==== */
-return{rationCalc,rationCalcX,rationTargets,rationTargetsX,rxStd,RX_STD_NAME,rxJudge,rxRng,rxFix,rxHeat,RX_HEAT_NAME,rationAuto,rxVerify,rxReq,rxMP,rxTargetFit,rxMMAdd,fmt}})();
+return{rationCalc,rationCalcX,rationTargets,rationTargetsX,rxStd,RX_STD_NAME,rxJudge,rxRng,rxFix,rxHeat,RX_HEAT_NAME,rationAuto,rxVerify,rxReq,rxMP,rxTargetFit,rxMMAdd,rxMilcoOf,rxMilcoTxt,fmt}})();
 /* PC 화면: 앱의 '자세한 성분·자동 맞추기'와 같은 판정·계산(AX)을 PC 배합(build)에 씁니다. 기준·더위 선택은 앱과 같은 저장값(rStd·rHeat)을 함께 씁니다 */
 const axItems=()=>build.map(r=>{const f=feedByCode(r.code);return{code:r.code||"",name:f?f.name:"",kg:+r.kg||0,price:+r.price||0}});
 const axSig=()=>build.map(r=>`${r.code}|${+r.kg||0}|${+r.price||0}`).join(";")+"#"+(NS&&NS.c?NS.c.milk:"")+"#"+(TG.m||"")+"/"+(TG.f||"");
 let AX_RUN=null,AX_TMIN="";
 /* 우군 정보 → 요구량 계산용(앱 herdForReq와 같은 항목). 경산우 비율은 고른 검정 우군에서 */
 function axHerd(){const t=typeof curTest==="function"?curTest():null,A=t?grpCows(t,$("#hdGrp").value):[],pa=A.filter(c=>+c.parity>0);
-  return{fat:NS.c.fat,prot:NS.c.prot,dim:NS.c.dim,milk:NS.c.milk,multi:pa.length?pa.filter(c=>+c.parity>=2).length/pa.length:null,bw:NS.c.bw||650,bcs:num($("#nBcs").value)||3}}
+  return{mc:t?AX.rxMilcoOf(t.cows,t.testDate):null,fat:NS.c.fat,prot:NS.c.prot,dim:NS.c.dim,milk:NS.c.milk,multi:pa.length?pa.filter(c=>+c.parity>=2).length/pa.length:null,bw:NS.c.bw||650,bcs:num($("#nBcs").value)||3}}
 const axTG=()=>({m:+TG.m>0?+TG.m:null,f:+TG.f>0?+TG.f:null});
 function axRender(){const box=$("#axBox"),nn=$("#axN");if(!box)return;const I=axItems(),milk=NS&&NS.c?NS.c.milk:null,c=AX.rationCalc(I),F=AX.fmt;
   if(!(c.dmi>0)||!I.some(r=>r.kg>0)){box.innerHTML='<p class="hint">급여량을 넣으면 자세한 성분을 판정합니다.</p>';nn.textContent="";return}
@@ -1528,7 +1555,7 @@ function axRender(){const box=$("#axBox"),nn=$("#axN");if(!box)return;const I=ax
   const canCost=!noPrice()&&I.filter(r=>r.kg>0&&(feedByCode(r.code)||{}).dm!==0&&(feedByCode(r.code)||{}).type!=="첨가제").every(r=>r.price>0);
   const keep=AX_RUN&&AX_RUN.sig===axSig()?AX_RUN.html:"";
   const mins=I.filter(r=>r.kg>0&&(feedByCode(r.code)||{}).dm!==0&&(feedByCode(r.code)||{}).type!=="첨가제");
-  const tgB=tg.m?`<div class="ax-btn"><button class="btn calc" id="axTgt" type="button">목표 맞추기</button>${canCost?'<button class="btn save" id="axTgtC" type="button">목표 맞추기 · 사료비 최소</button>':""}<label style="display:flex;gap:6px;align-items:center;font-weight:600">변화 폭 ${rxSpanSel("axSpan")}</label><label style="display:flex;gap:6px;align-items:center;font-weight:600">최소로 줄일 원료 <select id="axTMin"><option value="">없음</option>${mins.map(r=>`<option value="${esc(r.code)}"${String(r.code)===AX_TMIN?" selected":""}>${esc(r.name)}</option>`).join("")}</select></label></div>`:"";
+  const tgB=tg.m?`<div class="ax-btn"><button class="btn calc" id="axTgt" type="button">목표 맞추기</button>${canCost?'<button class="btn save" id="axTgtC" type="button">목표 맞추기 · 사료비 최소</button>':""}<label style="display:flex;gap:6px;align-items:center;font-weight:600">변화 폭 ${rxSpanSel("axSpan")}</label>${rxMilcoChk("axMilco")}<label style="display:flex;gap:6px;align-items:center;font-weight:600">최소로 줄일 원료 <select id="axTMin"><option value="">없음</option>${mins.map(r=>`<option value="${esc(r.code)}"${String(r.code)===AX_TMIN?" selected":""}>${esc(r.name)}</option>`).join("")}</select></label></div>`:"";
   box.innerHTML=sel+top+(myRole==="viewer"?"":tgB+`<div class="ax-btn"><button class="btn${tg.m?"":" calc"}" id="axAuto" type="button">${tg.m?"조금만 맞추기":"자동으로 맞추기"}</button>${canCost?'<button class="btn save" id="axAutoC" type="button">사료비 최소로 맞추기</button>':""}</div>`)+`<div id="axOut">${keep}</div>`
     +`<details style="margin-top:10px"><summary>전체 ${T.length}항목 보기</summary><ol class="ax-all">${rows}</ol></details>`
     +(ms?`<p class="hint">원료 성분이 비어 확인하지 못한 항목이 ${ms}개 있어요. 원료 라이브러리에 성분을 넣으면 나옵니다.</p>`:"")
@@ -1537,7 +1564,7 @@ function axRender(){const box=$("#axBox"),nn=$("#axN");if(!box)return;const I=ax
   const hs=$("#axHeat");if(hs)hs.onchange=()=>setLS("rHeat",hs.value);const sl=$("#axStd");if(sl)sl.onchange=()=>setLS("rStd",sl.value);
   [["axT","rT"],["axRH","rRH"]].forEach(([id,k])=>{const e=$("#"+id);if(e)e.onchange=()=>setLS(k,e.value)});
   [["axTM","m","tgM"],["axTF","f","tgF"]].forEach(([id,k,o])=>{const e=$("#"+id);if(e)e.onchange=()=>{const v=num(e.target?e.value:e.value),ok=v>0&&(k==="m"?v>=10&&v<=70:v>=2&&v<=6.5);if(ok)TG[k]=v;else delete TG[k];const t=$("#"+o);if(t)t.value=TG[k]||"";dirty=true;cowTouched=true;AX_RUN=null;renderNut()}});
-  {const sp=$("#axSpan");if(sp)sp.onchange=()=>{rxSpanSet(sp.value);AX_RUN=null;renderNut()}}const tb=$("#axTgt"),tc=$("#axTgtC"),tm=$("#axTMin");if(tb)tb.onclick=()=>axTgtRun("near");if(tc)tc.onclick=()=>axTgtRun("cost");if(tm)tm.onchange=()=>{AX_TMIN=tm.value};
+  {const sp=$("#axSpan");if(sp)sp.onchange=()=>{rxSpanSet(sp.value);AX_RUN=null;renderNut()};const mc=$("#axMilco");if(mc)mc.onchange=()=>{rxMilcoSet(mc.checked);AX_RUN=null;renderNut()}}const tb=$("#axTgt"),tc=$("#axTgtC"),tm=$("#axTMin");if(tb)tb.onclick=()=>axTgtRun("near");if(tc)tc.onclick=()=>axTgtRun("cost");if(tm)tm.onchange=()=>{AX_TMIN=tm.value};
   const ab=$("#axAuto"),ac=$("#axAutoC");if(ab)ab.onclick=()=>axRun("near");if(ac)ac.onclick=()=>axRun("cost");if(keep)axWire()}
 /* 요구량 대비 낼 수 있는 유량(목표가 있으면 목표 기준). 앱 '자세한 성분·요구량'과 같은 식 */
 function axReqHtml(c,X,mj,tg){const H=AXH,F=AX.fmt;if(H.prot==null||H.dim==null||H.fat==null)return"";const Q=AX.rxReq(H,mj,tg.f,H.bw,H.bcs),M=AX.rxMP(c,X,H.bw,mj,H),e=c.miss.nel?null:(c.dmi*c.nelD-Q.nem)/Q.mek,p=M?M.pMilk:null,L=[e,p].filter(v=>v!=null),can=L.length?Math.min(...L):null,w=[];
@@ -1551,6 +1578,7 @@ function axTgtRun(mode){const box=$("#axOut"),I0=axItems(),I=AX.rxMMAdd(I0),tg=a
     +(ch.length?`<ul class="ax-todo">${ch.map(x=>`<li>${esc(x.n)} ${F(x.a,x.a<1?3:2)} → <b>${F(x.b,x.b<1?3:2)}</b>kg (${x.b>x.a?"+":""}${F(x.b-x.a,Math.abs(x.b-x.a)<1?3:2)})</li>`).join("")}</ul>`:"<p>지금 배합이 이미 목표에 맞아요.</p>")
     +`<p style="margin:6px 0 0">낼 수 있는 유량 <b>${can==null?"–":F(can,1)+"kg"}</b> (에너지 ${S.eMilk==null?"–":F(S.eMilk,1)} · 단백 ${S.M?F(S.M.pMilk,1):"–"}) · 건물섭취 ${F(S.c.dmi,1)}kg (예측 ${F(R.Q.dmiP,1)}) · 벗어난 항목 ${before.out.length}개 → <b>${S.out.length}개</b>${noPrice()?"":` · 사료비 ${dc>=0?"+":""}${won(dc)}원/두`}</p>`
     +(R.mm?(R.mm.t0>0?`<p class="hint">멀티믹스 합계 ${F(R.mm.t0,2)} → <b>${F(R.mm.t1,2)}</b>kg${I.length>I0.length?` · 배합에 없던 ${esc(I.slice(I0.length).map(r=>r.name.replace("반제품-멀티믹스","")).join("·"))}도 넣어 볼 수 있게 했어요`:""}</p>`:`<p class="hint">이 배합에는 멀티믹스가 없어 다른 원료만 ±${RX_MM_OT*100}%(조사료 ±${RX_MM_FO*100}%) 안에서 바꿨어요.</p>`):"")
+    +AX.rxMilcoTxt(R.mc,"hint")
     +(R.minName?`<p class="hint">${esc(R.minName)}은(는) 가능한 만큼 줄여 ${F(R.minKg,R.minKg<1?3:2)}kg이에요.</p>`:"")
     +(S.out.length?`<p class="hint">지금 원료로는 다 못 맞춰요: ${esc(S.out.join(", "))}. 원료를 바꾸거나 더해야 해요.</p>`:"")
     +(can!=null&&can<tg.m-0.5?`<p class="hint">${rxSpanCan()} ${F(can,1)}kg까지예요. ${RX_SPAN!==0?"변화 폭을 넓히거나 목표를 낮추거나, ":""}에너지·단백이 높은 원료를 더해 보세요.</p>`:"")
