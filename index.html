@@ -1332,7 +1332,7 @@ function reportText(data,id){
   return L.join("\n");
 }
 /* ---------- 새 버전 알림: 고칠 때마다 APP_VER를 올리면, 열려 있는 앱에 '새로고침' 안내가 뜹니다 ---------- */
-const APP_VER="2026-12-30.6";
+const APP_VER="2026-12-30.7";
 async function checkVersion(){try{const t=await fetch(location.pathname+"?vc="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=t.match(/const APP_VER="([^"]+)"/);if(m&&m[1]!==APP_VER)$("#verBanner").hidden=false}catch(e){}}
 /* 휴대폰에서 앱을 오래 뒤에 두면 서버 연결이 끊긴 채 화면이 예전 자료에 머무를 수 있어, 돌아올 때 다시 연결합니다 */
 let hidAt=0;
@@ -1789,8 +1789,8 @@ function consultParts(farm){const D=consultData(farm);
   if(i)breed+=`<div class="kgrid">
     ${kpiTile("평균 공태",fmt(i.days_open_avg,0),"일",dl("days_open_avg"),tn("days_open_avg"),"130일↓",jt("days_open_avg",i.days_open_avg))}
     ${kpiTile("예측 분만간격",fmt(i.ci_pred_avg,1),"개월",dl("ci_pred_avg"),tn("ci_pred_avg"),"13.5↓",jt("ci_pred_avg",i.ci_pred_avg))}
-    ${kpiTile(svl("평균 수정횟수","services_avg"),fmt(sv("services_avg"),1),"회",i.services_avg!=null?dl("services_avg"):"",tn("services_avg"),"2.5↓",jt("services_avg",sv("services_avg")))}
-    ${kpiTile(svl("평균 초종부일수","first_service_avg"),fmt(sv("first_service_avg"),0),"일",i.first_service_avg!=null?dl("first_service_avg"):"",tn("first_service_avg"),"70일↓",jt("first_service_avg",sv("first_service_avg")))}</div>`;
+    ${kpiTile(svl("평균 수정횟수","services_avg"),fmt(sv("services_avg"),1),"회",i.services_avg!=null?dl("services_avg"):"",tn("services_avg"),sv("services_avg")==null?"기술분석표 없음 · 목표 2.5↓":"2.5↓",jt("services_avg",sv("services_avg")))}
+    ${kpiTile(svl("평균 초종부일수","first_service_avg"),fmt(sv("first_service_avg"),0),"일",i.first_service_avg!=null?dl("first_service_avg"):"",tn("first_service_avg"),sv("first_service_avg")==null?"기술분석표 없음 · 목표 70일↓":"70일↓",jt("first_service_avg",sv("first_service_avg")))}</div>`;
   const BL=breedLatest(D.f);breed+=breedHtml(BL);if(BL&&BL.Y&&BL.Y.n.c+BL.Y.n.s)breed+=`<div class="muted" style="margin:-2px 2px 8px;font-size:13.5px">아직 확인하지 않은 smaXtec 기록 <b style="color:var(--bad)">${BL.Y.n.c+BL.Y.n.s}두</b>는 위 숫자에 들어가지 않았습니다.</div>`;if(BL&&BL.Y)breed+=bsAllHtml(D.f)+breedSyncHtml(BL.Y);
   // 건강 확인할 소(건강플러스)·발정 개체를 종합진단에도 노출 — 번호를 눌러 펼치면 smaXtec 상태·발정 + MILCO 정보가 연동돼 보임
   if(D.hp.length||D.ins.length){
@@ -3307,7 +3307,9 @@ $("#ph_tag").value=PH_TAGS[0];
 function phRenderTagChips(){const c=$("#ph_tag").value||PH_TAGS[0];$("#ph_tagchips").innerHTML=PH_TAGS.map(t=>`<button type="button" class="chip${t===c?" on":""}" data-pht="${t}">${t}</button>`).join("")}
 phRenderTagChips();
 $("#ph_tagchips").addEventListener("click",e=>{const b=e.target.closest("[data-pht]");if(b){$("#ph_tag").value=b.dataset.pht;phRenderTagChips()}});
-function farmTests(f){f=(f||"").trim();const L=Object.entries(milcoDocs).filter(([,d])=>d.farm===f).map(([id,d])=>({id,...d})).sort((a,b)=>(b.testDate||"").localeCompare(a.testDate||""));
+function farmTests(f){f=(f||"").trim();const L0=Object.entries(milcoDocs).filter(([,d])=>d.farm===f).map(([id,d])=>({id,...d})).sort((a,b)=>(b.testDate||"").localeCompare(a.testDate||"")||(b.hasTech?1:0)-(a.hasTech?1:0)||(b.uploadedAt||0)-(a.uploadedAt||0));
+  /* 2026-12-30: 같은 검정(검정일·소 명단이 같음)이 두 번 저장된 목장에서 '전 검정'이 자기 자신이 되어 ±0으로 보이던 문제 → 한 번만 셈(기술분석표 있는 것·나중에 올린 것 우선) */
+  const seen=new Set(),L=L0.filter(t=>{const k=(t.testDate||"")+"|"+(t.cows||[]).map(c=>normId(c.id)).sort().join(",");if(seen.has(k))return false;seen.add(k);return true});
   /* 2026-12-25: 검정일이 며칠 늦은 몇 마리만 따로 온 자료가 '최신 검정'이 되어 임신·공태가 틀리게 보이던 문제 → 7일 안의 큰 검정에 합쳐 한 회차로 봄 */
   for(let i=0;i<L.length-1;i++){const s=L[i],big=L[i+1],n=(s.cows||[]).length,N=(big.cows||[]).length;
     if(n&&N&&n<N*0.5&&ymdGap(s.testDate,big.testDate)<=7){const have=new Set((big.cows||[]).map(c=>normId(c.id))),add=(s.cows||[]).filter(c=>!have.has(normId(c.id)));
@@ -3380,7 +3382,7 @@ const ymd=()=>new Date(Date.now()+9*3600e3).toISOString().slice(0,10).replace(/-
 function exportTest(t){return xlsxSave([["개체 성적표",cowSheet([t],false)],["검정 요약",testSummarySheet([t],false)]],`${t.farm}_검정_${t.testDate}.xlsx`)}
 async function exportFarm(f){if(!(await capWait(needFarm(f),30000))){toast("지난 기록을 다 받지 못했습니다. 다시 눌러 주세요");return}const ts=farmTests(f).filter(t=>(t.cows||[]).length).reverse();
   return xlsxSave([["목장 정보",farmInfoSheet([f])],["검정 요약",testSummarySheet(ts,false)],["개체 성적표(전체 검정)",cowSheet(ts,false)],["유성분(주간)",milkSheet([f])],["smaXtec",sxSheet([f])],["현장 점검",inspSheet([f])]],`${f}_전체자료_${ymd()}.xlsx`)}
-async function exportAll(){if(!(await needAllOr()))return;const fs=allFarms().sort((a,b)=>a.localeCompare(b,"ko"));const ts=Object.entries(milcoDocs).map(([id,d])=>({id,...d})).filter(t=>(t.cows||[]).length).sort((a,b)=>a.farm.localeCompare(b.farm,"ko")||String(a.testDate).localeCompare(String(b.testDate)));
+async function exportAll(){if(!(await needAllOr()))return;const fs=allFarms().sort((a,b)=>a.localeCompare(b,"ko"));const ts=fs.flatMap(f=>farmTests(f).filter(t=>(t.cows||[]).length).reverse()); // 같은 검정 두 번 저장된 것은 한 번만(farmTests)
   return xlsxSave([["목장 정보",farmInfoSheet(fs)],["검정 요약",testSummarySheet(ts,true)],["개체 성적표(전체)",cowSheet(ts,true)],["유성분(주간)",milkSheet(fs)],["smaXtec",sxSheet(fs)],["현장 점검",inspSheet(fs)]],`BestFarm_모든자료_${ymd()}.xlsx`)}
 /* 눌러서 펼치는 칸. 펼친 상태는 같은 목장을 보는 동안 기억합니다. 내용이 함수면 펼칠 때 만듭니다 */
 const fxOpen=new Set(),fxFn={};let fxFarm="";
