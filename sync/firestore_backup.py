@@ -31,14 +31,18 @@ def walk(col, out, counts):
 def main():
     now = datetime.datetime.now(KST)
     manual = os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch"
-    # 예약은 28~31일마다 깨어납니다. 말일이 아니면 그냥 끝냅니다(직접 실행은 언제든).
-    if not manual and (now + datetime.timedelta(days=1)).month == now.month:
-        print("말일이 아니라 건너뜀"); return
+    # 예약은 28~31일 23시(한국)에 깨어납니다. GitHub 예약은 몇 시간씩 늦게 돌 때가 많아
+    # (2026-12 실측 6~7시간, 다음 날 새벽으로 넘어감) 지금 시각 말고 '예정 날짜'로 판단합니다.
+    # 예정 날짜 = 지금에서 20시간 뺀 날(제때 23시면 같은 날, 다음 날 19시 전까지 늦어도 같은 날).
+    # 말일이 아니면 그냥 끝냅니다(직접 실행은 언제든, 날짜는 실행한 날).
+    target = now if manual else now - datetime.timedelta(hours=20)
+    if not manual and (target + datetime.timedelta(days=1)).month == target.month:
+        print(f"예정 날짜 {target:%Y-%m-%d}는 말일이 아니라 건너뜀"); return
     sa = os.environ.get("FIREBASE_SERVICE_ACCOUNT", "").strip()
     if not sa: sys.exit("FIREBASE_SERVICE_ACCOUNT 비밀값이 없습니다")
     firebase_admin.initialize_app(credentials.Certificate(json.loads(sa)))
     db = firestore.client()
-    day = now.strftime("%Y-%m-%d")
+    day = target.strftime("%Y-%m-%d")
     os.makedirs("out", exist_ok=True)
     counts = {}
     with open("docs.jsonl", "w", encoding="utf-8") as f:
