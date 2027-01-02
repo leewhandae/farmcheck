@@ -205,7 +205,7 @@ def find_org_ids(o, depth=0, out=None):
 
 
 def parse_org_name(name):
-    """'693.대성우목장(김포)' → ('693', '대성우목장', '김포')"""
+    """'123.○○목장(지역)' → ('123', '○○목장', '지역')"""
     m = re.match(r"\s*(\d+)\s*[.\-_ ]\s*(.+?)\s*(?:\((.+)\))?\s*$", name or "")
     if not m:
         return None
@@ -422,7 +422,7 @@ def from_herd_dev(j, snap):
 # smaXtec 이벤트 종류 번호 → 이름. 실제 값은 진단(events_types)으로 확인해 채웁니다.
 EVENT_LABELS = {
     # 2026-11-28 smaXtec 현황판 '건강 플러스'와 같은 소를 맞춰 보며 확인한 번호
-    101: "water intake low",       # 음수 섭취 부족 (2026-11-29 신샘목장 현황판으로 확인)
+    101: "water intake low",       # 음수 섭취 부족 (2026-11-29 한 목장 현황판으로 확인)
     104: "temperature increase",   # 체온 상승
     106: "temperature decrease",   # 체온 저하
     305: "rumination decrease",    # 반추 감소
@@ -779,7 +779,7 @@ def notes_probe(sx, oid):
 
 
 def health_events(sx, oid, snap, want_diag):
-    """최근 24시간 건강 알림 수 (2026-11-29 신샘목장 현황판 음수 3·반추 1과 맞춰 확인) (현황판 '건강 알림' 칸)"""
+    """최근 24시간 건강 알림 수 (2026-11-29 한 목장 현황판 음수 3·반추 1과 맞춰 확인) (현황판 '건강 알림' 칸)"""
     now = int(time.time()) + 9 * 3600  # 이벤트 시각은 현지 시각을 UTC처럼 담고 있어 9시간 당겨 맞춥니다
     j, last_err = None, None
     for params in ({"from_date": now - 24 * 3600, "to_date": now, "limit": 100, "categories": "health"},
