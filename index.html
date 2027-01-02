@@ -1332,7 +1332,7 @@ function reportText(data,id){
   return L.join("\n");
 }
 /* ---------- 새 버전 알림: 고칠 때마다 APP_VER를 올리면, 열려 있는 앱에 '새로고침' 안내가 뜹니다 ---------- */
-const APP_VER="2026-12-30.7";
+const APP_VER="2027-01-02.1";
 async function checkVersion(){try{const t=await fetch(location.pathname+"?vc="+Date.now(),{cache:"no-store"}).then(r=>r.text());const m=t.match(/const APP_VER="([^"]+)"/);if(m&&m[1]!==APP_VER)$("#verBanner").hidden=false}catch(e){}}
 /* 휴대폰에서 앱을 오래 뒤에 두면 서버 연결이 끊긴 채 화면이 예전 자료에 머무를 수 있어, 돌아올 때 다시 연결합니다 */
 let hidAt=0;
@@ -3940,8 +3940,23 @@ service cloud.firestore {
     }
     // 점검·유성분·검정·사진 기록
     match /{c}/{id} {
-      allow read: if c in ['farms', 'inspections', 'milk', 'milco', 'photos', 'sx', 'milcoraw', 'updreq', 'ration', 'feedlib'] && canRead();
-      allow write: if c in ['farms', 'inspections', 'milk', 'milco', 'photos', 'sx', 'milcoraw', 'updreq', 'ration', 'feedlib'] && canWrite();
+      allow read: if c in ['farms', 'inspections', 'milk', 'milco', 'photos', 'sx', 'milcoraw', 'updreq'] && canRead();
+      allow write: if c in ['farms', 'inspections', 'milk', 'milco', 'photos', 'sx', 'milcoraw', 'updreq'] && canWrite();
+    }
+    // 배합·원료 목록: 모두 읽지만, 직원 저장은 새 화면(저장마다 pvAt=서버 시각)이고 단가 칸(price·cost·ratio)이 없을 때만 받습니다
+    function newRationOk() {
+      return request.resource.data.get('pvAt', null) == request.time
+          && !request.resource.data.keys().hasAny(['price', 'cost', 'ratio']);
+    }
+    match /ration/{id} {
+      allow read: if canRead();
+      allow create, update: if isOwner() || (canWrite() && newRationOk());
+      allow delete: if canWrite();
+    }
+    match /feedlib/{id} {
+      allow read: if canRead();
+      allow create, update: if isOwner() || (canWrite() && newRationOk());
+      allow delete: if canWrite();
     }
     // 자동 업데이트 상태(smaXtec·MILCO): 앱에서는 보기만, 쓰기는 GitHub 자동 프로그램(서비스 계정)만
     match /sxmeta/{id} {
@@ -4034,7 +4049,7 @@ async function renderSxSync(){const B=$("#sxSync");if(!B)return;
   if(!s){B.innerHTML=`<h3>smaXtec 현황 (하루 3번 6·12·18시)</h3><div class="muted">아직 한 번도 실행되지 않았습니다.</div>${req}`;bindReq("smaxtec",renderSxSync);return}
   const when=new Date(s.at||0).toLocaleString("ko-KR",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"});
   B.innerHTML=`<h3>smaXtec 현황 <span class="muted" style="font-weight:500">하루 3번 6·12·18시</span></h3>
-   <div><span class="pill ${s.ok?"g":s.farms?"w":"b"}">${s.ok?"정상":s.farms?"일부 오류":"실패"}</span> <b>${esc(when)}</b> 실행 · 목장 ${+s.farms||0}곳 저장${(s.skipped||[]).length?` · 건너뜀 ${s.skipped.length}곳`:""}</div>${req}
+   <div><span class="pill ${s.ok?"g":s.farms?"w":"b"}">${s.ok?"정상":s.farms?"일부 오류":"실패"}</span> <b>${esc(when)}</b> 실행 · 목장 ${+s.farms||0}곳 저장${(s.skipped||[]).length?` · 건너뜀 ${s.skipped.length}곳`:""}</div>${myRole==="owner"&&(s.skipped||[]).length?`<div class="muted">건너뛴 곳(smaXtec 목장 이름 앞에 번호가 없어 앱 목장과 잇지 못함, 예: 123.○○목장(지역)): <b>${s.skipped.map(esc).join(", ")}</b></div>`:""}${req}
    ${(s.errors||[]).length?`<ul class="issues">${s.errors.slice(0,5).map(e=>`<li><span class="pill b">오류</span><span>${esc(e)}</span></li>`).join("")}</ul>`:""}
    <div class="muted">smaXtec 화면 숫자와 다르면 아래 진단 내용을 복사해 Claude에게 보내 주세요. 목장 이름·비밀번호는 들어 있지 않습니다.</div>
    ${s.need_password?`<div class="notice"><b>smaXtec 로그인이 실패했습니다.</b> 비밀번호가 바뀌었으면 새 비밀번호를 넣어 주세요.</div>`:""}
